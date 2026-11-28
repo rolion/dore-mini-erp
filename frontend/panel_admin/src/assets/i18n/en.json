@@ -4020,7 +4020,13 @@
         "DONE": "Cost recalculated with the current average cost of the ingredients.",
         "IN_PROGRESS": "Recalculating…",
         "PARTIAL": "What could be calculated was, but some costs are still missing: check that the products (bag, label) have an average cost.",
-        "UNAVAILABLE": "There is no cost to value the order: check that Costing is enabled, has its initial valuation adopted and that every ingredient has an average cost."
+        "UNAVAILABLE": "There is no cost to value the order: check that Costing is enabled, has its initial valuation adopted and that every ingredient has an average cost.",
+        "BLOCKED": {
+          "COSTING_DISABLED": "To recalculate the cost, enable the Costing module in Settings.",
+          "COSTING_NOT_VALUED": "To recalculate the cost, adopt the initial valuation in Costing.",
+          "MISSING_AVERAGE": "To recalculate the cost, record the cost of every product needed (ingredients, bag and label), with a received purchase or in the initial valuation.",
+          "UNKNOWN": "The cost cannot be recalculated yet: check that Costing is enabled and that the products have a cost."
+        }
       },
       "UNIT_PRICE": "Unit price",
       "PARTIAL_PRICE": "Partial price",

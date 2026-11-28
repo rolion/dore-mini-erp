@@ -2,7 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { DatePipe, formatDate } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { finalize, interval } from 'rxjs';
@@ -28,7 +28,7 @@ export interface OrderStep {
 
 @Component({
   selector: 'app-order-detail',
-  imports: [TranslatePipe, RouterLink, DatePipe, MoneyPipe, StatusBadgeComponent],
+  imports: [TranslatePipe, RouterLink, DatePipe, MoneyPipe, NgbTooltip, StatusBadgeComponent],
   templateUrl: './order-detail.component.html',
   styleUrl: './order-detail.component.scss',
 })
@@ -107,6 +107,16 @@ export class OrderDetailComponent implements OnInit {
 
   /** Precio unitario sin ceros de relleno (el servidor envía 6 decimales). */
   readonly unitPrice = formatUnitCost;
+
+  /** Qué hay que habilitar para poder recalcular el costo (texto del tooltip del botón deshabilitado). */
+  get recostTooltip(): string {
+    switch (this.order?.recostBlocker) {
+      case 'costing_disabled': return tr('PRODUCTION.ORDERS.RECOST.BLOCKED.COSTING_DISABLED');
+      case 'costing_not_valued': return tr('PRODUCTION.ORDERS.RECOST.BLOCKED.COSTING_NOT_VALUED');
+      case 'missing_average': return tr('PRODUCTION.ORDERS.RECOST.BLOCKED.MISSING_AVERAGE');
+      default: return tr('PRODUCTION.ORDERS.RECOST.BLOCKED.UNKNOWN');
+    }
+  }
 
   recost(): void {
     const order = this.order;

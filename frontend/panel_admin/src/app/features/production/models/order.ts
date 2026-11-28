@@ -117,6 +117,8 @@ export interface ProductionOrder {
   costTotal: string | null;
   /** El servidor indica si hay costos vacíos que Costeo podría calcular ahora (solo en el detalle). */
   canRecost: boolean;
+  /** Por qué no se puede recalcular (`costing_disabled`, `costing_not_valued`, `missing_average`); `null` si se puede o no hay nada que recalcular. Un valor desconocido se trata como genérico. */
+  recostBlocker: string | null;
   release: OrderRelease | null;
   releasedAt: string | null;
   releasedBy: string | null;
@@ -154,6 +156,7 @@ export interface ProductionOrderDto {
   } | null;
   cost_total: string | null;
   can_recost?: boolean;
+  recost_blocker?: string | null;
   release: { min_hours: number; releasable_from: string | null; can_release: boolean } | null;
   released_at: string | null;
   released_by: string | null;
