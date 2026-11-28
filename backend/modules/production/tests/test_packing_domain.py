@@ -1,7 +1,9 @@
+from dataclasses import replace
 from decimal import Decimal
 from unittest import TestCase
 from uuid import uuid4
 
+from modules.production.application.orders import ProductionOrders, RecostAvailability
 from modules.production.domain.packing import Packing, ProductRef, parse_bag_per_pack, parse_packs
 from modules.production.domain.production_order import OrderValidationError
 
@@ -89,3 +91,51 @@ class PackingDomainTests(TestCase):
             self.assertIn('bag_per_pack', caught.exception.errors)
         self.assertEqual((parse_bag_per_pack(0.17), parse_bag_per_pack('0.1700'), parse_bag_per_pack(2)),
                          (Decimal('0.17'), Decimal('0.1700'), Decimal('2')))
+
+
+class FakeCosts:
+    def __init__(self, state='active', average=True):
+        self.state, self.average = state, average
+
+    def availability(self):
+        return self.state
+
+    def has_average(self, product_ids):
+        return self.average
+
+
+class RecostAvailabilityTests(TestCase):
+    """Motivo por el que no se puede recalcular el costo (INV-02 del PLAN de la subtarea)."""
+
+    def use_cases(self, costs):
+        return ProductionOrders(None, None, None, None, costs=costs)
+
+    def refrigerated(self, consumed='7'):
+        order = ready_order()
+        order.status = 'refrigerating'
+        order.cost_total = None
+        order.ingredients = [replace(line, actual_quantity=Decimal(consumed)) for line in order.ingredients]
+        return order
+
+    def test_order_without_recorded_consumption_cannot_be_costed(self):  # EDGE-01
+        order = self.refrigerated(consumed='0')
+        result = self.use_cases(FakeCosts()).recost_availability(order, [])
+        self.assertEqual(result, RecostAvailability(False, 'missing_average'))
+
+    def test_priority_disabled_then_not_valued_then_missing_average(self):
+        order = self.refrigerated()
+        cases = [('disabled', True, 'costing_disabled'), ('not_valued', True, 'costing_not_valued'),
+                 ('active', False, 'missing_average'), ('active', True, None)]
+        for state, average, blocker in cases:
+            with self.subTest(state=state, average=average):
+                result = self.use_cases(FakeCosts(state, average)).recost_availability(order, [])
+                self.assertEqual((result.can, result.blocker), (blocker is None, blocker))
+
+    def test_nothing_to_recost_has_no_blocker(self):
+        order = self.refrigerated()
+        order.cost_total = Decimal('10.00')
+        costs = FakeCosts('disabled')
+        self.assertEqual(self.use_cases(costs).recost_availability(order, []), RecostAvailability(False))
+        order.status = 'in_preparation'
+        order.cost_total = None
+        self.assertEqual(self.use_cases(costs).recost_availability(order, []), RecostAvailability(False))
