@@ -199,6 +199,19 @@ class RecipeApiTests(APITestCase):
         self.assertEqual(body['cost_total'], '52.00')
         self.assertEqual(self.client.get(URL).json()['results'], [body])
 
+    def test_list_query_count_with_costing_does_not_grow_with_rows(self):  # AC-14 (REV-07)
+        self.adopt((self.cheese, '10', '280.00'), (self.flour, '10', '50.00'))
+        self.create(name='R1')
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(URL).json()['results']
+            expected = len(baseline)
+        self.assertEqual(first[0]['cost_total'], '52.00')  # la ruta con costos está activa
+        for number in range(2, 6):
+            self.create(name=f'R{number}')
+        with self.assertNumQueries(expected):
+            results = self.client.get(URL).json()['results']
+        self.assertEqual([r['cost_total'] for r in results], ['52.00'] * 5)
+
     def test_cost_total_is_empty_when_an_ingredient_has_no_cost(self):  # AC-14
         body = self.create()
         self.adopt((self.cheese, '10', '280.00'))  # el almidón no tiene promedio
