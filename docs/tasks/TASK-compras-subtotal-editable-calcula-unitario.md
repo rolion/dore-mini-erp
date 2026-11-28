@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
@@ -78,7 +78,10 @@ docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1, CO
 - **Deuda / pendiente:** correr `python manage.py test modules.purchases` con PostgreSQL en el Quality Gate. Pantalla de referencia: la misma del formulario existente («Formulario con líneas»); sin componentes compartidos nuevos.
 
 ## Review
-_Pendiente_
+**PASS condicionado.** Frontend: 266 specs de purchases, `npm run lint`, `i18n:check` y `npm run build` OK. Backend: 27 tests de dominio y `makemigrations --check` OK; ruff/flake8 sin avisos nuevos. **No realizado:** pruebas de API de purchases (sin PostgreSQL ni Docker), `npm audit`, revisión visual.
+- REV-2026-11-28-compras-subtotal-editable-calcula-unitario-01 (Medium, IMPLEMENTATION): resultado fuera de rango no se marca inválido; el precio conserva el valor anterior.
+- REV-2026-11-28-compras-subtotal-editable-calcula-unitario-02 (Low, IMPLEMENTATION): con precio inválido el subtotal conserva el valor previo en vez de vaciarse.
+Ninguno es Critical/High; quedan abiertos como limitaciones conocidas.
 
 ## Publicación
-_Pendiente_
+PR #146 listo para aprobación humana (no se mergea). Tarea con migración de base de datos (ampliar `unit_price` a 4 decimales); no hay ADR.
