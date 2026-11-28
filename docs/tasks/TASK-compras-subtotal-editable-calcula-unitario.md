@@ -1,0 +1,80 @@
+# TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
+
+**Etapa actual:** ENGINEERING
+**Veredicto de complejidad:** NEEDS_PLAN
+**Diseño requerido:** NO
+**Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
+**Pull Request:** _sin abrir todavía_
+
+## Historial de transiciones
+| Fecha (UTC) | Transición | Motivo | Origen |
+|---|---|---|---|
+| 2026-11-28 | (nuevo) → INVESTIGATION | Task creado | delivery-start |
+| 2026-11-28 | INVESTIGATION → PLANNING | NEEDS_PLAN; sin diseño nuevo; decisión de redondeo resuelta por el usuario (4 decimales) | delivery-start |
+| 2026-11-28 | PLANNING → ENGINEERING | Specification READY; PLAN v1 | delivery-start |
+
+## Investigación
+
+### Requerimiento
+En Compras → Nueva compra, la columna «Subtotal» de cada línea es solo lectura. Muchas veces se compra por cantidad y solo se conoce el precio final (5 kg de azúcar, Bs 80) y hay que calcular a mano el unitario. El subtotal debe poder escribirse:
+- cantidad + subtotal → calcula precio unitario;
+- cantidad + precio unitario → calcula subtotal;
+- solo cantidad → no actualiza nada.
+
+Aclaración del usuario (pregunta de redondeo): **guardar más decimales** en el precio unitario para que el subtotal escrito se conserve exacto (p. ej. 3 kg por Bs 100 → 33.3333).
+
+### Hechos encontrados
+- `frontend/panel_admin/src/app/features/purchases/pages/purchase-form/purchase-form.component.html:140` — el subtotal es texto (`subtotal(line) | money`), no un input.
+- `purchase-form.component.ts:76-80,181-192` — cada línea tiene solo `product`, `quantity`, `unitPrice`; `:213-216` subtotal informativo.
+- `purchase-form.component.ts:286-296` — el payload a la API envía `quantity` y `unitPrice`; el subtotal nunca se envía.
+- `services/purchase-amounts.ts:7-9,26-33,58-60` — `PRICE_SCALE = 2`; subtotal = cantidad × precio redondeado a centavos con `bigint`; `isValidPrice` admite hasta 2 decimales.
+- `backend/modules/purchases/domain/purchase.py:99-112` — `validate_unit_price` usa `parse_money` (2 decimales, rechaza más: `:40` mensaje «máximo 2 decimales»); `compute_subtotal` = cantidad × precio redondeado a 2 decimales (ROUND_HALF_UP).
+- `backend/modules/purchases/infrastructure/django/models.py:78` — `unit_price` `DecimalField(max_digits=12, decimal_places=2)`; última migración `0011_backfill_purchase_numbers.py`.
+- `backend/modules/purchases/api/purchase_serializers.py:45-46,83` — `money()` formatea con 2 decimales y se usa para `unit_price` en la respuesta.
+- `backend/modules/purchases/application/receipt_commands.py:130-136` — al recibir, el precio unitario de la compra pasa como `unit_costs` a inventario/costing; `costing` ya guarda `unit_cost` con 6 decimales (`costing/infrastructure/django/models.py:30`) y promedia con `UNIT_COST_STEP` (`costing/domain/cost.py:32`). Un unitario de 4 decimales es compatible.
+- El subtotal y total se derivan siempre en el servidor (`purchase.py:142,260`); el contrato API no lleva subtotal de entrada.
+
+### Hipótesis / supuestos no confirmados
+- H-01 Se escoge **4 decimales** para el precio unitario (suficiente para 3 kg por Bs 100 → 33.3333; el error de subtotal es ≤ cantidad × 0.00005 y se redondea al centavo).
+- H-02 Cuando los tres campos tienen valor, el último campo editado entre precio y subtotal es el «ancla»: al cambiar la cantidad se recalcula el otro (por defecto el ancla es el precio unitario).
+- H-03 Con precios de 4 decimales y cantidades muy grandes, el subtotal que ve la persona puede diferir en algún centavo del recalculado por el servidor; tras guardar manda el valor del servidor.
+
+### Módulos y dependencias relacionadas
+`purchases` (dominio, API, migración, frontend). `costing`/`inventory` solo leen el precio unitario (sin cambios).
+
+### Implementaciones similares existentes
+Cálculo con `bigint` en `purchase-amounts.ts`; formularios con líneas en `features/inventory/pages/stock-opening`.
+
+### Comportamiento actual
+Subtotal informativo derivado de cantidad × unitario; unitario solo con 2 decimales.
+
+### Restricciones
+Dinero en `Decimal`/`bigint`, nunca `float`; no editar migraciones aplicadas (nueva migración); i18n es/en/pt con las mismas claves.
+
+### Riesgos identificados
+- Ampliar `unit_price` afecta compras ya guardadas (se conservan; 2 decimales caben en 4) y la salida de API (`unit_price` pasará a 4 decimales: cambio de formato, ver PLAN).
+- Cualquier lector del unitario que asuma 2 decimales (frontend de detalle/recepciones) → verificar.
+
+### Veredicto de complejidad
+**NEEDS_PLAN** — cambio acotado a un bounded context sin decisión arquitectónica nueva, aunque toca un cálculo de dinero, una migración de ampliación de columna y el contrato de formato de `unit_price`.
+
+### Diseño requerido
+**NO** — no hay pantallas nuevas: el subtotal de la fila existente pasa a ser un campo de entrada con el mismo estilo que cantidad y precio.
+
+## Diseño
+No aplica.
+
+## Arquitectura
+No aplica según veredicto.
+
+## Plan
+docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1, COMPLETO)
+
+## Implementación
+_Pendiente_
+
+## Review
+_Pendiente_
+
+## Publicación
+_Pendiente_
