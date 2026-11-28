@@ -4,7 +4,7 @@
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-tooltip-recalcular-costo-deshabilitado (base: `task/TASK-empacar-bolsas-de-6-venta-detalle`, PR #143)
-**Pull Request:** _sin abrir todavía_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/147 (base `task/TASK-empacar-bolsas-de-6-venta-detalle`, apilado sobre el #143)
 
 ## Historial de transiciones
 | Fecha (UTC) | Transición | Motivo | Origen |
