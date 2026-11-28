@@ -1,4 +1,4 @@
-import { isValidPrice, isValidQuantity, lineSubtotal, purchaseTotal } from './purchase-amounts';
+import { isValidPrice, isValidQuantity, isValidSubtotal, lineSubtotal, purchaseTotal, unitPriceFromSubtotal } from './purchase-amounts';
 
 describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
   it('multiplies quantity by price with two decimals', () => {
@@ -19,7 +19,7 @@ describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
   });
 
   it('returns null while the line is incomplete or invalid', () => {
-    for (const [quantity, price] of [['', '1'], ['1', ''], ['abc', '1'], ['1', '-1'], ['1e3', '1'], ['1.0005', '1'], ['1', '1.001']]) {
+    for (const [quantity, price] of [['', '1'], ['1', ''], ['abc', '1'], ['1', '-1'], ['1e3', '1'], ['1.0005', '1'], ['1', '1.00001']]) {
       expect(lineSubtotal(quantity, price)).withContext(`${quantity} × ${price}`).toBeNull();
     }
   });
@@ -27,6 +27,35 @@ describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
   it('does not lose precision with large amounts', () => {
     expect(lineSubtotal('99999999.999', '9999999999.99')).toBe('999999999989000000.00');
     expect(lineSubtotal('12345678.901', '0.07')).toBe('864197.52');
+  });
+
+  it('keeps a typed subtotal when the unit price has four decimals (AC-01)', () => {
+    expect(lineSubtotal('3', '33.3333')).toBe('100.00');
+    expect(lineSubtotal('7', '1.4286')).toBe('10.00');
+  });
+
+  it('derives the unit price from quantity and subtotal (AC-01)', () => {
+    expect(unitPriceFromSubtotal('5', '80')).toBe('16.0000');
+    expect(unitPriceFromSubtotal('3', '100')).toBe('33.3333');
+    expect(unitPriceFromSubtotal('7', '10')).toBe('1.4286');
+    expect(unitPriceFromSubtotal('0.5', '3.00')).toBe('6.0000');
+    expect(unitPriceFromSubtotal('3', '0')).toBe('0.0000');
+    expect(unitPriceFromSubtotal('2', '0.01')).toBe('0.0050');
+  });
+
+  it('does not derive a unit price from incomplete or invalid data (AC-05)', () => {
+    for (const [quantity, subtotal] of [['', '80'], ['0', '80'], ['abc', '80'], ['5', ''], ['5', 'x'], ['5', '80.001'], ['5', '-1']]) {
+      expect(unitPriceFromSubtotal(quantity, subtotal)).withContext(`${quantity} / ${subtotal}`).toBeNull();
+    }
+    expect(unitPriceFromSubtotal('0.001', '9999999999.99')).toBeNull();
+  });
+
+  it('validates subtotals with two decimals and prices with four', () => {
+    expect(isValidSubtotal('80')).toBeTrue();
+    expect(isValidSubtotal('80.50')).toBeTrue();
+    expect(isValidSubtotal('80.505')).toBeFalse();
+    expect(isValidPrice('33.3333')).toBeTrue();
+    expect(isValidPrice('33.33333')).toBeFalse();
   });
 
   it('totals only the valid lines', () => {
@@ -55,7 +84,8 @@ describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
     expect(isValidPrice('0')).toBeTrue();
     expect(isValidPrice('10.25')).toBeTrue();
     expect(isValidPrice('-0.01')).toBeFalse();
-    expect(isValidPrice('1.001')).toBeFalse();
+    expect(isValidPrice('1.001')).toBeTrue();
+    expect(isValidPrice('1.00001')).toBeFalse();
     expect(isValidPrice('')).toBeFalse();
   });
 });

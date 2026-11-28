@@ -20,6 +20,11 @@ import {
   PurchaseSummaryDto,
 } from '../models/purchase';
 
+/** El servidor entrega el precio unitario con 4 decimales ("10.0000"); se muestra con 2 salvo que haya más ("33.3333"). */
+export function trimUnitPrice(value: string): string {
+  return value.replace(/(\.\d\d\d?)0+$/, '$1').replace(/(\.\d\d)0$/, '$1');
+}
+
 export const NETWORK_ERROR_MESSAGE = (): string => tr('CUSTOMERS.CUSTOMERS_API_SERVICE.NO_SE_PUDO_CONECTAR_CON');
 export const NOT_FOUND_MESSAGE = (): string => tr('PURCHASES.PURCHASES_API_SERVICE.COMPRA_NO_ENCONTRADA');
 export const NOT_EDITABLE_MESSAGE = (): string => tr('PURCHASES.PURCHASE_FORM.LA_COMPRA_YA_NO_ADMITE');
@@ -45,7 +50,7 @@ function toItem(dto: PurchaseItemDto): PurchaseItem {
     productName: dto.product_name,
     unitAbbreviation: dto.unit_abbreviation,
     quantity: dto.quantity,
-    unitPrice: dto.unit_price,
+    unitPrice: trimUnitPrice(dto.unit_price),
     subtotal: dto.subtotal,
     receivedQuantity: dto.received_quantity,
     pendingQuantity: dto.pending_quantity,

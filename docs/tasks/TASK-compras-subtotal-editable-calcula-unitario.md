@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
@@ -71,7 +71,11 @@ No aplica según veredicto.
 docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1, COMPLETO)
 
 ## Implementación
-_Pendiente_
+- **Backend (AC-06, INV-01, API-01/02):** `validate_unit_price` propio con hasta 4 decimales (`purchase.py`), `unit_price` `decimal(14,4)` + migración `0012_unit_price_four_decimals` (escrita a mano: el worktree no tiene `.env`; `makemigrations --check` confirma que coincide con los modelos), salida de `unit_price` con 4 decimales en el serializer. `shared/domain/money.py` no se toca.
+- **Frontend (AC-01..05, 07, INV-03, UI-01/02):** `purchase-amounts.ts` (`PRICE_SCALE=4`, `unitPriceFromSubtotal`, `isValidSubtotal`); control `subtotal` por línea con ancla (último campo editado) en `purchase-form.component.ts`; la celda Subtotal pasa a input con error en línea; claves i18n es/en/pt; el subtotal no se envía a la API.
+- **Desviación del plan:** se añadió `trimUnitPrice` en `purchases-api.service.ts` para mostrar `10.00` en vez de `10.0000` en detalle y edición (API-02); no cambia el contrato.
+- **Pruebas:** dominio y API (pytest/Django) y frontend (266 specs de purchases OK, `npm run lint` y `i18n:check` OK). Las pruebas de API de purchases requieren PostgreSQL, que no hay en este entorno: **no se ejecutaron** localmente; solo las de dominio y `makemigrations --check`.
+- **Deuda / pendiente:** correr `python manage.py test modules.purchases` con PostgreSQL en el Quality Gate. Pantalla de referencia: la misma del formulario existente («Formulario con líneas»); sin componentes compartidos nuevos.
 
 ## Review
 _Pendiente_

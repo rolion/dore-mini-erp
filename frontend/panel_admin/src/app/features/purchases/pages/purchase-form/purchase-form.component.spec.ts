@@ -103,23 +103,98 @@ describe('PurchaseFormComponent', () => {
       expect(q<HTMLButtonElement>('[data-testid="save"]')?.disabled).toBeTrue();
     });
 
-    it('computes each subtotal and the total from the lines (AC-15)', () => {
+    const subtotalInputs = (): string[] =>
+      fixture.debugElement.queryAll(By.css('[data-testid="line-subtotal"]')).map((e) => (e.nativeElement as HTMLInputElement).value);
+
+    /** Escribe en un campo de la línea como lo haría la persona (dispara el evento `input`). */
+    function type(testId: string, index: number, value: string): void {
+      const input = fixture.debugElement.queryAll(By.css(`[data-testid="${testId}"]`))[index].nativeElement as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    const fieldValues = (index: number): { quantity: string; unitPrice: string; subtotal: string } => {
+      const { quantity, unitPrice, subtotal } = component.items.at(index).controls;
+      return { quantity: quantity.value, unitPrice: unitPrice.value, subtotal: subtotal.value };
+    };
+
+    it('computes each subtotal and the total from the lines (AC-02, AC-07)', () => {
       validDraft();
       component.addLine(BOXES, '3', '7');
       fixture.detectChanges();
-      const subtotals = fixture.debugElement.queryAll(By.css('[data-testid="line-subtotal"]')).map((e) => (e.nativeElement as HTMLElement).textContent?.trim());
-      expect(subtotals).toEqual(['Bs 25.00', 'Bs 21.00']);
+      expect(subtotalInputs()).toEqual(['25.00', '21.00']);
       expect(q('[data-testid="total"]')?.textContent?.trim()).toBe('Bs 46.00');
     });
 
-    it('does not count a line with an invalid quantity or price in the subtotal or the total (REV-06)', () => {
+    it('does not count a line with an invalid quantity or price in the total (REV-06)', () => {
       component.addLine(FLOUR, '2', '10');
       component.addLine(BOXES, '1.5', '4.50');
       component.addLine(FLOUR, '1', '-3');
       fixture.detectChanges();
-      const subtotals = fixture.debugElement.queryAll(By.css('[data-testid="line-subtotal"]')).map((e) => (e.nativeElement as HTMLElement).textContent?.trim());
-      expect(subtotals).toEqual(['Bs 20.00', '—', '—']);
+      expect(subtotalInputs()).toEqual(['20.00', '6.75', '']);
       expect(q('[data-testid="total"]')?.textContent?.trim()).toBe('Bs 20.00');
+    });
+
+    it('derives the unit price from quantity and a typed subtotal (AC-01)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      type('line-subtotal', 0, '80');
+      expect(fieldValues(0)).toEqual({ quantity: '5', unitPrice: '16.0000', subtotal: '80' });
+      type('line-quantity', 0, '3');
+      type('line-subtotal', 0, '100');
+      expect(fieldValues(0).unitPrice).toBe('33.3333');
+      expect(q('[data-testid="total"]')?.textContent?.trim()).toBe('Bs 100.00');
+    });
+
+    it('derives the subtotal from quantity and a typed unit price (AC-02)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      type('line-price', 0, '16');
+      expect(fieldValues(0).subtotal).toBe('80.00');
+    });
+
+    it('updates nothing when only the quantity is known (AC-03)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      expect(fieldValues(0)).toEqual({ quantity: '5', unitPrice: '', subtotal: '' });
+    });
+
+    it('recomputes the field that was not typed last when the quantity changes (AC-04)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      type('line-subtotal', 0, '80');
+      type('line-quantity', 0, '10');
+      expect(fieldValues(0)).toEqual({ quantity: '10', unitPrice: '8.0000', subtotal: '80' });
+      type('line-price', 0, '2');
+      type('line-quantity', 0, '4');
+      expect(fieldValues(0)).toEqual({ quantity: '4', unitPrice: '2', subtotal: '8.00' });
+    });
+
+    it('clears the derived field when the typed one is emptied and ignores invalid quantities (AC-05)', () => {
+      component.addLine(FLOUR, '5', '16');
+      fixture.detectChanges();
+      type('line-subtotal', 0, '');
+      expect(fieldValues(0).unitPrice).toBe('');
+      type('line-price', 0, '4');
+      type('line-price', 0, '');
+      expect(fieldValues(0).subtotal).toBe('');
+      type('line-subtotal', 0, '80');
+      type('line-quantity', 0, '0');
+      expect(fieldValues(0).unitPrice).toBe('16.0000');
+      expect(fieldValues(0).subtotal).toBe('80');
+    });
+
+    it('rejects a subtotal with more than two decimals and never sends it to the API (AC-05)', () => {
+      component.addLine(FLOUR, '5', '');
+      fixture.detectChanges();
+      type('line-subtotal', 0, '80.001');
+      expect(component.items.at(0).controls.subtotal.invalid).toBeTrue();
+      expect(q('[data-testid="line-subtotal-error"]')).not.toBeNull();
     });
 
     it('shows the unit of the product or a dash (AC-15)', () => {

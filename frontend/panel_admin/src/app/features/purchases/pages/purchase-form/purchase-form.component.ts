@@ -34,7 +34,14 @@ import {
 } from '../../models/purchase';
 import { Supplier } from '../../models/supplier';
 import { PurchasesApiService } from '../../services/purchases-api.service';
-import { isValidPrice, isValidQuantity, lineSubtotal, purchaseTotal } from '../../services/purchase-amounts';
+import {
+  isValidPrice,
+  isValidQuantity,
+  isValidSubtotal,
+  lineSubtotal,
+  purchaseTotal,
+  unitPriceFromSubtotal,
+} from '../../services/purchase-amounts';
 import { SupplierQuickCreateService } from '../../services/supplier-quick-create.service';
 import { SuppliersApiService } from '../../services/suppliers-api.service';
 
@@ -73,11 +80,20 @@ function priceRule(control: AbstractControl<string>): ValidationErrors | null {
   return isValidPrice(control.value) ? null : { price: true };
 }
 
+/** El subtotal escrito es opcional (solo ayuda a calcular el precio unitario); si se escribe, debe ser un importe. */
+function subtotalRule(control: AbstractControl<string>): ValidationErrors | null {
+  return !control.value.trim() || isValidSubtotal(control.value) ? null : { subtotal: true };
+}
+
 export type LineGroup = FormGroup<{
   product: FormControl<LineProduct | null>;
   quantity: FormControl<string>;
   unitPrice: FormControl<string>;
+  subtotal: FormControl<string>;
 }>;
+
+/** Cuál de precio unitario o subtotal escribió la persona por última vez; el otro se recalcula al cambiar la cantidad. */
+type Anchor = 'price' | 'subtotal';
 
 /** Formulario único de la compra en borrador: cabecera y líneas. Los importes mostrados son solo informativos. */
 @Component({
@@ -132,6 +148,7 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
   private saved = false;
+  private anchors = new WeakMap<LineGroup, Anchor>();
 
   get items(): FormArray<LineGroup> {
     return this.form.controls.items;
@@ -184,7 +201,9 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
       product: [product, Validators.required],
       quantity: [quantity, [notBlank, quantityRule]],
       unitPrice: [unitPrice, [notBlank, priceRule]],
+      subtotal: [unitPrice ? (lineSubtotal(quantity, unitPrice) ?? '') : '', subtotalRule],
     });
+    this.watchLine(line);
     this.items.push(line);
     // Al construirse la línea aún no tiene padre: la cantidad se revalida para que vea la unidad del producto.
     line.controls.quantity.updateValueAndValidity();
@@ -209,12 +228,6 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
     return line.controls.product.value?.unit || '—';
   }
 
-  /** Subtotal informativo; una línea con cantidad o precio inválidos no aporta importe. */
-  subtotal(line: LineGroup): string | null {
-    if (line.controls.quantity.invalid || line.controls.unitPrice.invalid) return null;
-    return lineSubtotal(line.controls.quantity.value, line.controls.unitPrice.value);
-  }
-
   total(): string {
     return purchaseTotal(
       this.items.controls.map((line) => ({
@@ -225,8 +238,8 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   }
 
   /** Mensaje de un campo de la línea: el del servidor, o el de la validación local una vez tocado. */
-  lineError(index: number, field: 'productId' | 'quantity' | 'unitPrice'): string {
-    const server = this.serverItems[index]?.[field];
+  lineError(index: number, field: 'productId' | 'quantity' | 'unitPrice' | 'subtotal'): string {
+    const server = field === 'subtotal' ? undefined : this.serverItems[index]?.[field];
     if (server) return server;
     const line = this.items.at(index);
     const control = line.controls[field === 'productId' ? 'product' : field];
@@ -242,6 +255,8 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
       }
       case 'unitPrice':
         return tr('PURCHASES.PURCHASE_FORM.EL_PRECIO_DEBE_SER_CERO');
+      case 'subtotal':
+        return tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_DEBE_SER_CERO');
     }
   }
 
@@ -313,6 +328,43 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   }
 
   // --- internos -------------------------------------------------------------------------------------------------
+
+  /**
+   * Mantiene coherentes precio unitario y subtotal: lo que se escribe fija el ancla y recalcula el otro campo; al
+   * cambiar la cantidad se recalcula el campo que no es el ancla. Los valores derivados se escriben sin emitir eventos.
+   */
+  private watchLine(line: LineGroup): void {
+    const { quantity, unitPrice, subtotal } = line.controls;
+    unitPrice.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((price) => {
+      this.anchors.set(line, 'price');
+      if (!price.trim()) {
+        subtotal.setValue('', { emitEvent: false });
+        return;
+      }
+      this.setDerived(subtotal, lineSubtotal(quantity.value, price));
+    });
+    subtotal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+      this.anchors.set(line, 'subtotal');
+      if (!value.trim()) {
+        unitPrice.setValue('', { emitEvent: false });
+        return;
+      }
+      this.setDerived(unitPrice, unitPriceFromSubtotal(quantity.value, value));
+    });
+    quantity.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+      if (this.anchors.get(line) === 'subtotal') {
+        if (subtotal.value.trim()) this.setDerived(unitPrice, unitPriceFromSubtotal(value, subtotal.value));
+      } else if (unitPrice.value.trim()) {
+        this.setDerived(subtotal, lineSubtotal(value, unitPrice.value));
+      }
+    });
+  }
+
+  /** Escribe el valor calculado sin disparar de nuevo el cálculo inverso; si no se puede calcular, no toca el campo. */
+  private setDerived(control: FormControl<string>, value: string | null): void {
+    if (value === null) return;
+    control.setValue(value, { emitEvent: false });
+  }
 
   private fill(purchase: Purchase): void {
     if (!purchase.editable) {

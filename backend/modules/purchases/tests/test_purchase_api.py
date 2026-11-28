@@ -65,7 +65,7 @@ class CreatePurchaseTests(PurchaseApiTestCase):
         item = body['items'][0]
         self.assertEqual(set(item), ITEM_FIELDS)
         self.assertEqual((item['product_name'], item['unit_abbreviation'], item['quantity'], item['unit_price'],
-                          item['subtotal']), ('Harina', 'kg', '2.500', '10.00', '25.00'))
+                          item['subtotal']), ('Harina', 'kg', '2.500', '10.0000', '25.00'))
         self.assertEqual(body['total'], '25.00')
         self.assertEqual(PurchaseModel.objects.get(pk=body['id']).total, Decimal('25.00'))
 
@@ -137,6 +137,18 @@ class CreatePurchaseTests(PurchaseApiTestCase):
         response = self.client.post(LIST_URL, self.payload(items=[item]), format='json')
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()['total'], '21.00')
+
+    def test_unit_price_with_four_decimals_keeps_the_subtotal(self):  # AC-01, AC-06, API-01, API-02
+        item = {'product_id': str(self.flour.id), 'quantity': '3', 'unit_price': '33.3333'}
+        response = self.client.post(LIST_URL, self.payload(items=[item]), format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual((body['items'][0]['unit_price'], body['items'][0]['subtotal'], body['total']),
+                         ('33.3333', '100.00', '100.00'))
+        item['unit_price'] = '33.33333'
+        response = self.client.post(LIST_URL, self.payload(items=[item]), format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('unit_price', response.json()['items'][0])
 
     def test_huge_numbers_are_400_not_500(self):  # AC-04, EDGE-06 (REV-02)
         for field, value in (('quantity', '1' * 40), ('unit_price', 10 ** 40)):

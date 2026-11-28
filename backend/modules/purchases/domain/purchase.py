@@ -28,6 +28,7 @@ MAX_ITEMS = 200
 QUANTITY_MAX = Decimal('99999999.999')
 _QUANTITY_STEP = Decimal('0.001')
 _CENTS = Decimal('0.01')
+_UNIT_PRICE_STEP = Decimal('0.0001')
 ZERO = Decimal('0.00')
 # Solo texto decimal simple: sin exponente, separadores ni dígitos no ASCII (igual que la interfaz).
 _PLAIN_DECIMAL = re.compile(r'-?\d+(\.\d+)?', re.ASCII)
@@ -37,7 +38,7 @@ UNSET = object()
 
 _MONEY_MESSAGES = {
     NEGATIVE: 'El precio unitario no puede ser negativo.',
-    DECIMALS: 'El precio unitario admite como máximo 2 decimales.',
+    DECIMALS: 'El precio unitario admite como máximo 4 decimales.',
     TOO_LARGE: f'El precio unitario no puede superar {MONEY_MAX}.',
 }
 
@@ -97,15 +98,24 @@ def validate_quantity(value: object, allows_fractions: bool = True) -> Decimal:
 
 
 def validate_unit_price(value: object) -> Decimal:
+    """Precio unitario: >= 0, hasta 4 decimales (permite derivarlo de un subtotal y una cantidad)."""
     if isinstance(value, str) and not _PLAIN_DECIMAL.fullmatch(value.strip()):
         raise _fail('unit_price', 'El precio unitario debe ser un número decimal.')
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int, str)):
+        raise _fail('unit_price', 'El precio unitario debe ser un número decimal.')
     try:
-        return parse_money(value)
-    except InvalidOperation:  # demasiados dígitos para cuantizar
+        price = Decimal(value.strip() if isinstance(value, str) else value)
+        if not price.is_finite():
+            raise InvalidOperation
+        if price < 0:
+            raise _fail('unit_price', _MONEY_MESSAGES[NEGATIVE])
+        if price > MONEY_MAX:
+            raise _fail('unit_price', _MONEY_MESSAGES[TOO_LARGE])
+        if price != price.quantize(_UNIT_PRICE_STEP):
+            raise _fail('unit_price', _MONEY_MESSAGES[DECIMALS])
+        return price.quantize(_UNIT_PRICE_STEP)
+    except InvalidOperation:
         raise _fail('unit_price', _MONEY_MESSAGES[TOO_LARGE]) from None
-    except InvalidMoney as exc:
-        message = _MONEY_MESSAGES.get(exc.code, 'El precio unitario debe ser un número decimal.')
-        raise _fail('unit_price', message) from None
 
 
 def compute_subtotal(quantity: Decimal, unit_price: Decimal) -> Decimal:

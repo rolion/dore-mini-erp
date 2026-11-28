@@ -80,7 +80,7 @@ def purchase_representation(detail) -> dict:
             'product_name': item.product_name,
             'unit_abbreviation': item.unit_abbreviation,
             'quantity': quantity(item.quantity),
-            'unit_price': money(item.unit_price),
+            'unit_price': f'{item.unit_price:.4f}',
             'subtotal': money(item.subtotal),
             'received_quantity': quantity(detail.received.get(item.id, ZERO)),
             'pending_quantity': quantity(max(item.quantity - detail.received.get(item.id, ZERO), ZERO)),

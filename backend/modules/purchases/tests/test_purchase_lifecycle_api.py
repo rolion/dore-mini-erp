@@ -32,7 +32,7 @@ class ConfirmPurchaseApiTests(PurchaseApiTestCase):
         self.assertRegex(body['reference'], r'^NC-\d{6}$')  # al confirmar recibe su número correlativo
         patch = self.client.patch(detail_url(purchase['id']), {'items': []}, format='json')
         self.assertEqual(patch.status_code, 409)
-        self.assertEqual(self.client.get(detail_url(purchase['id'])).json()['items'][0]['unit_price'], '10.00')
+        self.assertEqual(self.client.get(detail_url(purchase['id'])).json()['items'][0]['unit_price'], '10.0000')
 
     def test_confirm_requires_items_and_active_supplier(self):  # AC-02
         purchase = self.create(items=[])
