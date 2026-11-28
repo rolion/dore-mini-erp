@@ -59,7 +59,7 @@ export class RecipeFormComponent implements OnInit, HasUnsavedChanges {
   });
   productOptions: ProductOption[] = [];
   productsLoading = false;
-  readonly productInput$ = new Subject<string | null>();
+  readonly productInput$ = new Subject<string>();
   loading = !!this.recipeId;
   saving = false;
   submitted = false;
