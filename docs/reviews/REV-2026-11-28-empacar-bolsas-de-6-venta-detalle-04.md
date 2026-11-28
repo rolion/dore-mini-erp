@@ -1,6 +1,6 @@
 # REV-2026-11-28-empacar-bolsas-de-6-venta-detalle-04: «Recalcular costo» omite en silencio los empaques sin costo y su error 409 no se traduce a en/pt; el botón sigue visible sin posibilidad de éxito
 
-**Status:** Resolved (pendiente de verificación en Quality Gate ciclo 6)
+**Status:** Closed (verificado en Quality Gate ciclo 6)
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md (v3)

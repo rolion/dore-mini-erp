@@ -1,6 +1,6 @@
 # REV-2026-11-28-empacar-bolsas-de-6-venta-detalle-05: Botón «Recalcular costo» con `btn-outline-primary` (no está en la tabla de botones) y etiqueta «Costo» ambigua en la tabla de ingredientes
 
-**Status:** Resolved (pendiente de verificación en Quality Gate ciclo 6)
+**Status:** Closed (verificado en Quality Gate ciclo 6)
 **Severity:** Low
 **Category:** DESIGN
 **Related plan:** docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md (v3)

@@ -1,6 +1,6 @@
 # REV-2026-11-28-empacar-bolsas-de-6-venta-detalle-01: El PLAN v3 y el TASK no recogen «Recalcular costo», los precios por insumo ni el arreglo del selector de recetas
 
-**Status:** Resolved (pendiente de verificación en Quality Gate ciclo 6)
+**Status:** Closed (verificado en Quality Gate ciclo 6)
 **Severity:** Medium
 **Category:** PLAN
 **Related plan:** docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md (v3)
