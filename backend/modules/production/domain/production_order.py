@@ -251,9 +251,14 @@ class ProductionOrder:
                                             line.quantity_per_preparation, consumption[line.product_id])
                             for line in self.ingredients]
 
+    @property
+    def has_lot(self) -> bool:
+        """La orden ya ingresó su lote (refrigerando o lista para empacar): desde ahí puede costearse."""
+        return self.status in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK)
+
     def record_cost(self, total: Decimal) -> None:
         """Fija el costo del lote cuando la orden se refrigeró sin costo (recálculo posterior)."""
-        if self.status not in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK):
+        if not self.has_lot:
             raise OrderStateError('La orden aún no tiene lote para costear.')
         self.cost_total = total
 

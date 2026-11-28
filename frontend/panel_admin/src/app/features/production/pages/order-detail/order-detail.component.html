@@ -32,7 +32,7 @@
       @if (!canPack && order.packing) { <small class="text-muted align-self-center" data-testid="pack-hint">{{ 'PRODUCTION.ORDERS.PACK.NOT_ENOUGH' | translate: { needed: order.packing.unitsPerPack, unit: order.packing.bulkUnitAbbreviation ?? '' } }}</small> }
       }
       @if (order.canRecost) {
-      <button type="button" class="btn btn-outline-primary" [disabled]="recosting" (click)="recost()" data-testid="recost">{{ 'PRODUCTION.ORDERS.RECOST.ACTION' | translate }}</button>
+      <button type="button" class="btn btn-light" [disabled]="recosting" (click)="recost()" data-testid="recost">{{ (recosting ? 'PRODUCTION.ORDERS.RECOST.IN_PROGRESS' : 'PRODUCTION.ORDERS.RECOST.ACTION') | translate }}</button>
       }
       <a class="btn btn-light" routerLink="/pocketbiz/production/orders">{{ 'COMMON.VOLVER' | translate }}</a>
     </div>

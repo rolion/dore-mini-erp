@@ -385,15 +385,36 @@ describe('OrderDetailComponent', () => {
       expect(root.querySelector('[data-testid="success"]')).not.toBeNull();
     });
 
-    it('shows the server message when there is no cost available', () => {
+    it('shows a translated message when there is no cost available', () => {
       TestBed.resetTestingModule();
       const fixture = setup(noCost);
-      api.recost.and.returnValue(throwError(() => new OrderApiError('Sin costo disponible', 409)));
+      api.recost.and.returnValue(throwError(() => new OrderApiError('texto del servidor', 409, { code: 'cost_unavailable' })));
       const root = fixture.nativeElement as HTMLElement;
       (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      expect(root.querySelector('[data-testid="action-error"]')?.textContent).toContain('Sin costo disponible');
+      const text = root.querySelector('[data-testid="action-error"]')?.textContent ?? '';
+      expect(text).toContain('No hay costo para valorizar la orden');
+      expect(text).not.toContain('texto del servidor');
       expect(root.querySelector('[data-testid="recost"]')).not.toBeNull();
+    });
+
+    it('warns instead of reporting success when a packing is still without cost', () => {
+      const packed: ProductionOrder = {
+        ...noCost, status: 'ready_to_pack',
+        packing: { unitsPerPack: 6, suggestedBagPerPack: '0.1700', labelsPerPack: 1, bulkAvailable: '82.0000', bulkUnitAbbreviation: 'und',
+          packings: [{ id: 'k-1', number: 1, packs: 6, packProduct: { id: 'a', name: 'Pack', unit: 'und' }, bagProduct: { id: 'b', name: 'Bolsa', unit: 'und' },
+            labelProduct: null, bulkQuantity: '36.0000', bagsQuantity: '6.0000', bagPerPack: '1.0000', labelsQuantity: '0.0000', lot: { id: 'lot-1', code: 'L-1' },
+            costTotal: null, unitCost: null, createdAt: '2026-11-27T11:00:00Z', createdBy: 'Ana' }] },
+      };
+      TestBed.resetTestingModule();
+      const fixture = setup(packed);
+      api.recost.and.returnValue(of({ ...packed, costTotal: '18.65', canRecost: false }));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="cost"]')?.textContent).toContain('18.65');
+      expect(root.querySelector('[data-testid="success"]')).toBeNull();
+      expect(root.querySelector('[data-testid="action-error"]')?.textContent).toContain('quedan costos sin calcular');
     });
   });
 

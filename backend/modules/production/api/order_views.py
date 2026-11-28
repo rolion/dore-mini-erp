@@ -87,11 +87,10 @@ def _release(order, min_hours: int, now) -> dict | None:
             'can_release': order.status == OrderStatus.REFRIGERATING and first is not None and now >= first}
 
 
-def _packing(company_id, order) -> dict | None:
+def _packing(company_id, order, packings) -> dict | None:
     """Saldo a granel e historial de empaques; solo para la orden lista para empacar (detalle)."""
     if order.status != OrderStatus.READY_TO_PACK:
         return None
-    packings = DjangoPackingRepository(company_id).list(order.id)
     ids = {pid for p in packings for pid in (p.pack_product_id, p.bag_product_id, p.label_product_id) if pid}
     found = CatalogProducts(company_id).products(ids) if ids else {}
     units = {pid: info.unit_abbreviation for pid, info in found.items()}
@@ -119,15 +118,6 @@ def _packing(company_id, order) -> dict | None:
         } for p in packings]}
 
 
-def _can_recost(company_id, orders: list) -> dict:
-    """Órdenes con lote cuyo costo (o el de algún empaque) quedó vacío y que Costeo podría valorizar."""
-    if not CostingGateway(company_id).is_active():
-        return {}
-    packings = DjangoPackingRepository(company_id)
-    return {order.id: order.status in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK) and (
-        order.cost_total is None or any(p.cost_total is None for p in packings.list(order.id))) for order in orders}
-
-
 def _line_cost(cost) -> dict:
     """Precio unitario y parcial con que Costeo valorizó el insumo; `null` si no hubo costo."""
     return {'unit_cost': f'{cost[0]:.6f}' if cost else None, 'total_cost': f'{cost[1]:.2f}' if cost else None}
@@ -147,8 +137,10 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
     min_hours = ModularityReleasePolicy(company_id).min_refrigeration_hours()
     lots = InventoryLots(company_id).positions([o.lot_id for o in orders if o.lot_id])
     now = timezone.now()
-    can_recost = _can_recost(company_id, orders) if detail else {}
+    use_cases = _orders(request)
     costs = CostingGateway(company_id)
+    packings = {order.id: use_cases.packings.list(order.id) for order in orders} if detail else {}
+    can_recost = {order.id: use_cases.can_recost(order, packings[order.id]) for order in orders} if detail else {}
     line_costs = {order.id: costs.ingredient_costs(order) for order in orders} if detail else {}
     return [{
         'id': order.id,
@@ -181,7 +173,7 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
         'release': _release(order, min_hours, now),
         'released_at': order.released_at,
         'released_by': order.released_by_name or None,
-        'packing': _packing(company_id, order) if detail else None,
+        'packing': _packing(company_id, order, packings[order.id]) if detail else None,
     } for order in orders]
 
 

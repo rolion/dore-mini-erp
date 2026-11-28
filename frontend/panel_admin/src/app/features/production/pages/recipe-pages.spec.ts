@@ -1,7 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { provideTestTranslations } from '../../../core/i18n/testing';
 import { Page } from '../../../shared/models/page';
 import { Product } from '../../products/models/product';
@@ -192,6 +192,19 @@ describe('RecipeFormComponent', () => {
     component.lines.at(0).controls.product.setValue({ id: 'p-1', name: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg' });
     component.lines.at(0).controls.quantity.setValue('1.5');
   }
+
+  it('keeps searching and does not stay loading when the typeahead emits null', fakeAsync(() => {  // AC-13
+    const fixture = create();
+    const component = fixture.componentInstance;
+    products.list.calls.reset();
+    (component.productInput$ as Subject<string | null>).next(null);
+    tick(300);
+    expect(products.list).toHaveBeenCalledWith(jasmine.objectContaining({ search: '' }));
+    expect(component.productsLoading).toBeFalse();
+    (component.productInput$ as Subject<string | null>).next('qu');
+    tick(300);
+    expect(products.list).toHaveBeenCalledWith(jasmine.objectContaining({ search: 'qu' }));
+  }));
 
   it('starts with one empty ingredient line and blocks an invalid submit', () => {
     const fixture = create();

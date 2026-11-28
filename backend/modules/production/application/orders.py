@@ -63,7 +63,14 @@ class CostGateway(Protocol):
     def cost_consumption(self, order: ProductionOrder, lines: list[tuple[UUID, Decimal]],
                          when: datetime) -> Decimal | None: ...
 
-    def cost_entry(self, order: ProductionOrder, quantity: Decimal, total_cost: Decimal, when: datetime) -> None: ...
+    def cost_entry(self, order: ProductionOrder, quantity: Decimal, total_cost: Decimal, when: datetime,
+                   already_out: Decimal = Decimal('0')) -> None: ...
+
+    def is_active(self) -> bool: ...
+
+    def has_average(self, product_ids: set[UUID]) -> bool: ...
+
+    def ingredient_costs(self, order: ProductionOrder) -> dict[UUID, tuple[Decimal, Decimal]]: ...
 
 
 class PackingCostGateway(Protocol):
@@ -221,17 +228,31 @@ class ProductionOrders:
         self.stock.release_lot(order, actor)
         return self.repository.save(order)
 
+    def can_recost(self, order: ProductionOrder, packings: list[Packing]) -> bool:
+        """¿Hay costos vacíos que Costeo puede calcular ahora? (única fuente de la regla; la usa el detalle)."""
+        if self.costs is None or not order.has_lot or not self.costs.is_active():
+            return False
+        if order.cost_total is None:
+            consumed = {line.product_id for line in order.ingredients if line.actual_quantity}
+            return bool(consumed) and self.costs.has_average(consumed)
+        pending = [p for p in packings if p.cost_total is None]
+        needed = {order.result_product_id}
+        needed |= {pid for p in pending for pid in (p.bag_product_id, p.label_product_id) if pid}
+        return bool(pending) and self.costs.has_average(needed)
+
     def recost(self, order_id: UUID) -> ProductionOrder:
         """Recalcula el costo del lote y de los empaques que quedaron sin costo, al costo promedio vigente.
 
-        Primero el lote (su entrada actualiza el promedio del granel) y después cada empaque. Lo ya costeado no se
-        toca (idempotente). Lanza `OrderCostUnavailable` si el lote no puede valorizarse; en ese caso no escribe nada.
-        Debe correr dentro de una transacción, con la orden bloqueada.
+        Primero el lote (su entrada actualiza el promedio del granel, descontando lo ya empacado para pesar bien el
+        saldo previo) y después cada empaque. Lo ya costeado no se toca (idempotente). Lanza `OrderCostUnavailable` si
+        el lote no puede valorizarse y entonces no escribe nada. Un empaque que no puede valorizarse queda sin costo
+        (se ve en la respuesta). Debe correr dentro de una transacción, con la orden bloqueada.
         """
         order = self.get(order_id, for_update=True)
-        if order.status not in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK):
+        if not order.has_lot:
             raise OrderStateError('La orden aún no tiene lote para costear.')
         now = self.clock()
+        packings = self.packings.list(order.id)
         if order.cost_total is None:
             lines = [(line.product_id, line.actual_quantity) for line in order.ingredients
                      if line.actual_quantity and line.actual_quantity > 0]
@@ -240,10 +261,11 @@ class ProductionOrders:
                 raise OrderCostUnavailable(
                     'No hay costo para valorizar la orden: revisa que Costeo esté habilitado, que tenga la valoración '
                     'inicial adoptada y que cada insumo tenga costo promedio.')
-            self.costs.cost_entry(order, order.actual_output, total, now)
+            self.costs.cost_entry(order, order.actual_output, total, now,
+                                  already_out=sum((p.bulk_quantity for p in packings), Decimal('0')))
             order.record_cost(total)
             order = self.repository.save(order)
-        for packing in self.packings.list(order.id):
+        for packing in packings:
             if packing.cost_total is not None:
                 continue
             total = self.costs.cost_packing_outputs(order, packing, now) if self.costs else None

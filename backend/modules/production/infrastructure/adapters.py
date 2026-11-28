@@ -242,11 +242,17 @@ class CostingGateway:
             return None
         return costed.total
 
-    def cost_entry(self, order: ProductionOrder, quantity: Decimal, total_cost: Decimal, when: datetime) -> None:
+    def cost_entry(self, order: ProductionOrder, quantity: Decimal, total_cost: Decimal, when: datetime,
+                   already_out: Decimal = Decimal('0')) -> None:
         unit_cost = (total_cost / quantity).quantize(_UNIT_COST_STEP, rounding=ROUND_HALF_UP)
         costing_services.cost_receipt(
             self.company_id, source_type=SOURCE_TYPE, source_id=str(order.id),
-            lines=[(order.result_product_id, quantity, unit_cost)], occurred_at=when)
+            lines=[(order.result_product_id, quantity, unit_cost)], occurred_at=when,
+            already_out={order.result_product_id: already_out} if already_out else None)
+
+    def has_average(self, product_ids: set[UUID]) -> bool:
+        """¿Todos los productos tienen costo promedio vigente (condición para poder valorizarlos)?"""
+        return set(costing_services.get_average_costs(self.company_id, list(product_ids))) >= set(product_ids)
 
     def cost_packing_outputs(self, order: ProductionOrder, packing: Packing, when: datetime) -> Decimal | None:
         """Valoriza cuñapés y bolsas al promedio de Costeo; `None` sin Costeo o sin costo (INV-07)."""

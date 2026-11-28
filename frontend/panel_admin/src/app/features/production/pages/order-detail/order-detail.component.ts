@@ -118,8 +118,14 @@ export class OrderDetailComponent implements OnInit {
     this.actionError = '';
     this.success = '';
     this.api.recost(order.id).pipe(finalize(() => this.recosting = false), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => { this.order = updated; this.success = tr('PRODUCTION.ORDERS.RECOST.DONE'); },
-      error: (error: OrderApiError) => this.actionError = error.message,
+      next: updated => {
+        this.order = updated;
+        const pending = updated.costTotal === null || (updated.packing?.packings ?? []).some(entry => entry.costTotal === null);
+        if (pending) this.actionError = tr('PRODUCTION.ORDERS.RECOST.PARTIAL');
+        else this.success = tr('PRODUCTION.ORDERS.RECOST.DONE');
+      },
+      error: (error: OrderApiError) => this.actionError = error.fields.code === 'cost_unavailable'
+        ? tr('PRODUCTION.ORDERS.RECOST.UNAVAILABLE') : error.message,
     });
   }
 

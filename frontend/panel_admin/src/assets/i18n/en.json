@@ -4013,11 +4013,14 @@
       },
       "RECOST": {
         "ACTION": "Recalculate cost",
-        "DONE": "Cost recalculated with the current average cost of the ingredients."
+        "DONE": "Cost recalculated with the current average cost of the ingredients.",
+        "IN_PROGRESS": "Recalculating…",
+        "PARTIAL": "What could be calculated was, but some costs are still missing: check that the products (bag, label) have an average cost.",
+        "UNAVAILABLE": "There is no cost to value the order: check that Costing is enabled, has its initial valuation adopted and that every ingredient has an average cost."
       },
       "UNIT_PRICE": "Unit price",
       "PARTIAL_PRICE": "Partial price",
-      "INGREDIENTS_COST": "Cost"
+      "INGREDIENTS_COST": "Ingredients cost"
     }
   }
 }

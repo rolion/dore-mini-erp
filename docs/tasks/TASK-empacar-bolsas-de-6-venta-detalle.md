@@ -19,8 +19,10 @@
 | 2026-11-27 | REVIEW → PUBLISH | Quality Gate ciclo 2 (etiqueta) PASS | delivery-publish |
 | 2026-11-27 | PUBLISH → ENGINEERING → REVIEW | Cambio de Specification aprobado por el usuario: bolsa en rollo, 17 cm por pack (INV-09, AC-10); PLAN v3 | delivery-start / delivery-build |
 | 2026-11-27 | REVIEW → PUBLISH | Quality Gate ciclo 3 (bolsa en rollo) PASS | delivery-publish |
-| 2026-11-28 | REVIEW → PUBLISH | Refinamiento de UI del detalle; Quality Gate PASS | delivery-publish |
 | 2026-11-27 | PUBLISH → PUBLISH | Revisión visual en navegador; REV-visual-01 (historial no apilado en móvil) corregido | delivery-publish |
+| 2026-11-28 | REVIEW → PUBLISH | Refinamiento de UI del detalle; Quality Gate PASS | delivery-publish |
+| 2026-11-28 | PUBLISH → ENGINEERING → REVIEW | Cambio de Specification pedido por el usuario: «Recalcular costo», precios por insumo y arreglo del selector de recetas; PLAN v4 | delivery-start / delivery-build |
+| 2026-11-28 | REVIEW → ENGINEERING → REVIEW | Quality Gate ciclo 5: PASS condicionado (REV-01..05, 2 Medium y 3 Low); resueltos | delivery-publish / delivery-build |
 
 ## Investigación
 
@@ -78,7 +80,7 @@ Atomicidad de 3 movimientos + costo + registro; doble envío; condición de carr
 No aplica según veredicto (decisiones en el PLAN).
 
 ## Plan
-`docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md` (v1, COMPLETO, READY).
+`docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md` (v4, COMPLETO, READY).
 
 ## Implementación
 **Backend:** dominio `Packing` con conversión fija 6:1 y validaciones (INV-02, INV-03; AC-01, AC-07); caso de uso `ProductionOrders.pack` bajo bloqueo de la orden, idempotente por `request_id` (INV-01, INV-05; AC-03, AC-06); adaptadores `InventoryStock.pack_out/pack_in/lot_available` (pre-chequeo que lista todos los faltantes, INV-04, AC-02; salida del lote con `lot_id`, bolsas y pack sin lote) y `CostingGateway.cost_packing_*` (INV-07, AC-05); entidad `PackingModel` + migración aditiva `0005_packing` generada con `makemigrations`; `POST …/pack/` (201/200) y campo `packing` en el detalle de la orden (API-01, API-02; AC-04); `production_packing` en `SOURCE_TYPES` de Inventario.
@@ -102,6 +104,9 @@ Hecha en el navegador (base PostgreSQL aparte, servidores en puertos propios 420
 
 ## Refinamiento de UI del detalle (pedido del usuario, dentro de este PR)
 Crítica de diseño: la misma cifra salía 4 veces («Saldo físico», «Disponible para empaque», «Saldo a granel» y la pista del botón) y faltaba lo empacado. Cambios (solo interfaz; el backend solo agrega la unidad de pack/bolsa/etiqueta al historial): indicadores «Elaboradas», **«Empacado» (u y packs)**, **«A granel»** (físico y bloqueado durante la refrigeración; disponible tras liberar) y «Costo del lote» (renombrado); se quitó «Saldo a granel» de «Empaques» y la fila «Ingreso a refrigeración» repetida; tras liberar se ocultan la barra de tiempo, el transcurrido y la hora habilitada; la tabla muestra unidad en bolsas y etiquetas y el costo por pack; la pista del botón ya no repite la cifra («No alcanza para un pack: se necesitan 6 u a granel»); en pantallas anchas las filas de los paneles tienen ancho máximo. Pruebas de PR #142 adaptadas a los nuevos indicadores (`lot-bulk` reemplaza `lot-physical`/`lot-available`) y ampliadas. Verificado en el navegador (escritorio 1440 px y móvil 390 px, tema claro). **Quality Gate (subagente aislado, commit 916d8bfd): PASS** — `production`+`test_boundaries` 180 OK, `makemigrations --check` sin cambios, `ruff`/`flake8`/lint/`i18n:check`/`build` limpios, Karma completo 1956 OK; sin hallazgos Critical/High/Medium. Low: la fila «Ingreso a refrigeración» se quitó también en refrigeración (intencional: ya está en las etapas; la clave `RELEASE.ENTERED_AT` quedó sin uso); `release-section` puede quedar casi vacío en `ready_to_pack` sin `releasedAt`; faltaba una prueba de varias tandas (agregada después: Karma `production` 92 OK). **No verificado:** tema oscuro.
+
+## Cambio posterior (recalcular costo y precios por insumo)
+Pedido del usuario dentro de este PR. **Backend:** `ProductionOrders.recost` (INV-10) y `can_recost` (única fuente de la regla; la vista solo la lee), `has_lot` y `record_cost` en el dominio, `POST …/recost/` (API-03), `can_recost` y `unit_cost`/`total_cost` por insumo en el detalle (API-04), fachada de Costeo `get_output_costs` y `already_out` en `cost_receipt` para ponderar el promedio con el saldo previo real (INV-11). **Frontend:** botón «Recalcular costo» con estado de progreso, aviso parcial y 409 traducido (UI-04), columnas Precio unitario/parcial y pie «Costo de insumos» (UI-05); corrección del selector de recetas (`null` del typeahead). **Desviación:** el costo se registra con la fecha del recálculo (no la de producción) para no escribir en el pasado de Costeo. **Resolución del Quality Gate ciclo 5:** REV-01 (PLAN v4 y este TASK), REV-02 (`already_out`; prueba de mutación: falla sin la corrección), REV-03 (regla en el caso de uso, una sola lectura de empaques), REV-04 (aviso parcial, mensaje traducido, botón solo si hay promedio de los insumos, texto «Recalculando…»), REV-05 (`btn-light`, rótulo «Costo de insumos», adenda en el DDR). **Deuda:** el botón no explica por qué se oculta cuando falta el promedio de un insumo.
 
 ## Review
 Quality Gate ciclo 1 (subagente aislado): **PASS** — sin hallazgos Critical/High/Medium. Evidencia: backend con PostgreSQL, suite completa 2656 OK (autor) y `modules.production`+`test_boundaries` 125 OK (revisor); `makemigrations --check` sin cambios; `ruff`/`flake8` limpios; `npm run lint` e `i18n:check` OK; Karma `production` 72 OK (autor). **No verificado:** revisión visual en navegador (UI-01..03 solo por lectura de código).

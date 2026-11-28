@@ -28,3 +28,7 @@ La orden Listo para empacar (PROD-005) no tiene salida hacia producto de venta. 
 
 ## Consecuencias
 Sin deuda visual nueva. El historial no pagina (se espera un número bajo de tandas por orden); si crece, se pagina después.
+
+## Adenda (2026-11-28): costo en el detalle de la orden
+- **Recalcular costo:** acción secundaria (`btn-light`, como Volver) junto a las acciones de la etapa; aparece solo si el servidor indica que hay costos vacíos que Costeo puede calcular; «Recalculando…» mientras corre; error 409 traducido y aviso (no éxito) si algo sigue sin costo.
+- **Tabla de ingredientes:** columnas «Precio unitario» y «Precio parcial» (con lote) y pie «Costo de insumos». La cifra se repite con el indicador «Costo del lote» **por pedido expreso del usuario** (desviación consciente de «sin datos repetidos entre bloques»); el rótulo distinto evita confundirlas.

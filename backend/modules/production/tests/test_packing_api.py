@@ -311,9 +311,9 @@ class OrderRecostApiTests(APITestCase):
     body = OrderPackApiTests.body
     pack = OrderPackApiTests.pack
 
-    def adopt(self, *, skip=()):
+    def adopt(self, *, skip=(), result=('118', '118.00')):
         CompanyModuleModel.objects.get_or_create(company_id=self.company.id, module_key='costing')
-        rows = {self.cheese: ('20', '200.00'), self.flour: ('30', '60.00'), self.result: ('118', '118.00'),
+        rows = {self.cheese: ('20', '200.00'), self.flour: ('30', '60.00'), self.result: result,
                 self.bag: ('10', '5.00')}
         lines = parse_lines([
             {'product_id': product.id, 'reconciled_quantity': qty, 'total_value': value, 'declared_zero': False,
@@ -363,6 +363,7 @@ class OrderRecostApiTests(APITestCase):
         order = self.ready()
         self.assertEqual(self.pack(order).status_code, 201)
         self.adopt(skip=(self.flour,))
+        self.assertFalse(self.detail(order)['can_recost'])  # sin promedio de un insumo el botón no se ofrece
         response = self.recost(order)
         self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(response.json()['code'], 'cost_unavailable')
@@ -379,3 +380,28 @@ class OrderRecostApiTests(APITestCase):
         authenticate(self.client, make_admin(other, username='other-admin'))
         self.enable(other)
         self.assertEqual(self.recost(order).status_code, 404)
+
+    def test_recost_weights_the_average_with_the_stock_before_the_lot(self):  # REV-02
+        order = self.ready()
+        inventory_services.record_movement(  # 100 cuñapés sueltos de antes, a 2.00 en la valoración inicial
+            self.company.id, product_id=self.result.id, warehouse_id=self.warehouse.id, kind='in',
+            quantity=Decimal('100'), user_id=self.user.id, user_name='prod-admin', reference='Seed sueltos')
+        self.assertEqual(self.pack(order).status_code, 201)  # 36 cuñapés del lote salen antes del recálculo
+        self.adopt(result=('100', '200.00'))
+        body = self.recost(order).json()
+        lot_unit = (Decimal(body['cost_total']) / Decimal('118')).quantize(Decimal('0.000001'))
+        expected = ((Decimal('100') * Decimal('2.00') + Decimal('118') * lot_unit) / Decimal('218')).quantize(
+            Decimal('0.000001'))
+        self.assertEqual(costing_services.get_average_costs(self.company.id, [self.result.id])[self.result.id],
+                         expected)
+
+    def test_recost_reports_a_packing_that_cannot_be_costed(self):  # REV-04
+        order = self.ready()
+        self.assertEqual(self.pack(order).status_code, 201)
+        self.adopt(skip=(self.bag,))  # sin promedio de la bolsa, el empaque no se puede valorizar
+        response = self.recost(order)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertIsNotNone(body['cost_total'])
+        self.assertIsNone(body['packing']['packings'][0]['cost_total'])
+        self.assertFalse(body['can_recost'])

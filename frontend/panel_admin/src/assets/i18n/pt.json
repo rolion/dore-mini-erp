@@ -4013,11 +4013,14 @@
       },
       "RECOST": {
         "ACTION": "Recalcular custo",
-        "DONE": "Custo recalculado com o custo médio atual dos insumos."
+        "DONE": "Custo recalculado com o custo médio atual dos insumos.",
+        "IN_PROGRESS": "Recalculando…",
+        "PARTIAL": "Foi calculado o possível, mas ainda faltam custos: verifique se os produtos (sacola, etiqueta) têm custo médio.",
+        "UNAVAILABLE": "Não há custo para valorizar a ordem: verifique se o Custeio está habilitado, com a valorização inicial adotada, e se cada insumo tem custo médio."
       },
       "UNIT_PRICE": "Preço unitário",
       "PARTIAL_PRICE": "Preço parcial",
-      "INGREDIENTS_COST": "Custo"
+      "INGREDIENTS_COST": "Custo dos insumos"
     }
   }
 }

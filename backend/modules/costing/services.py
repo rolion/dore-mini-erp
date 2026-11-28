@@ -52,12 +52,14 @@ def get_output_costs(company_id: UUID, *, source_type: str, source_id: str) -> d
 
 
 def cost_receipt(company_id: UUID, *, source_type: str, source_id: str, lines: list[tuple[UUID, Decimal, Decimal]],
-                 occurred_at: datetime | None = None) -> bool:
+                 occurred_at: datetime | None = None, already_out: dict[UUID, Decimal] | None = None) -> bool:
     """Actualiza el promedio con las líneas `(producto, cantidad, costo unitario)` ya registradas en stock.
 
     Sin valoración adoptada no hace nada (`False`). No genera asiento. Idempotente por `(origen, producto)`.
+    `already_out` (opcional): lo que ya salió de cada producto desde la entrada, si el costo se registra tarde.
     """
-    return CostReceipt(*_parts(company_id)).execute(source_type, source_id, lines, occurred_at or timezone.now())
+    return CostReceipt(*_parts(company_id)).execute(
+        source_type, source_id, lines, occurred_at or timezone.now(), already_out)
 
 
 def reverse_receipt_cost(company_id: UUID, *, source_type: str, source_id: str,
