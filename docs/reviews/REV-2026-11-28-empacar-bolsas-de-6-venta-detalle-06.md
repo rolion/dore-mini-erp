@@ -1,6 +1,6 @@
 # REV-2026-11-28-empacar-bolsas-de-6-venta-detalle-06: La regla de costo de la receta (INV-12) vive en la vista (`_line_cost` / `cost_total`), no en dominio o aplicación
 
-**Status:** Resolved (pendiente de verificación en un nuevo Quality Gate)
+**Status:** Closed (verificado en Quality Gate ciclo 8)
 **Severity:** Low
 **Category:** ARCHITECTURE
 **Related plan:** docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md (v5)
