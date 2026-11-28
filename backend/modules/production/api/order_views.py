@@ -9,8 +9,8 @@ from rest_framework.views import APIView
 
 from modules.production.application.orders import Actor, ProductionOrders
 from modules.production.domain.production_order import (
-    InsufficientIngredients, OrderNotFound, OrderStateError, OrderStatus, OrderValidationError, RefrigerationRejected,
-    ReleaseTooEarly)
+    InsufficientIngredients, OrderCostUnavailable, OrderNotFound, OrderStateError, OrderStatus, OrderValidationError,
+    RefrigerationRejected, ReleaseTooEarly)
 from modules.production.infrastructure.adapters import (
     CatalogProducts, CostingGateway, InventoryLots, InventoryStock, InventoryWarehouses, ModularityReleasePolicy)
 from modules.production.infrastructure.django.packing_repository import DjangoPackingRepository
@@ -48,6 +48,13 @@ class RefrigerationConflict(APIException):
 
     def __init__(self, exc: RefrigerationRejected):
         super().__init__({'detail': str(exc), 'code': exc.code})
+
+
+class CostUnavailableConflict(APIException):
+    status_code = 409
+
+    def __init__(self, exc: OrderCostUnavailable):
+        super().__init__({'detail': str(exc), 'code': 'cost_unavailable'})
 
 
 class ReleaseTooEarlyConflict(APIException):
@@ -112,6 +119,15 @@ def _packing(company_id, order) -> dict | None:
         } for p in packings]}
 
 
+def _can_recost(company_id, orders: list) -> dict:
+    """Órdenes con lote cuyo costo (o el de algún empaque) quedó vacío y que Costeo podría valorizar."""
+    if not CostingGateway(company_id).is_active():
+        return {}
+    packings = DjangoPackingRepository(company_id)
+    return {order.id: order.status in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK) and (
+        order.cost_total is None or any(p.cost_total is None for p in packings.list(order.id))) for order in orders}
+
+
 def _lot(order, record) -> dict:
     """Lote con su saldo de Inventario (físico y disponible para empaque); `null` si el lote ya no existe."""
     return {'id': order.lot_id, 'code': order.lot_code,
@@ -126,6 +142,7 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
     min_hours = ModularityReleasePolicy(company_id).min_refrigeration_hours()
     lots = InventoryLots(company_id).positions([o.lot_id for o in orders if o.lot_id])
     now = timezone.now()
+    can_recost = _can_recost(company_id, orders) if detail else {}
     return [{
         'id': order.id,
         'number': order.number,
@@ -152,6 +169,7 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
         'refrigerated_at': order.refrigerated_at,
         'lot': _lot(order, lots.get(order.lot_id)) if order.lot_id else None,
         'cost_total': f'{order.cost_total:.2f}' if order.cost_total is not None else None,
+        'can_recost': can_recost.get(order.id, False),
         'release': _release(order, min_hours, now),
         'released_at': order.released_at,
         'released_by': order.released_by_name or None,
@@ -176,6 +194,8 @@ def _run(request, callback, **values):
         raise RefrigerationConflict(exc) from exc
     except ReleaseTooEarly as exc:
         raise ReleaseTooEarlyConflict(exc) from exc
+    except OrderCostUnavailable as exc:
+        raise CostUnavailableConflict(exc) from exc
 
 
 def _values(serializer_class, request) -> dict:
@@ -264,6 +284,13 @@ class OrderReleaseView(APIView):
         user = request.user
         actor = Actor(user.pk, user.get_full_name().strip() or user.get_username())
         return Response(_run(request, _orders(request).release, order_id=order_id, actor=actor))
+
+
+class OrderRecostView(APIView):
+    required_modules = ('production',)
+
+    def post(self, request, order_id):
+        return Response(_run(request, _orders(request).recost, order_id=order_id))
 
 
 class OrderPackView(APIView):

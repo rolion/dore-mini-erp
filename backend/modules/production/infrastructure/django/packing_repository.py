@@ -31,6 +31,9 @@ class DjangoPackingRepository:
     def list(self, order_id: UUID) -> list[Packing]:
         return [to_entity(model) for model in self._packings().filter(order_id=order_id).order_by('number')]
 
+    def save_cost(self, packing: Packing) -> None:
+        self._packings().filter(pk=packing.id).update(cost_total=packing.cost_total, unit_cost=packing.unit_cost)
+
     def add(self, packing: Packing) -> Packing:
         """Alta con el siguiente número de la orden; el llamador tiene la orden bloqueada (sin carrera)."""
         last = self._packings().filter(order_id=packing.order_id).order_by('-number').values_list(

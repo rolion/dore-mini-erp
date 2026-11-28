@@ -4010,6 +4010,10 @@
       },
       "STEPS": {
         "LABEL": "Etapas de la orden"
+      },
+      "RECOST": {
+        "ACTION": "Recalcular costo",
+        "DONE": "Costo recalculado con el costo promedio actual de los insumos."
       }
     }
   }

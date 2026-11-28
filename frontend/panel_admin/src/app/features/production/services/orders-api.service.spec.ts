@@ -113,6 +113,16 @@ describe('OrdersApiService', () => {
     expect(caught?.shortages).toEqual([{ productId: 'p-1', productName: 'Queso', unitAbbreviation: 'kg', requested: '7.0000', available: '5.0000', missing: '2.0000' }]);
   });
 
+  it('recalculates the cost with POST recost and maps canRecost', () => {
+    api.recost('order-1').subscribe(order => {
+      expect(order.costTotal).toBe('18.65');
+      expect(order.canRecost).toBeFalse();
+    });
+    const req = http.expectOne('/api/production-orders/order-1/recost/');
+    expect(req.request.method).toBe('POST');
+    req.flush({ ...orderDto, cost_total: '18.65', can_recost: false });
+  });
+
   it('releases the lot and maps the release data and the too-early rejection', () => {  // AC-02, AC-03, API-01..03
     api.release('order-1').subscribe(order => {
       expect(order.status).toBe('ready_to_pack');

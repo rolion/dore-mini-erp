@@ -112,6 +112,8 @@ export interface ProductionOrder {
   lot: OrderLot | null;
   /** Costo total consumido con 2 decimales; `null` = sin costo. */
   costTotal: string | null;
+  /** El servidor indica si hay costos vacíos que Costeo podría calcular ahora (solo en el detalle). */
+  canRecost: boolean;
   release: OrderRelease | null;
   releasedAt: string | null;
   releasedBy: string | null;
@@ -146,6 +148,7 @@ export interface ProductionOrderDto {
     physical_quantity: string | null; available_quantity: string | null;
   } | null;
   cost_total: string | null;
+  can_recost?: boolean;
   release: { min_hours: number; releasable_from: string | null; can_release: boolean } | null;
   released_at: string | null;
   released_by: string | null;

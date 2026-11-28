@@ -20,7 +20,7 @@ const order: ProductionOrder = {
   warehouse: { id: 'w-1', name: 'Principal' }, preparations: 5, yieldPerPreparation: '24.0000', expectedOutput: '120.0000',
   ingredients: [{ productId: 'p-1', productName: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg', quantityPerPreparation: '1.5000', expectedQuantity: '7.5000', actualQuantity: null }],
   createdAt: '2026-11-26T12:00:00Z', startedAt: null, actualOutput: null, enteredAt: null, lot: null, costTotal: null,
-  release: null, releasedAt: null, releasedBy: null, packing: null,
+  canRecost: false, release: null, releasedAt: null, releasedBy: null, packing: null,
 };
 const lotRefrigerating: OrderLot = {
   id: 'lot-1', code: 'L-20261126-0001', status: 'refrigerating', physicalQuantity: '118.0000', availableQuantity: '0.0000',
@@ -183,7 +183,7 @@ describe('OrderListComponent', () => {
 describe('OrderDetailComponent', () => {
   let api: jasmine.SpyObj<OrdersApiService>;
   function setup(value: ProductionOrder, compact = false) {
-    api = jasmine.createSpyObj<OrdersApiService>('api', ['get', 'start', 'release', 'pack']);
+    api = jasmine.createSpyObj<OrdersApiService>('api', ['get', 'start', 'release', 'pack', 'recost']);
     api.get.and.returnValue(of(value));
     TestBed.configureTestingModule({ imports: [OrderDetailComponent], providers: [...provideTestTranslations(), provideRouter([]),
       { provide: OrdersApiService, useValue: api }, { provide: BreakpointObserver, useValue: breakpoints(compact) },
@@ -330,6 +330,45 @@ describe('OrderDetailComponent', () => {
     expect(root.querySelector('[data-testid="lot-code"]')?.textContent).toContain('L-20261126-0001');
     expect(root.querySelector('[data-testid="cost"]')?.textContent).toContain('Sin costo');
     expect(root.querySelector('[data-testid="actual-quantity"]')?.textContent).toContain('7 kg');
+  });
+
+  describe('recalculating cost', () => {
+    const noCost: ProductionOrder = {
+      ...started, status: 'refrigerating', actualOutput: '118.0000', enteredAt: '2026-11-26T15:00:00Z',
+      lot: { ...lotRefrigerating, code: 'L-20261126-0001' }, costTotal: null, canRecost: true,
+      ingredients: [{ ...started.ingredients[0], actualQuantity: '7.0000' }],
+    };
+
+    it('offers the button only when the server says there is a cost to recalculate', () => {
+      TestBed.resetTestingModule();
+      expect((setup({ ...noCost, canRecost: false }).nativeElement as HTMLElement).querySelector('[data-testid="recost"]')).toBeNull();
+      TestBed.resetTestingModule();
+      expect((setup(noCost).nativeElement as HTMLElement).querySelector('[data-testid="recost"]')).not.toBeNull();
+    });
+
+    it('recalculates, shows the new cost and hides the button', () => {
+      TestBed.resetTestingModule();
+      const fixture = setup(noCost);
+      api.recost.and.returnValue(of({ ...noCost, costTotal: '18.65', canRecost: false }));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(api.recost).toHaveBeenCalledOnceWith('order-1');
+      expect(root.querySelector('[data-testid="cost"]')?.textContent).not.toContain('Sin costo');
+      expect(root.querySelector('[data-testid="recost"]')).toBeNull();
+      expect(root.querySelector('[data-testid="success"]')).not.toBeNull();
+    });
+
+    it('shows the server message when there is no cost available', () => {
+      TestBed.resetTestingModule();
+      const fixture = setup(noCost);
+      api.recost.and.returnValue(throwError(() => new OrderApiError('Sin costo disponible', 409)));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="action-error"]')?.textContent).toContain('Sin costo disponible');
+      expect(root.querySelector('[data-testid="recost"]')).not.toBeNull();
+    });
   });
 
   describe('packing', () => {

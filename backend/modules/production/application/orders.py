@@ -9,8 +9,8 @@ from uuid import UUID
 from modules.production.application.recipes import ProductCatalog
 from modules.production.domain.packing import Packing, ProductRef
 from modules.production.domain.production_order import (
-    OrderIngredient, OrderNotFound, OrderStateError, OrderStatus, OrderValidationError, ProductionOrder,
-    parse_preparations)
+    OrderCostUnavailable, OrderIngredient, OrderNotFound, OrderStateError, OrderStatus, OrderValidationError,
+    ProductionOrder, parse_preparations)
 from modules.production.domain.recipe import Recipe
 
 
@@ -74,7 +74,9 @@ class PackingCostGateway(Protocol):
 
 class PackingRepository(Protocol):
     def find(self, order_id: UUID, request_id: UUID) -> Packing | None: ...
+    def list(self, order_id: UUID) -> list[Packing]: ...
     def add(self, packing: Packing) -> Packing: ...
+    def save_cost(self, packing: Packing) -> None: ...
 
 
 class ReleasePolicy(Protocol):
@@ -218,6 +220,37 @@ class ProductionOrders:
             return order
         self.stock.release_lot(order, actor)
         return self.repository.save(order)
+
+    def recost(self, order_id: UUID) -> ProductionOrder:
+        """Recalcula el costo del lote y de los empaques que quedaron sin costo, al costo promedio vigente.
+
+        Primero el lote (su entrada actualiza el promedio del granel) y después cada empaque. Lo ya costeado no se
+        toca (idempotente). Lanza `OrderCostUnavailable` si el lote no puede valorizarse; en ese caso no escribe nada.
+        Debe correr dentro de una transacción, con la orden bloqueada.
+        """
+        order = self.get(order_id, for_update=True)
+        if order.status not in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK):
+            raise OrderStateError('La orden aún no tiene lote para costear.')
+        now = self.clock()
+        if order.cost_total is None:
+            lines = [(line.product_id, line.actual_quantity) for line in order.ingredients
+                     if line.actual_quantity and line.actual_quantity > 0]
+            total = self.costs.cost_consumption(order, lines, now) if lines and self.costs else None
+            if total is None:
+                raise OrderCostUnavailable(
+                    'No hay costo para valorizar la orden: revisa que Costeo esté habilitado, que tenga la valoración '
+                    'inicial adoptada y que cada insumo tenga costo promedio.')
+            self.costs.cost_entry(order, order.actual_output, total, now)
+            order.record_cost(total)
+            order = self.repository.save(order)
+        for packing in self.packings.list(order.id):
+            if packing.cost_total is not None:
+                continue
+            total = self.costs.cost_packing_outputs(order, packing, now) if self.costs else None
+            if total is not None:
+                packing.record_cost(total, self.costs.cost_packing_entry(packing, total, now))
+                self.packings.save_cost(packing)
+        return order
 
     def pack(self, order_id: UUID, *, request_id: UUID, packs: object, pack_product_id: UUID,
              bag_product_id: UUID, actor: Actor, label_product_id: UUID | None = None,

@@ -291,3 +291,87 @@ class OrderPackApiTests(APITestCase):
         entry = self.client.get(f"{URL}{order['id']}/").json()['packing']['packings'][0]
         self.assertEqual((entry['pack_product']['unit'], entry['bag_product']['unit'], entry['label_product']['unit']),
                          ('u', 'kg', 'u'))
+
+
+class OrderRecostApiTests(APITestCase):
+    """Recalcular el costo de una orden refrigerada sin costo y de sus empaques (promedio vigente)."""
+
+    setUp = OrderPackApiTests.setUp
+    enable = OrderPackApiTests.enable
+    product = OrderPackApiTests.product
+    payload = OrderPackApiTests.payload
+    create = OrderPackApiTests.create
+    order_payload = OrderPackApiTests.order_payload
+    make_order = OrderPackApiTests.make_order
+    prepare_stock = OrderPackApiTests.prepare_stock
+    started_order = OrderPackApiTests.started_order
+    refrigerate_payload = OrderPackApiTests.refrigerate_payload
+    refrigerate = OrderPackApiTests.refrigerate
+    ready = OrderPackApiTests.ready
+    body = OrderPackApiTests.body
+    pack = OrderPackApiTests.pack
+
+    def adopt(self, *, skip=()):
+        CompanyModuleModel.objects.get_or_create(company_id=self.company.id, module_key='costing')
+        rows = {self.cheese: ('20', '200.00'), self.flour: ('30', '60.00'), self.result: ('118', '118.00'),
+                self.bag: ('10', '5.00')}
+        lines = parse_lines([
+            {'product_id': product.id, 'reconciled_quantity': qty, 'total_value': value, 'declared_zero': False,
+             'source': None} for product, (qty, value) in rows.items() if product not in skip])
+        DjangoAdoptionRepository(self.company.id).save(
+            ValuationAdoption.adopt(uuid4(), timezone.now(), None, 'ana', lines))
+
+    def detail(self, order):
+        return self.client.get(f"{URL}{order['id']}/").json()
+
+    def recost(self, order):
+        return self.client.post(f"{URL}{order['id']}/recost/")
+
+    def test_recost_fills_order_and_existing_packings(self):
+        order = self.ready()
+        self.assertEqual(self.pack(order).status_code, 201)
+        before = self.detail(order)
+        self.assertEqual((before['cost_total'], before['can_recost']), (None, False))  # sin Costeo no se ofrece
+        self.adopt()
+        self.assertTrue(self.detail(order)['can_recost'])
+        response = self.recost(order)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertIsNotNone(body['cost_total'])
+        self.assertIsNotNone(body['packing']['packings'][0]['cost_total'])
+        self.assertIsNotNone(body['packing']['packings'][0]['unit_cost'])
+        self.assertFalse(body['can_recost'])
+
+    def test_recost_is_idempotent(self):
+        order = self.ready()
+        self.assertEqual(self.pack(order).status_code, 201)
+        self.adopt()
+        first = self.recost(order).json()
+        average = costing_services.get_average_costs(self.company.id, [self.result.id, self.pack_product.id])
+        again = self.recost(order)
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual((again.json()['cost_total'], again.json()['packing']['packings']),
+                         (first['cost_total'], first['packing']['packings']))
+        self.assertEqual(costing_services.get_average_costs(
+            self.company.id, [self.result.id, self.pack_product.id]), average)
+
+    def test_recost_without_cost_for_an_ingredient_changes_nothing(self):
+        order = self.ready()
+        self.assertEqual(self.pack(order).status_code, 201)
+        self.adopt(skip=(self.flour,))
+        response = self.recost(order)
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()['code'], 'cost_unavailable')
+        body = self.detail(order)
+        self.assertEqual((body['cost_total'], body['packing']['packings'][0]['cost_total']), (None, None))
+
+    def test_recost_requires_a_lot_and_isolation(self):
+        self.prepare_stock()
+        draft = self.started_order()  # en preparación: aún sin lote
+        self.assertEqual(self.recost(draft).status_code, 409)
+        order = self.ready()
+        self.adopt()
+        other = make_company('Producción B')
+        authenticate(self.client, make_admin(other, username='other-admin'))
+        self.enable(other)
+        self.assertEqual(self.recost(order).status_code, 404)

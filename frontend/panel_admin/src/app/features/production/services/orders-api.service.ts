@@ -34,6 +34,7 @@ function fromDto(dto: ProductionOrderDto): ProductionOrder {
           availableQuantity: dto.lot.available_quantity }
       : null,
     costTotal: dto.cost_total,
+    canRecost: dto.can_recost === true,
     release: dto.release
       ? { minHours: dto.release.min_hours, releasableFrom: dto.release.releasable_from, canRelease: dto.release.can_release }
       : null,
@@ -154,6 +155,10 @@ export class OrdersApiService {
       entered_at: input.enteredAt, actual_output: input.actualOutput,
       ingredients: input.ingredients.map(line => ({ product_id: line.productId, actual_quantity: line.actualQuantity })),
     }));
+  }
+
+  recost(id: string): Observable<ProductionOrder> {
+    return this.request(this.http.post<ProductionOrderDto>(`${this.url}${id}/recost/`, {}));
   }
 
   release(id: string): Observable<ProductionOrder> {

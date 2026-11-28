@@ -47,6 +47,7 @@ export class OrderDetailComponent implements OnInit {
   actionError = '';
   success = '';
   releasing = false;
+  recosting = false;
   /** Reloj del navegador, solo informativo: el servidor vuelve a validar el mínimo al liberar. */
   now = Date.now();
   readonly quantity = formatQuantity;
@@ -102,6 +103,18 @@ export class OrderDetailComponent implements OnInit {
 
   formatDateTime(value: string): string {
     return formatDate(value, 'dd/MM/yyyy HH:mm', 'en-US');
+  }
+
+  recost(): void {
+    const order = this.order;
+    if (!order || this.recosting || !order.canRecost) return;
+    this.recosting = true;
+    this.actionError = '';
+    this.success = '';
+    this.api.recost(order.id).pipe(finalize(() => this.recosting = false), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => { this.order = updated; this.success = tr('PRODUCTION.ORDERS.RECOST.DONE'); },
+      error: (error: OrderApiError) => this.actionError = error.message,
+    });
   }
 
   async release(): Promise<void> {
