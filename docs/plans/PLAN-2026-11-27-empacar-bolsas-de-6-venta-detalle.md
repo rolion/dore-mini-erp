@@ -127,7 +127,7 @@ Suites existentes de `production`, `inventory` (filtro/etiqueta de `source_type`
 | AC-08 | Karma: detalle y diálogo (botón por estado, faltantes, resumen); `i18n:check` |
 | AC-11 | API (`OrderRecostApiTests`): recálculo de lote y empaques, idempotencia, insumo sin promedio, estado/aislamiento, promedio con saldo previo (prueba verificada: falla sin la corrección), empaque no valorizable; Karma: botón, éxito, aviso parcial, 409 traducido |
 | AC-12 | API: parciales suman el costo del lote; Karma: columnas, pie y guion sin costo; servicio: mapeo |
-| AC-14 | API (`RecipeApiTests`): promedio vigente, ingrediente sin costo (total nulo), unidad distinta, sin Costeo, lista sin N+1; Karma: columnas, pie, guiones y tarjetas; servicio: mapeo |
+| AC-14 | API (`RecipeApiTests`): promedio vigente, ingrediente sin costo (total nulo), unidad distinta, sin Costeo, lista sin N+1 (también con Costeo activo, verificada por mutación); dominio (`RecipeCostDomainTests`): redondeo, unidad distinta, sin promedio, producto ausente; Karma: columnas, pie, guiones y tarjetas; servicio: mapeo |
 | AC-13 | Karma (`recipe-pages.spec`): el typeahead emite `null`, la búsqueda sigue y no queda «cargando» (verificada: falla sin la corrección) |
 
 # Implementation Plan
