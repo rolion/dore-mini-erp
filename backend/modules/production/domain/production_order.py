@@ -32,6 +32,10 @@ class OrderStateError(Exception):
     """La orden no está en el estado que exige la operación."""
 
 
+class OrderCostUnavailable(Exception):
+    """No hay costo para valorizar el consumo de la orden (Costeo sin adoptar o insumos sin costo promedio)."""
+
+
 @dataclass(frozen=True)
 class IngredientShortage:
     product_id: UUID
@@ -246,6 +250,17 @@ class ProductionOrder:
         self.ingredients = [OrderIngredient(line.product_id, line.product_name, line.unit_id, line.unit_abbreviation,
                                             line.quantity_per_preparation, consumption[line.product_id])
                             for line in self.ingredients]
+
+    @property
+    def has_lot(self) -> bool:
+        """La orden ya ingresó su lote (refrigerando o lista para empacar): desde ahí puede costearse."""
+        return self.status in (OrderStatus.REFRIGERATING, OrderStatus.READY_TO_PACK)
+
+    def record_cost(self, total: Decimal) -> None:
+        """Fija el costo del lote cuando la orden se refrigeró sin costo (recálculo posterior)."""
+        if not self.has_lot:
+            raise OrderStateError('La orden aún no tiene lote para costear.')
+        self.cost_total = total
 
     def releasable_from(self, min_hours: int) -> datetime | None:
         """Primera hora habilitada para liberar el lote: ingreso + mínimo (INV-02); `None` sin ingreso registrado."""

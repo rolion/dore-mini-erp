@@ -1,7 +1,7 @@
 """Agregado Receta (sin Django): fórmula con producto resultante, rendimiento base e ingredientes."""
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from uuid import UUID, uuid4
 
 NAME_MAX_LENGTH = 150
@@ -113,3 +113,41 @@ class Recipe:
 
     def deactivate(self) -> None:
         self.active = False
+
+
+COST_STEP = Decimal('0.01')
+
+
+def ingredient_cost(quantity: Decimal, unit_cost: Decimal) -> Decimal:
+    """Costo parcial de un ingrediente: cantidad × costo unitario, a 2 decimales (mitad hacia arriba)."""
+    return (quantity * unit_cost).quantize(COST_STEP, rounding=ROUND_HALF_UP)
+
+
+@dataclass(frozen=True)
+class IngredientCostLine:
+    unit_cost: Decimal
+    total_cost: Decimal
+
+
+def recipe_cost_lines(recipe: Recipe, product_units: dict[UUID, UUID | None],
+                      averages: dict[UUID, Decimal]) -> list[IngredientCostLine | None]:
+    """Costo de cada ingrediente al promedio vigente (INV-12), en el orden de la receta.
+
+    Un ingrediente queda sin costo (`None`) si no tiene promedio, si su producto ya no existe o si la unidad de la
+    línea ya no es la del producto (el promedio de Costeo es por unidad base).
+    """
+    lines: list[IngredientCostLine | None] = []
+    for line in recipe.ingredients:
+        average = averages.get(line.product_id)
+        if average is None or line.product_id not in product_units or product_units[line.product_id] != line.unit_id:
+            lines.append(None)
+        else:
+            lines.append(IngredientCostLine(average, ingredient_cost(line.quantity, average)))
+    return lines
+
+
+def recipe_cost_total(lines: list[IngredientCostLine | None]) -> Decimal | None:
+    """Suma de los costos parciales, solo si **todos** los ingredientes tienen costo (si no, `None`)."""
+    if not lines or any(line is None for line in lines):
+        return None
+    return sum((line.total_cost for line in lines), Decimal('0'))

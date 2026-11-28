@@ -3,11 +3,14 @@ from uuid import uuid4
 
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from modules.accounts.testing import authenticate, make_admin, make_company
 from modules.catalog.infrastructure.django.models import ProductModel, UnitModel
 from modules.catalog.services import get_products_for_production
+from modules.costing.domain.valuation import ValuationAdoption, parse_lines
+from modules.costing.infrastructure.django.repositories import DjangoAdoptionRepository
 from modules.modularity.infrastructure.django.models import CompanyModuleModel, CompanySettingsModel
 from modules.production.infrastructure.django.models import RecipeModel
 
@@ -177,6 +180,52 @@ class RecipeApiTests(APITestCase):
             self.create(name=f'R{number}')
         with self.assertNumQueries(expected):
             self.assertEqual(self.client.get(URL).json()['count'], 5)
+
+    def adopt(self, *rows):
+        CompanyModuleModel.objects.get_or_create(company_id=self.company.id, module_key='costing')
+        lines = parse_lines([{'product_id': product.id, 'reconciled_quantity': qty, 'total_value': value,
+                              'declared_zero': False, 'source': None} for product, qty, value in rows])
+        DjangoAdoptionRepository(self.company.id).save(
+            ValuationAdoption.adopt(uuid4(), timezone.now(), None, 'ana', lines))
+
+    def test_ingredient_costs_use_the_current_average(self):  # AC-14
+        body = self.create()  # queso 1.5 kg y almidón 2 kg
+        self.assertEqual((body['cost_total'], [(i['unit_cost'], i['total_cost']) for i in body['ingredients']]),
+                         (None, [(None, None), (None, None)]))  # sin Costeo
+        self.adopt((self.cheese, '10', '280.00'), (self.flour, '10', '50.00'))  # 28.00 y 5.00 por kg
+        body = self.client.get(f"{URL}{body['id']}/").json()
+        self.assertEqual([(i['unit_cost'], i['total_cost']) for i in body['ingredients']],
+                         [('28.000000', '42.00'), ('5.000000', '10.00')])
+        self.assertEqual(body['cost_total'], '52.00')
+        self.assertEqual(self.client.get(URL).json()['results'], [body])
+
+    def test_list_query_count_with_costing_does_not_grow_with_rows(self):  # AC-14 (REV-07)
+        self.adopt((self.cheese, '10', '280.00'), (self.flour, '10', '50.00'))
+        self.create(name='R1')
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(URL).json()['results']
+            expected = len(baseline)
+        self.assertEqual(first[0]['cost_total'], '52.00')  # la ruta con costos está activa
+        for number in range(2, 6):
+            self.create(name=f'R{number}')
+        with self.assertNumQueries(expected):
+            results = self.client.get(URL).json()['results']
+        self.assertEqual([r['cost_total'] for r in results], ['52.00'] * 5)
+
+    def test_cost_total_is_empty_when_an_ingredient_has_no_cost(self):  # AC-14
+        body = self.create()
+        self.adopt((self.cheese, '10', '280.00'))  # el almidón no tiene promedio
+        body = self.client.get(f"{URL}{body['id']}/").json()
+        self.assertEqual([i['total_cost'] for i in body['ingredients']], ['42.00', None])
+        self.assertIsNone(body['cost_total'])
+
+    def test_cost_is_empty_when_the_line_unit_is_not_the_product_unit(self):  # AC-14
+        body = self.create()
+        self.adopt((self.cheese, '10', '280.00'), (self.flour, '10', '50.00'))
+        ProductModel.objects.filter(pk=self.cheese.pk).update(base_unit=self.unit)  # el producto cambió de unidad
+        body = self.client.get(f"{URL}{body['id']}/").json()
+        self.assertEqual([i['total_cost'] for i in body['ingredients']], [None, '10.00'])
+        self.assertIsNone(body['cost_total'])
 
     def test_no_delete(self):  # AC-07
         body = self.create()

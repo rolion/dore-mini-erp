@@ -1,7 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { provideTestTranslations } from '../../../core/i18n/testing';
 import { Page } from '../../../shared/models/page';
 import { Product } from '../../products/models/product';
@@ -16,7 +16,8 @@ import { RecipeListComponent } from './recipe-list/recipe-list.component';
 const recipe: Recipe = {
   id: 'recipe-1', name: 'Queso', yieldQuantity: '24.0000', active: true,
   resultProduct: { id: 'p-res', name: 'Cuñapé a granel', active: true, unit: { id: 'u-1', abbreviation: 'u' } },
-  ingredients: [{ productId: 'p-1', productName: 'Queso', productActive: true, unitId: 'u-2', unitAbbreviation: 'kg', quantity: '1.5000' }],
+  ingredients: [{ productId: 'p-1', productName: 'Queso', productActive: true, unitId: 'u-2', unitAbbreviation: 'kg', quantity: '1.5000', unitCost: null, totalCost: null }],
+  costTotal: null,
   createdAt: '2026-11-26T12:00:00Z', updatedAt: '2026-11-26T12:00:00Z',
 };
 
@@ -129,6 +130,40 @@ describe('RecipeDetailComponent', () => {
     return fixture;
   }
 
+  describe('ingredient costs', () => {
+    const costed: Recipe = {
+      ...recipe, costTotal: '52.00',
+      ingredients: [
+        { ...recipe.ingredients[0], unitCost: '28.000000', totalCost: '42.00' },
+        { ...recipe.ingredients[0], productId: 'p-2', productName: 'Almidón', quantity: '2.0000', unitCost: '5.123000', totalCost: '10.25' },
+      ],
+    };
+    const texts = (root: HTMLElement, id: string) => Array.from(root.querySelectorAll(`[data-testid="${id}"]`)).map(cell => cell.textContent?.trim());
+
+    it('shows unit cost, partial cost and the summed cost below the table', () => {
+      const root = setup(costed).nativeElement as HTMLElement;
+      expect(texts(root, 'unit-cost')).toEqual(['Bs 28.00', 'Bs 5.123']);
+      expect(texts(root, 'partial-cost')).toEqual(['Bs 42.00', 'Bs 10.25']);
+      expect(texts(root, 'ingredients-cost')).toEqual(['Bs 52.00']);
+      expect(root.querySelector('[data-testid="cost-hint"]')).not.toBeNull();
+    });
+
+    it('shows dashes when there is no cost (no total either)', () => {
+      TestBed.resetTestingModule();
+      const root = setup(recipe).nativeElement as HTMLElement;
+      expect(texts(root, 'unit-cost')).toEqual(['—']);
+      expect(texts(root, 'partial-cost')).toEqual(['—']);
+      expect(texts(root, 'ingredients-cost')).toEqual(['—']);
+    });
+
+    it('shows the same costs in the compact cards', () => {
+      TestBed.resetTestingModule();
+      const root = setup(costed, true).nativeElement as HTMLElement;
+      expect(texts(root, 'partial-cost')).toEqual(['Bs 42.00', 'Bs 10.25']);
+      expect(texts(root, 'ingredients-cost')).toEqual(['Bs 52.00']);
+    });
+  });
+
   it('shows data and ingredients', () => {
     const fixture = setup(recipe);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -192,6 +227,19 @@ describe('RecipeFormComponent', () => {
     component.lines.at(0).controls.product.setValue({ id: 'p-1', name: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg' });
     component.lines.at(0).controls.quantity.setValue('1.5');
   }
+
+  it('keeps searching and does not stay loading when the typeahead emits null', fakeAsync(() => {  // AC-13
+    const fixture = create();
+    const component = fixture.componentInstance;
+    products.list.calls.reset();
+    (component.productInput$ as Subject<string | null>).next(null);
+    tick(300);
+    expect(products.list).toHaveBeenCalledWith(jasmine.objectContaining({ search: '' }));
+    expect(component.productsLoading).toBeFalse();
+    (component.productInput$ as Subject<string | null>).next('qu');
+    tick(300);
+    expect(products.list).toHaveBeenCalledWith(jasmine.objectContaining({ search: 'qu' }));
+  }));
 
   it('starts with one empty ingredient line and blocks an invalid submit', () => {
     const fixture = create();

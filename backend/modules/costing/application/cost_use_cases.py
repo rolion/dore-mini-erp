@@ -62,10 +62,13 @@ class CostReceipt(_CostBase):
     """Actualiza el promedio con una recepción (no genera asiento: el de recepción es de Compras)."""
 
     def execute(self, source_type: str, source_id: str, lines: list[tuple[UUID, Decimal, Decimal]],
-                occurred_at: datetime) -> bool:
+                occurred_at: datetime, already_out: dict[UUID, Decimal] | None = None) -> bool:
+        """`already_out`: cantidad de cada producto que ya salió desde esta recepción (registro tardío del costo);
+        se suma al saldo actual para reconstruir el saldo previo real y no distorsionar el promedio."""
         adoption = self.adoption.get()
         if adoption is None or not lines:
             return False
+        already_out = already_out or {}
         with self.stock.locked():
             product_ids = [product_id for product_id, _, _ in lines]
             balances = self.stock.totals(product_ids)  # ya incluyen la entrada de esta recepción
@@ -73,7 +76,7 @@ class CostReceipt(_CostBase):
             for product_id, quantity, unit_cost in lines:
                 if self.events.get(CostKind.IN, source_type, source_id, product_id) is not None:
                     continue  # reintento idempotente
-                previous = balances.get(product_id, ZERO) - quantity
+                previous = balances.get(product_id, ZERO) - quantity + already_out.get(product_id, ZERO)
                 average = weighted_average(previous, averages.get(product_id), quantity, unit_cost)
                 self.events.add(CostEvent.receipt(source_type, source_id, product_id, quantity, unit_cost, average,
                                                   occurred_at))

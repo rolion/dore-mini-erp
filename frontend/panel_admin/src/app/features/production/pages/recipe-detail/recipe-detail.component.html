@@ -27,10 +27,16 @@
         <dl class="mb-0">
           <div class="recipe-row"><dt>{{ 'COMMON.PRODUCTO' | translate }}</dt><dd>{{ line.productName }}</dd></div>
           <div class="recipe-row"><dt>{{ 'COMMON.CANTIDAD' | translate }}</dt><dd>{{ quantity(line.quantity) }} {{ line.unitAbbreviation || '—' }}</dd></div>
+          <div class="recipe-row"><dt>{{ 'PRODUCTION.RECIPES.UNIT_COST' | translate }}</dt><dd data-testid="unit-cost">{{ line.unitCost ? (unitCost(line.unitCost) | money) : '—' }}</dd></div>
+          <div class="recipe-row"><dt>{{ 'PRODUCTION.RECIPES.PARTIAL_COST' | translate }}</dt><dd data-testid="partial-cost">{{ line.totalCost | money }}</dd></div>
         </dl>
       </li>
       }
+      <li class="card ingredient-card" data-testid="ingredients-cost-card">
+        <dl class="mb-0"><div class="recipe-row"><dt>{{ 'PRODUCTION.RECIPES.INGREDIENTS_COST' | translate }}</dt><dd><strong data-testid="ingredients-cost">{{ recipe.costTotal | money }}</strong></dd></div></dl>
+      </li>
     </ul>
+    <p class="mx-3 text-muted small" data-testid="cost-hint">{{ 'PRODUCTION.RECIPES.COST_HINT' | translate }}</p>
     } @else {
       <dl class="row m-4">
         <dt class="col-sm-3">{{ 'COMMON.ESTADO' | translate }}</dt>
@@ -51,6 +57,8 @@
             <th scope="col">{{ 'COMMON.PRODUCTO' | translate }}</th>
             <th scope="col" class="text-end">{{ 'COMMON.CANTIDAD' | translate }}</th>
             <th scope="col">{{ 'COMMON.UNIDAD' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.RECIPES.UNIT_COST' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.RECIPES.PARTIAL_COST' | translate }}</th>
           </tr></thead>
           <tbody>
             @for (line of recipe.ingredients; track line.productId) {
@@ -58,11 +66,20 @@
               <td>{{ line.productName }}</td>
               <td class="text-end">{{ quantity(line.quantity) }}</td>
               <td>{{ line.unitAbbreviation || '—' }}</td>
+              <td class="text-end text-nowrap" data-testid="unit-cost">{{ line.unitCost ? (unitCost(line.unitCost) | money) : '—' }}</td>
+              <td class="text-end text-nowrap" data-testid="partial-cost">{{ line.totalCost | money }}</td>
             </tr>
             }
           </tbody>
+          <tfoot>
+            <tr class="fw-bold">
+              <th scope="row" colspan="4" class="text-end">{{ 'PRODUCTION.RECIPES.INGREDIENTS_COST' | translate }}</th>
+              <td class="text-end text-nowrap" data-testid="ingredients-cost">{{ recipe.costTotal | money }}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
+      <p class="mx-4 text-muted small" data-testid="cost-hint">{{ 'PRODUCTION.RECIPES.COST_HINT' | translate }}</p>
     }
     <div class="m-4 recipe-actions">
       <a class="btn btn-primary" [routerLink]="['/pocketbiz/production/recipes', recipe.id, 'edit']">{{ 'COMMON.EDITAR' | translate }}</a>

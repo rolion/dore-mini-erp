@@ -6,7 +6,7 @@ import { tr } from '../../../core/i18n/translate';
 import { Page } from '../../../shared/models/page';
 import {
   OrderApiError, OrderCreateInput, OrderFieldErrors, OrderShortage, OrderStatusFilter, OrderListParams, OrderUpdateInput, OrderWarehouse,
-  OrderWarehouseDto, ProductionOrder, ProductionOrderDto, RefrigerateInput,
+  OrderWarehouseDto, PackInput, ProductionOrder, ProductionOrderDto, RefrigerateInput,
 } from '../models/order';
 
 function fromDto(dto: ProductionOrderDto): ProductionOrder {
@@ -24,6 +24,7 @@ function fromDto(dto: ProductionOrderDto): ProductionOrder {
       productId: line.product_id, productName: line.product_name, unitId: line.unit_id,
       unitAbbreviation: line.unit_abbreviation, quantityPerPreparation: line.quantity_per_preparation,
       expectedQuantity: line.expected_quantity, actualQuantity: line.actual_quantity,
+      unitCost: line.unit_cost ?? null, totalCost: line.total_cost ?? null,
     })),
     createdAt: dto.created_at,
     startedAt: dto.started_at,
@@ -34,11 +35,24 @@ function fromDto(dto: ProductionOrderDto): ProductionOrder {
           availableQuantity: dto.lot.available_quantity }
       : null,
     costTotal: dto.cost_total,
+    canRecost: dto.can_recost === true,
     release: dto.release
       ? { minHours: dto.release.min_hours, releasableFrom: dto.release.releasable_from, canRelease: dto.release.can_release }
       : null,
     releasedAt: dto.released_at,
     releasedBy: dto.released_by,
+    packing: dto.packing ? {
+      unitsPerPack: dto.packing.units_per_pack, suggestedBagPerPack: dto.packing.suggested_bag_per_pack,
+      labelsPerPack: dto.packing.labels_per_pack,
+      bulkAvailable: dto.packing.bulk_available, bulkUnitAbbreviation: dto.packing.bulk_unit_abbreviation,
+      packings: dto.packing.packings.map(entry => ({
+        id: entry.id, number: entry.number, packs: entry.packs, packProduct: entry.pack_product,
+        bagProduct: entry.bag_product, labelProduct: entry.label_product, bulkQuantity: entry.bulk_quantity,
+        bagsQuantity: entry.bags_quantity, bagPerPack: entry.bag_per_pack, labelsQuantity: entry.labels_quantity,
+        lot: entry.lot, costTotal: entry.cost_total, unitCost: entry.unit_cost, createdAt: entry.created_at,
+        createdBy: entry.created_by,
+      })),
+    } : null,
   };
 }
 
@@ -53,6 +67,9 @@ function fieldErrors(body: unknown): OrderFieldErrors {
   return {
     recipeId: text(record['recipe_id']), warehouseId: text(record['warehouse_id']),
     preparations: text(record['preparations']), detail: text(record['detail']),
+    packs: text(record['packs']), packProductId: text(record['pack_product_id']),
+    bagProductId: text(record['bag_product_id']), bagPerPack: text(record['bag_per_pack']), labelProductId: text(record['label_product_id']),
+    requestId: text(record['request_id']),
     dateFrom: text(record['date_from']), dateTo: text(record['date_to']),
     actualOutput: text(record['actual_output']), enteredAt: text(record['entered_at']),
     ingredients: ingredientsText(record['ingredients']), ingredientLines: ingredientLines(record['ingredients']), code: typeof record['code'] === 'string' ? record['code'] : undefined,
@@ -141,8 +158,19 @@ export class OrdersApiService {
     }));
   }
 
+  recost(id: string): Observable<ProductionOrder> {
+    return this.request(this.http.post<ProductionOrderDto>(`${this.url}${id}/recost/`, {}));
+  }
+
   release(id: string): Observable<ProductionOrder> {
     return this.request(this.http.post<ProductionOrderDto>(`${this.url}${id}/release/`, {}));
+  }
+
+  pack(id: string, input: PackInput): Observable<ProductionOrder> {
+    return this.request(this.http.post<ProductionOrderDto>(`${this.url}${id}/pack/`, {
+      request_id: input.requestId, packs: input.packs, pack_product_id: input.packProductId,
+      bag_product_id: input.bagProductId, bag_per_pack: input.bagPerPack, label_product_id: input.labelProductId,
+    }));
   }
 
   warehouses(): Observable<OrderWarehouse[]> {

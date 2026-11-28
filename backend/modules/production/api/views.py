@@ -5,8 +5,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from modules.production.application.recipes import RecipeBook
-from modules.production.domain.recipe import RecipeIngredient, RecipeNotFound, RecipeValidationError
-from modules.production.infrastructure.adapters import CatalogProducts
+from modules.production.domain.recipe import (
+    RecipeIngredient, RecipeNotFound, RecipeValidationError, recipe_cost_lines, recipe_cost_total)
+from modules.production.infrastructure.adapters import CatalogProducts, CostingGateway
 from modules.production.infrastructure.django.repositories import DjangoRecipeRepository
 from shared.tenancy import company_id_from
 
@@ -46,10 +47,16 @@ def _serialize(request, recipes: list) -> list[dict]:
     """Detalle de cada receta con los datos vigentes de sus productos (una sola consulta a Catálogo)."""
     ids = {recipe.result_product_id for recipe in recipes}
     ids.update(line.product_id for recipe in recipes for line in recipe.ingredients)
-    products = CatalogProducts(company_id_from(request)).products(ids)
+    company_id = company_id_from(request)
+    products = CatalogProducts(company_id).products(ids)
+    averages = CostingGateway(company_id).average_costs({line.product_id for recipe in recipes
+                                                         for line in recipe.ingredients})
+    product_units = {pid: info.unit_id for pid, info in products.items()}
     rows = []
     for recipe in recipes:
         result = products.get(recipe.result_product_id)
+        costs = recipe_cost_lines(recipe, product_units, averages)
+        cost_total = recipe_cost_total(costs)
         rows.append({
             'id': recipe.id,
             'name': recipe.name,
@@ -64,7 +71,10 @@ def _serialize(request, recipes: list) -> list[dict]:
                 'unit_abbreviation': (products[line.product_id].unit_abbreviation
                                       if line.product_id in products else None),
                 'quantity': f'{line.quantity:.4f}',
-            } for line in recipe.ingredients],
+                'unit_cost': f'{cost.unit_cost:.6f}' if cost else None,
+                'total_cost': f'{cost.total_cost:.2f}' if cost else None,
+            } for line, cost in zip(recipe.ingredients, costs)],
+            'cost_total': f'{cost_total:.2f}' if cost_total is not None else None,
             'active': recipe.active,
             'created_at': recipe.created_at,
             'updated_at': recipe.updated_at,

@@ -18,9 +18,9 @@ const order: ProductionOrder = {
   id: 'order-1', number: 7, status: 'draft', recipe: { id: 'r-1', name: 'Cuñapé' },
   resultProduct: { id: 'p-res', name: 'Cuñapé a granel', unit: { id: 'u-1', abbreviation: 'u' } },
   warehouse: { id: 'w-1', name: 'Principal' }, preparations: 5, yieldPerPreparation: '24.0000', expectedOutput: '120.0000',
-  ingredients: [{ productId: 'p-1', productName: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg', quantityPerPreparation: '1.5000', expectedQuantity: '7.5000', actualQuantity: null }],
+  ingredients: [{ productId: 'p-1', productName: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg', quantityPerPreparation: '1.5000', expectedQuantity: '7.5000', actualQuantity: null, unitCost: null, totalCost: null }],
   createdAt: '2026-11-26T12:00:00Z', startedAt: null, actualOutput: null, enteredAt: null, lot: null, costTotal: null,
-  release: null, releasedAt: null, releasedBy: null,
+  canRecost: false, release: null, releasedAt: null, releasedBy: null, packing: null,
 };
 const lotRefrigerating: OrderLot = {
   id: 'lot-1', code: 'L-20261126-0001', status: 'refrigerating', physicalQuantity: '118.0000', availableQuantity: '0.0000',
@@ -30,8 +30,8 @@ const started: ProductionOrder = { ...order, status: 'in_preparation', startedAt
 const recipe: Recipe = {
   id: 'r-1', name: 'Cuñapé', yieldQuantity: '24.0000', active: true,
   resultProduct: { id: 'p-res', name: 'Cuñapé a granel', active: true, unit: { id: 'u-1', abbreviation: 'u' } },
-  ingredients: [{ productId: 'p-1', productName: 'Queso', productActive: true, unitId: 'u-2', unitAbbreviation: 'kg', quantity: '1.5000' }],
-  createdAt: '', updatedAt: '',
+  ingredients: [{ productId: 'p-1', productName: 'Queso', productActive: true, unitId: 'u-2', unitAbbreviation: 'kg', quantity: '1.5000', unitCost: null, totalCost: null }],
+  costTotal: null, createdAt: '', updatedAt: '',
 };
 const warehouses: OrderWarehouse[] = [{ id: 'w-1', name: 'Principal', isDefault: true }, { id: 'w-2', name: 'Secundario', isDefault: false }];
 
@@ -183,7 +183,7 @@ describe('OrderListComponent', () => {
 describe('OrderDetailComponent', () => {
   let api: jasmine.SpyObj<OrdersApiService>;
   function setup(value: ProductionOrder, compact = false) {
-    api = jasmine.createSpyObj<OrdersApiService>('api', ['get', 'start', 'release']);
+    api = jasmine.createSpyObj<OrdersApiService>('api', ['get', 'start', 'release', 'pack', 'recost']);
     api.get.and.returnValue(of(value));
     TestBed.configureTestingModule({ imports: [OrderDetailComponent], providers: [...provideTestTranslations(), provideRouter([]),
       { provide: OrdersApiService, useValue: api }, { provide: BreakpointObserver, useValue: breakpoints(compact) },
@@ -226,8 +226,9 @@ describe('OrderDetailComponent', () => {
     TestBed.resetTestingModule();
     const root = setup(released).nativeElement as HTMLElement;
     expect(root.querySelector('[data-testid="lot-status"]')?.textContent).toContain('Liberado');
-    expect(root.querySelector('[data-testid="lot-physical"]')?.textContent).toContain('58 u');
-    expect(root.querySelector('[data-testid="lot-available"]')?.textContent).toContain('58 u');
+    expect(root.querySelector('[data-testid="lot-bulk"]')?.textContent).toContain('58 u');
+    expect(root.querySelector('[data-testid="release-progress"]')).toBeNull();  // tras liberar ya no hay cuenta regresiva
+    expect(root.querySelector('[data-testid="releasable-from"]')).toBeNull();
     expect(root.querySelector('[data-testid="release"]')).toBeNull();
     expect(root.querySelector('[data-testid="refrigerate"]')).toBeNull();
     expect(root.querySelector('[data-testid="start"]')).toBeNull();
@@ -245,7 +246,7 @@ describe('OrderDetailComponent', () => {
       release: { minHours: 12, releasableFrom: '2026-11-27T03:00:00Z', canRelease: false },
     };
     const root = setup(missing).nativeElement as HTMLElement;
-    expect(root.querySelector('[data-testid="lot-available"]')?.textContent?.trim()).toBe('—');
+    expect(root.querySelector('[data-testid="lot-bulk"]')?.textContent?.trim()).toBe('—');
   });
 
   describe('layout (DDR detalle-orden-rediseno)', () => {
@@ -254,7 +255,7 @@ describe('OrderDetailComponent', () => {
       lot: lotRefrigerating, costTotal: '18.65',
       ingredients: [
         { ...started.ingredients[0], actualQuantity: '7.0000' },
-        { ...started.ingredients[0], productId: 'p-2', productName: 'Almidón', unitAbbreviation: 'gr', quantityPerPreparation: '20.0000', expectedQuantity: '20.0000', actualQuantity: '20.0000' },
+        { ...started.ingredients[0], productId: 'p-2', productName: 'Almidón', unitAbbreviation: 'gr', quantityPerPreparation: '20.0000', expectedQuantity: '20.0000', actualQuantity: '20.0000', unitCost: null, totalCost: null },
       ],
       release: { minHours: 1, releasableFrom: new Date(Date.now() + 30 * 60000).toISOString(), canRelease: false },
     };
@@ -295,7 +296,9 @@ describe('OrderDetailComponent', () => {
       TestBed.resetTestingModule();
       const root = setup(cooling).nativeElement as HTMLElement;
       expect(root.querySelector('[data-testid="actual-output"]')?.textContent).toContain('20 u');
-      expect(root.querySelector('[data-testid="lot-available"]')?.textContent).toContain('0 u');
+      expect(root.querySelector('[data-testid="lot-bulk"]')?.textContent).toContain('118 u');  // físico, aún bloqueado
+      expect(root.querySelector('[data-testid="lot-stock"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="packed"]')).toBeNull();
       expect(root.querySelector('[data-testid="cost"]')?.textContent).toContain('18.65');
       const bar = root.querySelector('[data-testid="release-progress"]');
       expect(bar?.getAttribute('role')).toBe('progressbar');
@@ -327,6 +330,168 @@ describe('OrderDetailComponent', () => {
     expect(root.querySelector('[data-testid="lot-code"]')?.textContent).toContain('L-20261126-0001');
     expect(root.querySelector('[data-testid="cost"]')?.textContent).toContain('Sin costo');
     expect(root.querySelector('[data-testid="actual-quantity"]')?.textContent).toContain('7 kg');
+  });
+
+  describe('ingredient prices', () => {
+    const costed: ProductionOrder = {
+      ...started, status: 'refrigerating', actualOutput: '118.0000', enteredAt: '2026-11-26T15:00:00Z',
+      lot: { ...lotRefrigerating, code: 'L-20261126-0001' }, costTotal: '18.65',
+      ingredients: [
+        { ...started.ingredients[0], actualQuantity: '7.0000', unitCost: '1.250000', totalCost: '8.75' },
+        { ...started.ingredients[0], productId: 'p-2', productName: 'Almidón', actualQuantity: '20.0000', unitCost: '0.495000', totalCost: '9.90' },
+      ],
+    };
+
+    it('shows unit price, partial price per ingredient and the summed cost below', () => {
+      TestBed.resetTestingModule();
+      const root = setup(costed).nativeElement as HTMLElement;
+      expect(Array.from(root.querySelectorAll('[data-testid="unit-price"]')).map(cell => cell.textContent?.trim())).toEqual(['Bs 1.25', 'Bs 0.495']);
+      expect(Array.from(root.querySelectorAll('[data-testid="partial-price"]')).map(cell => cell.textContent?.trim())).toEqual(['Bs 8.75', 'Bs 9.90']);
+      expect(root.querySelector('[data-testid="ingredients-cost"]')?.textContent?.trim()).toBe('Bs 18.65');
+    });
+
+    it('shows a dash for the prices when there was no cost', () => {
+      TestBed.resetTestingModule();
+      const root = setup({ ...costed, costTotal: null, ingredients: costed.ingredients.map(l => ({ ...l, unitCost: null, totalCost: null })) }).nativeElement as HTMLElement;
+      expect(Array.from(root.querySelectorAll('[data-testid="partial-price"]')).map(cell => cell.textContent?.trim())).toEqual(['—', '—']);
+      expect(root.querySelector('[data-testid="ingredients-cost"]')?.textContent?.trim()).toBe('—');
+    });
+  });
+
+  describe('recalculating cost', () => {
+    const noCost: ProductionOrder = {
+      ...started, status: 'refrigerating', actualOutput: '118.0000', enteredAt: '2026-11-26T15:00:00Z',
+      lot: { ...lotRefrigerating, code: 'L-20261126-0001' }, costTotal: null, canRecost: true,
+      ingredients: [{ ...started.ingredients[0], actualQuantity: '7.0000' }],
+    };
+
+    it('offers the button only when the server says there is a cost to recalculate', () => {
+      TestBed.resetTestingModule();
+      expect((setup({ ...noCost, canRecost: false }).nativeElement as HTMLElement).querySelector('[data-testid="recost"]')).toBeNull();
+      TestBed.resetTestingModule();
+      expect((setup(noCost).nativeElement as HTMLElement).querySelector('[data-testid="recost"]')).not.toBeNull();
+    });
+
+    it('recalculates, shows the new cost and hides the button', () => {
+      TestBed.resetTestingModule();
+      const fixture = setup(noCost);
+      api.recost.and.returnValue(of({ ...noCost, costTotal: '18.65', canRecost: false }));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(api.recost).toHaveBeenCalledOnceWith('order-1');
+      expect(root.querySelector('[data-testid="cost"]')?.textContent).not.toContain('Sin costo');
+      expect(root.querySelector('[data-testid="recost"]')).toBeNull();
+      expect(root.querySelector('[data-testid="success"]')).not.toBeNull();
+    });
+
+    it('shows a translated message when there is no cost available', () => {
+      TestBed.resetTestingModule();
+      const fixture = setup(noCost);
+      api.recost.and.returnValue(throwError(() => new OrderApiError('texto del servidor', 409, { code: 'cost_unavailable' })));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const text = root.querySelector('[data-testid="action-error"]')?.textContent ?? '';
+      expect(text).toContain('No hay costo para valorizar la orden');
+      expect(text).not.toContain('texto del servidor');
+      expect(root.querySelector('[data-testid="recost"]')).not.toBeNull();
+    });
+
+    it('warns instead of reporting success when a packing is still without cost', () => {
+      const packed: ProductionOrder = {
+        ...noCost, status: 'ready_to_pack',
+        packing: { unitsPerPack: 6, suggestedBagPerPack: '0.1700', labelsPerPack: 1, bulkAvailable: '82.0000', bulkUnitAbbreviation: 'und',
+          packings: [{ id: 'k-1', number: 1, packs: 6, packProduct: { id: 'a', name: 'Pack', unit: 'und' }, bagProduct: { id: 'b', name: 'Bolsa', unit: 'und' },
+            labelProduct: null, bulkQuantity: '36.0000', bagsQuantity: '6.0000', bagPerPack: '1.0000', labelsQuantity: '0.0000', lot: { id: 'lot-1', code: 'L-1' },
+            costTotal: null, unitCost: null, createdAt: '2026-11-27T11:00:00Z', createdBy: 'Ana' }] },
+      };
+      TestBed.resetTestingModule();
+      const fixture = setup(packed);
+      api.recost.and.returnValue(of({ ...packed, costTotal: '18.65', canRecost: false }));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('[data-testid="recost"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="cost"]')?.textContent).toContain('18.65');
+      expect(root.querySelector('[data-testid="success"]')).toBeNull();
+      expect(root.querySelector('[data-testid="action-error"]')?.textContent).toContain('quedan costos sin calcular');
+    });
+  });
+
+  describe('packing', () => {
+    const ready = (bulk: string): ProductionOrder => ({
+      ...started, status: 'ready_to_pack', actualOutput: '118.0000', enteredAt: '2026-11-26T14:00:00Z',
+      lot: { id: 'lot-1', code: 'L-20261127-0001', status: 'released', physicalQuantity: bulk, availableQuantity: bulk }, releasedAt: '2026-11-27T10:00:00Z', releasedBy: 'Ana',
+      packing: { unitsPerPack: 6, suggestedBagPerPack: '0.1700', labelsPerPack: 1, bulkAvailable: bulk, bulkUnitAbbreviation: 'u', packings: [] },
+    });
+
+    it('shows the bulk balance, an empty history and an enabled action when a pack fits', () => {  // AC-08, UI-01, UI-03
+      const root: HTMLElement = setup(ready('82.0000')).nativeElement;
+      expect(root.querySelector('[data-testid="lot-bulk"]')?.textContent).toContain('82');
+      expect(root.querySelector('[data-testid="packed"]')).toBeNull();
+      expect(root.querySelector('[data-testid="packing-empty"]')).not.toBeNull();
+      expect((root.querySelector('[data-testid="pack"]') as HTMLButtonElement).disabled).toBeFalse();
+      expect(root.querySelector('[data-testid="pack-hint"]')).toBeNull();
+    });
+
+    it('disables the action and explains it when less than one pack is left', () => {  // AC-08, UI-03, EDGE-04
+      const root: HTMLElement = setup(ready('5.0000')).nativeElement;
+      expect((root.querySelector('[data-testid="pack"]') as HTMLButtonElement).disabled).toBeTrue();
+      expect(root.querySelector('[data-testid="pack-hint"]')).not.toBeNull();
+    });
+
+    it('lists the history of packings with lot, quantities and cost', () => {  // AC-04, AC-08, UI-01
+      const value = ready('82.0000');
+      value.packing = { ...value.packing!, packings: [{
+        id: 'k-1', number: 1, packs: 6, packProduct: { id: 'p-pack', name: 'Pack x6', unit: 'u' }, bagProduct: { id: 'p-bag', name: 'Bolsa', unit: 'm' },
+        labelProduct: null, labelsQuantity: '0.0000', bulkQuantity: '36.0000', bagsQuantity: '1.0200', bagPerPack: '0.1700', lot: { id: 'lot-1', code: 'L-20261127-0001' },
+        costTotal: '39.00', unitCost: '6.500000', createdAt: '2026-11-27T11:00:00Z', createdBy: 'Ana' }] };
+      const root: HTMLElement = setup(value).nativeElement;
+      const row = root.querySelector('[data-testid="packing-row"]')?.textContent ?? '';
+      expect(row).toContain('Pack x6');
+      expect(row).toContain('L-20261127-0001');
+      expect(row).toContain('36');
+      expect(row).toContain('Ana');
+      expect(row).toContain('1.02 m');  // la bolsa lleva su unidad
+      expect(row).toContain('6.50');  // costo unitario por pack
+      expect(row).not.toContain('6.500000');  // sin ceros de relleno
+      expect(root.querySelector('[data-testid="pack-unit-cost"]')?.textContent?.trim()).toContain('Bs 6.50');
+      expect(root.querySelector('[data-testid="packed"]')?.textContent).toContain('36 u');
+      expect(root.querySelector('[data-testid="packed-packs"]')?.textContent).toContain('6');
+    });
+
+    it('adds up several packings in the Packed figure', () => {  // AC-04, UI-01
+      const entry = (id: string, number: number, packs: number, bulk: string) => ({
+        id, number, packs, packProduct: { id: 'p-pack', name: 'Pack x6', unit: 'u' }, bagProduct: { id: 'p-bag', name: 'Bolsa', unit: 'm' },
+        labelProduct: null, labelsQuantity: '0.0000', bulkQuantity: bulk, bagsQuantity: '1.0200', bagPerPack: '0.1700',
+        lot: { id: 'lot-1', code: 'L-20261127-0001' }, costTotal: null, unitCost: null, createdAt: '2026-11-27T11:00:00Z', createdBy: 'Ana' });
+      const value = ready('64.0000');
+      value.packing = { ...value.packing!, packings: [entry('k-1', 1, 6, '36.0000'), entry('k-2', 2, 3, '18.0000')] };
+      const root: HTMLElement = setup(value).nativeElement;
+      expect(root.querySelector('[data-testid="packed"]')?.textContent).toContain('54 u');
+      expect(root.querySelector('[data-testid="packed-packs"]')?.textContent).toContain('9');
+      expect(root.querySelectorAll('[data-testid="packing-row"]').length).toBe(2);
+    });
+
+    it('stacks the history as cards on narrow screens', () => {  // AC-04, UI-01
+      const value = ready('82.0000');
+      value.packing = { ...value.packing!, packings: [{
+        id: 'k-1', number: 1, packs: 6, packProduct: { id: 'p-pack', name: 'Pack x6', unit: 'u' }, bagProduct: { id: 'p-bag', name: 'Bolsa', unit: 'm' },
+        labelProduct: null, labelsQuantity: '0.0000', bulkQuantity: '36.0000', bagsQuantity: '1.0200', bagPerPack: '0.1700', lot: { id: 'lot-1', code: 'L-20261127-0001' },
+        costTotal: null, unitCost: null, createdAt: '2026-11-27T11:00:00Z', createdBy: 'Ana' }] };
+      const root: HTMLElement = setup(value, true).nativeElement;
+      expect(root.querySelector('[data-testid="packing-table"]')).toBeNull();
+      const card = root.querySelector('[data-testid="packing-card"]')?.textContent ?? '';
+      expect(card).toContain('Pack x6');
+      expect(card).toContain('L-20261127-0001');
+      expect(card).toContain('Ana');
+    });
+
+    it('has no packing section or action outside ready_to_pack', () => {  // AC-08, UI-03
+      const root: HTMLElement = setup(started).nativeElement;
+      expect(root.querySelector('[data-testid="packing-section"]')).toBeNull();
+      expect(root.querySelector('[data-testid="pack"]')).toBeNull();
+    });
   });
 
   describe('release', () => {

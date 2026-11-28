@@ -6,7 +6,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { RecipeToggleComponent } from '../../components/recipe-toggle.component';
-import { Recipe, RecipeApiError, formatQuantity } from '../../models/recipe';
+import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
+import { Recipe, RecipeApiError, formatQuantity, formatUnitCost } from '../../models/recipe';
 import { RecipesApiService } from '../../services/recipes-api.service';
 
 /** Por debajo de 957 px el detalle pasa a filas «etiqueta | valor» y a tarjetas de ingredientes. */
@@ -14,7 +15,7 @@ export const COMPACT_QUERY = '(max-width: 956.98px)';
 
 @Component({
   selector: 'app-recipe-detail',
-  imports: [TranslatePipe, RouterLink, DatePipe, RecipeToggleComponent],
+  imports: [TranslatePipe, RouterLink, DatePipe, MoneyPipe, RecipeToggleComponent],
   templateUrl: './recipe-detail.component.html',
   styleUrl: './recipe-detail.component.scss',
 })
@@ -24,6 +25,7 @@ export class RecipeDetailComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private breakpoints = inject(BreakpointObserver);
   /** Pantalla estrecha (< 957 px). */
+  readonly unitCost = formatUnitCost;
   compact = false;
   recipe: Recipe | null = null;
   loading = true;
