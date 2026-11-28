@@ -59,7 +59,7 @@ export class RecipeFormComponent implements OnInit, HasUnsavedChanges {
   });
   productOptions: ProductOption[] = [];
   productsLoading = false;
-  readonly productInput$ = new Subject<string>();
+  readonly productInput$ = new Subject<string | null>();
   loading = !!this.recipeId;
   saving = false;
   submitted = false;
@@ -90,8 +90,8 @@ export class RecipeFormComponent implements OnInit, HasUnsavedChanges {
     }
   }
 
-  private searchProducts(term: string): Observable<ProductOption[]> {
-    return this.products.list({ search: term.trim(), active: true, page: 1, pageSize: 20 }).pipe(
+  private searchProducts(term: string | null): Observable<ProductOption[]> {
+    return this.products.list({ search: (term ?? '').trim(), active: true, page: 1, pageSize: 20 }).pipe(
       map(page => page.results.map(product => ({
         id: product.id, name: product.name, unitId: product.baseUnit?.id ?? null,
         unitAbbreviation: product.baseUnit?.abbreviation ?? null,
