@@ -1,7 +1,7 @@
 """Agregado Receta (sin Django): fórmula con producto resultante, rendimiento base e ingredientes."""
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from uuid import UUID, uuid4
 
 NAME_MAX_LENGTH = 150
@@ -113,3 +113,11 @@ class Recipe:
 
     def deactivate(self) -> None:
         self.active = False
+
+
+COST_STEP = Decimal('0.01')
+
+
+def ingredient_cost(quantity: Decimal, unit_cost: Decimal) -> Decimal:
+    """Costo parcial de un ingrediente: cantidad × costo unitario, a 2 decimales (mitad hacia arriba)."""
+    return (quantity * unit_cost).quantize(COST_STEP, rounding=ROUND_HALF_UP)

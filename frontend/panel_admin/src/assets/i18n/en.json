@@ -3861,7 +3861,11 @@
         "GENERIC": "The operation could not be completed."
       },
       "RESULT_AS_INGREDIENT": "The resulting product cannot be an ingredient of its own recipe.",
-      "INGREDIENT_TITLE": "Ingredient {{n}}"
+      "INGREDIENT_TITLE": "Ingredient {{n}}",
+      "UNIT_COST": "Unit cost",
+      "PARTIAL_COST": "Partial cost",
+      "INGREDIENTS_COST": "Ingredients cost",
+      "COST_HINT": "Estimated with the current average cost of each ingredient, for the recipe base yield."
     },
     "ORDERS": {
       "TITLE": "Production orders",

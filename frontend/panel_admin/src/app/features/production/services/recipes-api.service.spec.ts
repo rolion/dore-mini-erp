@@ -8,7 +8,8 @@ import { RecipesApiService } from './recipes-api.service';
 export const recipeDto: RecipeDto = {
   id: 'recipe-1', name: 'Queso', result_product: { id: 'p-res', name: 'Cuñapé a granel', active: true, unit: { id: 'u-1', abbreviation: 'u' } },
   yield_quantity: '24.0000',
-  ingredients: [{ product_id: 'p-1', product_name: 'Queso', product_active: true, unit_id: 'u-2', unit_abbreviation: 'kg', quantity: '1.5000' }],
+  ingredients: [{ product_id: 'p-1', product_name: 'Queso', product_active: true, unit_id: 'u-2', unit_abbreviation: 'kg', quantity: '1.5000', unit_cost: '28.000000', total_cost: '42.00' }],
+  cost_total: '42.00',
   active: true, created_at: '2026-11-26T12:00:00Z', updated_at: '2026-11-26T12:00:00Z',
 };
 
@@ -28,6 +29,7 @@ describe('RecipesApiService', () => {
       .subscribe(recipe => {
         expect(recipe.yieldQuantity).toBe('24.0000');
         expect(recipe.ingredients[0].unitAbbreviation).toBe('kg');
+        expect([recipe.ingredients[0].unitCost, recipe.ingredients[0].totalCost, recipe.costTotal]).toEqual(['28.000000', '42.00', '42.00']);
         expect(recipe.resultProduct.unit?.abbreviation).toBe('u');
       });
     const req = http.expectOne('/api/recipes/');

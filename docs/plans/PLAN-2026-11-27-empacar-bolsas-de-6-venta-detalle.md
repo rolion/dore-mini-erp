@@ -1,4 +1,4 @@
-# PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle (v4)
+# PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle (v5)
 
 **Task:** TASK-empacar-bolsas-de-6-venta-detalle · **Modo:** COMPLETO · **Specification readiness:** READY
 **DDRs / ADRs:** DDR-empacar-bolsas-de-6-venta-detalle-registrar-empaque · Ninguno
@@ -7,6 +7,7 @@
 - **v2 — [Specification]** (aprobado por el usuario en el chat): se agrega la **etiqueta (sticker)** como tercer insumo del empaque. Decisiones: 1 por pack (fija), **opcional**, con control de stock, faltantes y costo igual que la bolsa. Nuevos INV-08 y AC-09; API-01/API-02 aditivos (`label_product_id`; `label_product`, `labels_quantity`, `labels_per_pack`); migración aditiva `0006_packing_label`. **[Implementation Plan]**: `Packing.create(label, label_requested)`, `pack_out` con lista de insumos (bolsa y etiqueta), `cost_packing_outputs` con la línea de etiqueta. Además, textos del diálogo más claros (ayuda bajo cada campo) y resumen con etiquetas.
 - **v3 — [Specification]** (aprobado por el usuario en el chat): la bolsa es un **rollo** (15 m × 20 cm) y cada pack usa **17 cm**; deja de ser «1 unidad por pack». El producto bolsa se lleva en **metros**; la cantidad de bolsa por pack (`bag_per_pack`, decimal > 0 con hasta 4 decimales, en la unidad del producto bolsa) se **escribe en cada empaque** con **0,17 sugerido**. Bolsas descontadas = `packs × bag_per_pack` (4 decimales). Nuevo INV-09 y AC-10; INV-02 se ajusta; API-01 acepta `bag_per_pack` (opcional, por defecto 1: compatible); API-02 reemplaza `bags_per_pack` por `suggested_bag_per_pack` y agrega `bag_per_pack` por tanda; migración aditiva `0007_packing_bag_per_pack` (default 1 para empaques ya registrados). **[Implementation Plan]**: `parse_bag_per_pack`, campo en el diálogo con unidad del producto y resumen escalado.
 - **v4 — [Specification]** (pedido y aprobado por el usuario en el chat; cierra REV-2026-11-28-…-01): (a) botón **«Recalcular costo»** para órdenes con lote cuyo costo (o el de algún empaque) quedó vacío; (b) columnas **Precio unitario** y **Precio parcial** por insumo con el costo de insumos sumado al pie de la tabla de ingredientes; (c) arreglo del selector de producto del formulario de recetas (`null` del typeahead dejaba el spinner colgado). Nuevos INV-10, INV-11, AC-11, AC-12, AC-13, API-03, API-04, UI-04, UI-05. **[Implementation Plan]**: `ProductionOrders.recost/can_recost`, `ProductionOrder.has_lot/record_cost`, `PackingRepository.list/save_cost`, `CostingGateway.ingredient_costs/has_average/is_active`, fachada `costing.services.get_output_costs` y parámetro `already_out` en `cost_receipt` (REV-02). Sin migraciones. Quality Gate ciclo 5: PASS condicionado → REV-01..05 resueltos en esta versión.
+- **v5 — [Specification]** (pedido y aprobado por el usuario en el chat): la tabla de ingredientes de la **receta** muestra **Costo unitario** y **Costo parcial** y, al pie, **Costo de insumos** (suma). Nuevo AC-14, API-05 y UI-06; INV-12. **[Implementation Plan]**: `ingredient_cost` en el dominio de la receta, `CostingGateway.average_costs`, campos aditivos `unit_cost`/`total_cost` por ingrediente y `cost_total` en `GET /api/recipes/`; `formatUnitCost` compartido. Sin migraciones.
 - v1 — versión inicial.
 
 ## Objective
@@ -49,6 +50,8 @@ En una orden `ready_to_pack`, «Registrar empaque» con N packs, un producto pac
 - INV-10 Recalcular costo (`POST …/recost/`): solo con lote (`refrigerating` o `ready_to_pack`); valoriza lo consumido al **promedio vigente de hoy** (los eventos de Costeo llevan la fecha del recálculo); registra la entrada del lote en Costeo y luego costea cada empaque que no tenía costo. Es **idempotente** y no toca lo ya costeado. Si el lote no puede valorizarse (Costeo sin habilitar/adoptar o insumo sin promedio) responde 409 `cost_unavailable` y no escribe nada. Un empaque que no puede valorizarse queda sin costo, sin error. Corre en una transacción con la orden bloqueada.
 - INV-11 Promedio al recalcular (REV-02): la entrada tardía del lote pondera el promedio del producto a granel con el saldo previo real: saldo actual − cantidad del lote + lo ya empacado de ese lote (`already_out`), no con el saldo posterior a los empaques.
 
+- INV-12 Costo de receta: con Costeo habilitado y valorizado, costo unitario = promedio vigente del ingrediente (por unidad base) y parcial = cantidad × unitario (2 decimales, mitad hacia arriba) para el **rendimiento base** de la receta; si el ingrediente no tiene promedio o la unidad de la línea ya no es la del producto, ese ingrediente queda sin costo; `cost_total` es la suma solo si **todos** tienen costo (si no, `null`). Es una estimación al promedio de hoy, no un costo histórico.
+
 ## Acceptance criteria
 - AC-01 Con lote liberado de 118 cuñapés y 10 bolsas, empacar 6 packs descuenta 36 del lote (restan 82) y 6 bolsas, e ingresa 6 packs; los tres movimientos referencian el empaque.
 - AC-02 Faltan cuñapés o bolsas → 409 `insufficient_stock` con todos los faltantes; los saldos quedan intactos y no se crea empaque.
@@ -65,6 +68,8 @@ En una orden `ready_to_pack`, «Registrar empaque» con N packs, un producto pac
 - AC-12 El detalle de la orden devuelve por insumo `unit_cost` (6 decimales) y `total_cost` (2) tal como los valorizó Costeo (nulos si no hubo costo); la tabla de ingredientes muestra **Precio unitario** y **Precio parcial** y, al pie, **Costo de insumos** = suma de parciales (= costo del lote); en celular, filas y tarjeta equivalentes.
 - AC-13 El selector de producto del formulario de receta no queda en estado «cargando» al limpiar o perder el foco (el término `null` se trata como vacío).
 
+- AC-14 `GET /api/recipes/` y su detalle devuelven `unit_cost`, `total_cost` por ingrediente y `cost_total` (nulos sin Costeo, sin promedio de algún ingrediente o con unidad distinta); la tabla del detalle de receta muestra Costo unitario, Costo parcial y al pie «Costo de insumos» con la nota de que es una estimación al promedio actual (filas y tarjetas equivalentes en celular); la lista no agrega consultas por fila.
+
 ## Edge cases / error cases
 - EDGE-01 Doble clic: mismo `request_id` (AC-03).
 - EDGE-02 Bolsas consumidas por otro documento entre la lectura y la escritura: Inventario revalida bajo su bloqueo y el caso de uso traduce el rechazo a 409 `insufficient_stock` con la transacción revertida.
@@ -76,11 +81,13 @@ Mismo requisito que el resto de Producción: usuario autenticado con empresa y m
 
 ## API contract
 - API-03 `POST /api/production-orders/<id>/recost/` (sin cuerpo) → 200 con la orden en formato de detalle; 409 `cost_unavailable` (lote no valorizable), 409 de estado (sin lote), 404 otra empresa. Idempotente.
+- API-05 `GET /api/recipes/` y `GET /api/recipes/<id>/` agregan (aditivo) `ingredients[].unit_cost` (6 decimales), `ingredients[].total_cost` (2) y `cost_total` (2); todos `null` si no hay costo.
 - API-04 `GET /api/production-orders/<id>/` agrega (aditivo, solo en el detalle) `can_recost` (bool) y por insumo `unit_cost`/`total_cost`.
 - API-01 `POST /api/production-orders/<id>/pack/` body `{request_id, packs, pack_product_id, bag_product_id}` → 201 (nuevo) o 200 (repetido) con el empaque; 409 `insufficient_stock` (`shortages[]` como en refrigerar), 409 de estado, 409 de Inventario con `code`; 400 por campo.
 - API-02 `GET /api/production-orders/<id>/` agrega (aditivo) `packing: {units_per_pack: 6, bags_per_pack: 1, bulk_available, bulk_unit_abbreviation, packings: [{id, request_id, number, packs, pack_product_id/name, bag_product_id/name, bulk_quantity, bags_quantity, lot_id, lot_code, cost_total, unit_cost, created_at, created_by}]}`; vacío fuera de `ready_to_pack`. Compatible hacia atrás.
 
 ## UI behavior
+- UI-06 Detalle de receta: columnas Costo unitario y Costo parcial, pie «Costo de insumos» y nota de estimación (`text-muted small`); en celular, dos filas por ingrediente y una tarjeta final.
 - UI-04 Botón secundario «Recalcular costo» (`btn-light`) en las acciones del detalle, solo si el servidor indica `can_recost`; muestra «Recalculando…» mientras corre; el 409 `cost_unavailable` se muestra traducido (es/en/pt); si tras recalcular algo sigue sin costo, aviso en vez de éxito.
 - UI-05 Tabla de ingredientes con columnas Precio unitario y Precio parcial (cuando hay lote) y pie «Costo de insumos»; la repetición de la cifra con el KPI «Costo del lote» es **pedida por el usuario** (ver DDR, adenda).
 - UI-01 Sección «Empaques» en el detalle (plantilla Detalle del sistema de diseño): saldo a granel, tabla de historial (apilada, con vacío «Aún no hay empaques»).
@@ -120,6 +127,7 @@ Suites existentes de `production`, `inventory` (filtro/etiqueta de `source_type`
 | AC-08 | Karma: detalle y diálogo (botón por estado, faltantes, resumen); `i18n:check` |
 | AC-11 | API (`OrderRecostApiTests`): recálculo de lote y empaques, idempotencia, insumo sin promedio, estado/aislamiento, promedio con saldo previo (prueba verificada: falla sin la corrección), empaque no valorizable; Karma: botón, éxito, aviso parcial, 409 traducido |
 | AC-12 | API: parciales suman el costo del lote; Karma: columnas, pie y guion sin costo; servicio: mapeo |
+| AC-14 | API (`RecipeApiTests`): promedio vigente, ingrediente sin costo (total nulo), unidad distinta, sin Costeo, lista sin N+1; Karma: columnas, pie, guiones y tarjetas; servicio: mapeo |
 | AC-13 | Karma (`recipe-pages.spec`): el typeahead emite `null`, la búsqueda sigue y no queda «cargando» (verificada: falla sin la corrección) |
 
 # Implementation Plan

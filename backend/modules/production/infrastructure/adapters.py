@@ -227,6 +227,12 @@ class CostingGateway:
     def is_active(self) -> bool:
         return self._active()
 
+    def average_costs(self, product_ids) -> dict[UUID, Decimal]:
+        """Costo promedio vigente por producto (solo lectura); vacío sin Costeo habilitado y valorizado."""
+        if not self._active():
+            return {}
+        return costing_services.get_average_costs(self.company_id, list(product_ids))
+
     def ingredient_costs(self, order: ProductionOrder) -> dict[UUID, tuple[Decimal, Decimal]]:
         """Costo unitario y parcial con que se valorizó cada insumo consumido (vacío si no hubo costo)."""
         return costing_services.get_output_costs(self.company_id, source_type=SOURCE_TYPE, source_id=str(order.id))

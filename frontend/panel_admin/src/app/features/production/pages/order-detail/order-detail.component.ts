@@ -11,7 +11,7 @@ import { tr } from '../../../../core/i18n/translate';
 import { StatusBadgeComponent, StatusTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { OrderApiError, ProductionOrder, ProductionOrderIngredient, formatOrderNumber, fromScaled, toScaled } from '../../models/order';
-import { formatQuantity } from '../../models/recipe';
+import { formatQuantity, formatUnitCost } from '../../models/recipe';
 import { OrdersApiService } from '../../services/orders-api.service';
 import { PackDialogComponent } from '../../components/pack-dialog/pack-dialog.component';
 
@@ -105,11 +105,8 @@ export class OrderDetailComponent implements OnInit {
     return formatDate(value, 'dd/MM/yyyy HH:mm', 'en-US');
   }
 
-  /** Precio unitario sin ceros de relleno (el servidor envía 6 decimales), con 2 como mínimo. */
-  unitPrice(value: string): string {
-    const [whole, decimals = ''] = value.split('.');
-    return `${whole}.${decimals.replace(/0+$/, '').padEnd(2, '0')}`;
-  }
+  /** Precio unitario sin ceros de relleno (el servidor envía 6 decimales). */
+  readonly unitPrice = formatUnitCost;
 
   recost(): void {
     const order = this.order;

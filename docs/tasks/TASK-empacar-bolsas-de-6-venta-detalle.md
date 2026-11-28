@@ -23,6 +23,7 @@
 | 2026-11-28 | REVIEW → PUBLISH | Refinamiento de UI del detalle; Quality Gate PASS | delivery-publish |
 | 2026-11-28 | PUBLISH → ENGINEERING → REVIEW | Cambio de Specification pedido por el usuario: «Recalcular costo», precios por insumo y arreglo del selector de recetas; PLAN v4 | delivery-start / delivery-build |
 | 2026-11-28 | REVIEW → ENGINEERING → REVIEW | Quality Gate ciclo 5: PASS condicionado (REV-01..05, 2 Medium y 3 Low); resueltos | delivery-publish / delivery-build |
+| 2026-11-28 | PUBLISH → ENGINEERING → REVIEW | Cambio de Specification pedido por el usuario: Costo unitario/parcial en la tabla de ingredientes de la receta; PLAN v5 | delivery-start / delivery-build |
 
 ## Investigación
 
@@ -80,7 +81,7 @@ Atomicidad de 3 movimientos + costo + registro; doble envío; condición de carr
 No aplica según veredicto (decisiones en el PLAN).
 
 ## Plan
-`docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md` (v4, COMPLETO, READY).
+`docs/plans/PLAN-2026-11-27-empacar-bolsas-de-6-venta-detalle.md` (v5, COMPLETO, READY).
 
 ## Implementación
 **Backend:** dominio `Packing` con conversión fija 6:1 y validaciones (INV-02, INV-03; AC-01, AC-07); caso de uso `ProductionOrders.pack` bajo bloqueo de la orden, idempotente por `request_id` (INV-01, INV-05; AC-03, AC-06); adaptadores `InventoryStock.pack_out/pack_in/lot_available` (pre-chequeo que lista todos los faltantes, INV-04, AC-02; salida del lote con `lot_id`, bolsas y pack sin lote) y `CostingGateway.cost_packing_*` (INV-07, AC-05); entidad `PackingModel` + migración aditiva `0005_packing` generada con `makemigrations`; `POST …/pack/` (201/200) y campo `packing` en el detalle de la orden (API-01, API-02; AC-04); `production_packing` en `SOURCE_TYPES` de Inventario.
@@ -107,6 +108,9 @@ Crítica de diseño: la misma cifra salía 4 veces («Saldo físico», «Disponi
 
 ## Cambio posterior (recalcular costo y precios por insumo)
 Pedido del usuario dentro de este PR. **Backend:** `ProductionOrders.recost` (INV-10) y `can_recost` (única fuente de la regla; la vista solo la lee), `has_lot` y `record_cost` en el dominio, `POST …/recost/` (API-03), `can_recost` y `unit_cost`/`total_cost` por insumo en el detalle (API-04), fachada de Costeo `get_output_costs` y `already_out` en `cost_receipt` para ponderar el promedio con el saldo previo real (INV-11). **Frontend:** botón «Recalcular costo» con estado de progreso, aviso parcial y 409 traducido (UI-04), columnas Precio unitario/parcial y pie «Costo de insumos» (UI-05); corrección del selector de recetas (`null` del typeahead). **Desviación:** el costo se registra con la fecha del recálculo (no la de producción) para no escribir en el pasado de Costeo. **Resolución del Quality Gate ciclo 5:** REV-01 (PLAN v4 y este TASK), REV-02 (`already_out`; prueba de mutación: falla sin la corrección), REV-03 (regla en el caso de uso, una sola lectura de empaques), REV-04 (aviso parcial, mensaje traducido, botón solo si hay promedio de los insumos, texto «Recalculando…»), REV-05 (`btn-light`, rótulo «Costo de insumos», adenda en el DDR). **Deuda:** el botón no explica por qué se oculta cuando falta el promedio de un insumo.
+
+## Cambio posterior (costo en la receta)
+Pedido del usuario dentro de este PR (AC-14, INV-12, API-05, UI-06; PLAN v5). Backend: `ingredient_cost` (dominio), `CostingGateway.average_costs` (lectura del promedio, vacío sin Costeo), `unit_cost`/`total_cost` por ingrediente y `cost_total` en la API de recetas; una sola lectura de promedios por petición (sin N+1). Frontend: columnas y pie en el detalle de receta, tarjetas en celular, nota de estimación, `formatUnitCost` compartido con el detalle de la orden. Es una **estimación al promedio de hoy** para el rendimiento base, no un costo histórico. **Verificado:** backend 240 pruebas (producción, costeo, límites), Karma 2082, lint, i18n y `ng build`; **no** repetido el Quality Gate aislado ni revisada la pantalla en el navegador.
 
 ## Review
 Quality Gate ciclo 1 (subagente aislado): **PASS** — sin hallazgos Critical/High/Medium. Evidencia: backend con PostgreSQL, suite completa 2656 OK (autor) y `modules.production`+`test_boundaries` 125 OK (revisor); `makemigrations --check` sin cambios; `ruff`/`flake8` limpios; `npm run lint` e `i18n:check` OK; Karma `production` 72 OK (autor). **No verificado:** revisión visual en navegador (UI-01..03 solo por lectura de código).

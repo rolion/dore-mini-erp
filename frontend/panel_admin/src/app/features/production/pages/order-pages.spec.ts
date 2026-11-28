@@ -30,8 +30,8 @@ const started: ProductionOrder = { ...order, status: 'in_preparation', startedAt
 const recipe: Recipe = {
   id: 'r-1', name: 'Cuñapé', yieldQuantity: '24.0000', active: true,
   resultProduct: { id: 'p-res', name: 'Cuñapé a granel', active: true, unit: { id: 'u-1', abbreviation: 'u' } },
-  ingredients: [{ productId: 'p-1', productName: 'Queso', productActive: true, unitId: 'u-2', unitAbbreviation: 'kg', quantity: '1.5000' }],
-  createdAt: '', updatedAt: '',
+  ingredients: [{ productId: 'p-1', productName: 'Queso', productActive: true, unitId: 'u-2', unitAbbreviation: 'kg', quantity: '1.5000', unitCost: null, totalCost: null }],
+  costTotal: null, createdAt: '', updatedAt: '',
 };
 const warehouses: OrderWarehouse[] = [{ id: 'w-1', name: 'Principal', isDefault: true }, { id: 'w-2', name: 'Secundario', isDefault: false }];
 

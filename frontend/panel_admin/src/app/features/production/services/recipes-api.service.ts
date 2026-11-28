@@ -15,7 +15,9 @@ function fromDto(dto: RecipeDto): Recipe {
     ingredients: dto.ingredients.map(line => ({
       productId: line.product_id, productName: line.product_name, productActive: line.product_active,
       unitId: line.unit_id, unitAbbreviation: line.unit_abbreviation, quantity: line.quantity,
+      unitCost: line.unit_cost ?? null, totalCost: line.total_cost ?? null,
     })),
+    costTotal: dto.cost_total ?? null,
     active: dto.active,
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,

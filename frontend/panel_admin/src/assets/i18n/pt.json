@@ -3861,7 +3861,11 @@
         "GENERIC": "Não foi possível concluir a operação."
       },
       "RESULT_AS_INGREDIENT": "O produto resultante não pode ser ingrediente da própria receita.",
-      "INGREDIENT_TITLE": "Ingrediente {{n}}"
+      "INGREDIENT_TITLE": "Ingrediente {{n}}",
+      "UNIT_COST": "Custo unitário",
+      "PARTIAL_COST": "Custo parcial",
+      "INGREDIENTS_COST": "Custo dos insumos",
+      "COST_HINT": "Estimado com o custo médio atual de cada insumo, para o rendimento base da receita."
     },
     "ORDERS": {
       "TITLE": "Ordens de produção",

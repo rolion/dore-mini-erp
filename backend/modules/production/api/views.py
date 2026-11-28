@@ -5,8 +5,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from modules.production.application.recipes import RecipeBook
-from modules.production.domain.recipe import RecipeIngredient, RecipeNotFound, RecipeValidationError
-from modules.production.infrastructure.adapters import CatalogProducts
+from modules.production.domain.recipe import (
+    RecipeIngredient, RecipeNotFound, RecipeValidationError, ingredient_cost)
+from modules.production.infrastructure.adapters import CatalogProducts, CostingGateway
 from modules.production.infrastructure.django.repositories import DjangoRecipeRepository
 from shared.tenancy import company_id_from
 
@@ -42,14 +43,27 @@ def _unit(product):
     return {'id': product.unit_id, 'abbreviation': product.unit_abbreviation}
 
 
+def _line_cost(line, product, averages) -> tuple | None:
+    """`(costo unitario, costo parcial)` al promedio vigente; `None` sin costo o si la unidad de la línea ya no es
+    la del producto (el promedio de Costeo es por unidad base)."""
+    average = averages.get(line.product_id)
+    if average is None or product is None or product.unit_id != line.unit_id:
+        return None
+    return average, ingredient_cost(line.quantity, average)
+
+
 def _serialize(request, recipes: list) -> list[dict]:
     """Detalle de cada receta con los datos vigentes de sus productos (una sola consulta a Catálogo)."""
     ids = {recipe.result_product_id for recipe in recipes}
     ids.update(line.product_id for recipe in recipes for line in recipe.ingredients)
-    products = CatalogProducts(company_id_from(request)).products(ids)
+    company_id = company_id_from(request)
+    products = CatalogProducts(company_id).products(ids)
+    averages = CostingGateway(company_id).average_costs({line.product_id for recipe in recipes
+                                                         for line in recipe.ingredients})
     rows = []
     for recipe in recipes:
         result = products.get(recipe.result_product_id)
+        costs = [_line_cost(line, products.get(line.product_id), averages) for line in recipe.ingredients]
         rows.append({
             'id': recipe.id,
             'name': recipe.name,
@@ -64,7 +78,10 @@ def _serialize(request, recipes: list) -> list[dict]:
                 'unit_abbreviation': (products[line.product_id].unit_abbreviation
                                       if line.product_id in products else None),
                 'quantity': f'{line.quantity:.4f}',
-            } for line in recipe.ingredients],
+                'unit_cost': f'{cost[0]:.6f}' if cost else None,
+                'total_cost': f'{cost[1]:.2f}' if cost else None,
+            } for line, cost in zip(recipe.ingredients, costs)],
+            'cost_total': (f'{sum(cost[1] for cost in costs):.2f}' if costs and all(costs) else None),
             'active': recipe.active,
             'created_at': recipe.created_at,
             'updated_at': recipe.updated_at,
