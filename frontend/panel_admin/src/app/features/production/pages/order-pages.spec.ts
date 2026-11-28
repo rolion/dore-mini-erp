@@ -454,6 +454,8 @@ describe('OrderDetailComponent', () => {
       expect(row).toContain('Ana');
       expect(row).toContain('1.02 m');  // la bolsa lleva su unidad
       expect(row).toContain('6.50');  // costo unitario por pack
+      expect(row).not.toContain('6.500000');  // sin ceros de relleno
+      expect(root.querySelector('[data-testid="pack-unit-cost"]')?.textContent?.trim()).toContain('Bs 6.50');
       expect(root.querySelector('[data-testid="packed"]')?.textContent).toContain('36 u');
       expect(root.querySelector('[data-testid="packed-packs"]')?.textContent).toContain('6');
     });
