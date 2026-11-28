@@ -227,6 +227,10 @@ class CostingGateway:
     def is_active(self) -> bool:
         return self._active()
 
+    def ingredient_costs(self, order: ProductionOrder) -> dict[UUID, tuple[Decimal, Decimal]]:
+        """Costo unitario y parcial con que se valorizó cada insumo consumido (vacío si no hubo costo)."""
+        return costing_services.get_output_costs(self.company_id, source_type=SOURCE_TYPE, source_id=str(order.id))
+
     def cost_consumption(self, order: ProductionOrder, lines: list[tuple[UUID, Decimal]],
                          when: datetime) -> Decimal | None:
         if not self._active():

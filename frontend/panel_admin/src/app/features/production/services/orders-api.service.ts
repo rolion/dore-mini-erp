@@ -24,6 +24,7 @@ function fromDto(dto: ProductionOrderDto): ProductionOrder {
       productId: line.product_id, productName: line.product_name, unitId: line.unit_id,
       unitAbbreviation: line.unit_abbreviation, quantityPerPreparation: line.quantity_per_preparation,
       expectedQuantity: line.expected_quantity, actualQuantity: line.actual_quantity,
+      unitCost: line.unit_cost ?? null, totalCost: line.total_cost ?? null,
     })),
     createdAt: dto.created_at,
     startedAt: dto.started_at,

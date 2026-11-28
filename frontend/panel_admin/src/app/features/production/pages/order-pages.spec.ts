@@ -18,7 +18,7 @@ const order: ProductionOrder = {
   id: 'order-1', number: 7, status: 'draft', recipe: { id: 'r-1', name: 'Cuñapé' },
   resultProduct: { id: 'p-res', name: 'Cuñapé a granel', unit: { id: 'u-1', abbreviation: 'u' } },
   warehouse: { id: 'w-1', name: 'Principal' }, preparations: 5, yieldPerPreparation: '24.0000', expectedOutput: '120.0000',
-  ingredients: [{ productId: 'p-1', productName: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg', quantityPerPreparation: '1.5000', expectedQuantity: '7.5000', actualQuantity: null }],
+  ingredients: [{ productId: 'p-1', productName: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg', quantityPerPreparation: '1.5000', expectedQuantity: '7.5000', actualQuantity: null, unitCost: null, totalCost: null }],
   createdAt: '2026-11-26T12:00:00Z', startedAt: null, actualOutput: null, enteredAt: null, lot: null, costTotal: null,
   canRecost: false, release: null, releasedAt: null, releasedBy: null, packing: null,
 };
@@ -255,7 +255,7 @@ describe('OrderDetailComponent', () => {
       lot: lotRefrigerating, costTotal: '18.65',
       ingredients: [
         { ...started.ingredients[0], actualQuantity: '7.0000' },
-        { ...started.ingredients[0], productId: 'p-2', productName: 'Almidón', unitAbbreviation: 'gr', quantityPerPreparation: '20.0000', expectedQuantity: '20.0000', actualQuantity: '20.0000' },
+        { ...started.ingredients[0], productId: 'p-2', productName: 'Almidón', unitAbbreviation: 'gr', quantityPerPreparation: '20.0000', expectedQuantity: '20.0000', actualQuantity: '20.0000', unitCost: null, totalCost: null },
       ],
       release: { minHours: 1, releasableFrom: new Date(Date.now() + 30 * 60000).toISOString(), canRelease: false },
     };
@@ -330,6 +330,32 @@ describe('OrderDetailComponent', () => {
     expect(root.querySelector('[data-testid="lot-code"]')?.textContent).toContain('L-20261126-0001');
     expect(root.querySelector('[data-testid="cost"]')?.textContent).toContain('Sin costo');
     expect(root.querySelector('[data-testid="actual-quantity"]')?.textContent).toContain('7 kg');
+  });
+
+  describe('ingredient prices', () => {
+    const costed: ProductionOrder = {
+      ...started, status: 'refrigerating', actualOutput: '118.0000', enteredAt: '2026-11-26T15:00:00Z',
+      lot: { ...lotRefrigerating, code: 'L-20261126-0001' }, costTotal: '18.65',
+      ingredients: [
+        { ...started.ingredients[0], actualQuantity: '7.0000', unitCost: '1.250000', totalCost: '8.75' },
+        { ...started.ingredients[0], productId: 'p-2', productName: 'Almidón', actualQuantity: '20.0000', unitCost: '0.495000', totalCost: '9.90' },
+      ],
+    };
+
+    it('shows unit price, partial price per ingredient and the summed cost below', () => {
+      TestBed.resetTestingModule();
+      const root = setup(costed).nativeElement as HTMLElement;
+      expect(Array.from(root.querySelectorAll('[data-testid="unit-price"]')).map(cell => cell.textContent?.trim())).toEqual(['Bs 1.25', 'Bs 0.495']);
+      expect(Array.from(root.querySelectorAll('[data-testid="partial-price"]')).map(cell => cell.textContent?.trim())).toEqual(['Bs 8.75', 'Bs 9.90']);
+      expect(root.querySelector('[data-testid="ingredients-cost"]')?.textContent?.trim()).toBe('Bs 18.65');
+    });
+
+    it('shows a dash for the prices when there was no cost', () => {
+      TestBed.resetTestingModule();
+      const root = setup({ ...costed, costTotal: null, ingredients: costed.ingredients.map(l => ({ ...l, unitCost: null, totalCost: null })) }).nativeElement as HTMLElement;
+      expect(Array.from(root.querySelectorAll('[data-testid="partial-price"]')).map(cell => cell.textContent?.trim())).toEqual(['—', '—']);
+      expect(root.querySelector('[data-testid="ingredients-cost"]')?.textContent?.trim()).toBe('—');
+    });
   });
 
   describe('recalculating cost', () => {

@@ -128,6 +128,11 @@ def _can_recost(company_id, orders: list) -> dict:
         order.cost_total is None or any(p.cost_total is None for p in packings.list(order.id))) for order in orders}
 
 
+def _line_cost(cost) -> dict:
+    """Precio unitario y parcial con que Costeo valorizó el insumo; `null` si no hubo costo."""
+    return {'unit_cost': f'{cost[0]:.6f}' if cost else None, 'total_cost': f'{cost[1]:.2f}' if cost else None}
+
+
 def _lot(order, record) -> dict:
     """Lote con su saldo de Inventario (físico y disponible para empaque); `null` si el lote ya no existe."""
     return {'id': order.lot_id, 'code': order.lot_code,
@@ -143,6 +148,8 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
     lots = InventoryLots(company_id).positions([o.lot_id for o in orders if o.lot_id])
     now = timezone.now()
     can_recost = _can_recost(company_id, orders) if detail else {}
+    costs = CostingGateway(company_id)
+    line_costs = {order.id: costs.ingredient_costs(order) for order in orders} if detail else {}
     return [{
         'id': order.id,
         'number': order.number,
@@ -161,6 +168,7 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
             'quantity_per_preparation': _qty(line.quantity_per_preparation),
             'expected_quantity': _qty(order.expected_quantity(line)),
             'actual_quantity': _qty(line.actual_quantity) if line.actual_quantity is not None else None,
+            **_line_cost(line_costs.get(order.id, {}).get(line.product_id)),
         } for line in order.ingredients],
         'created_at': order.created_at,
         'started_at': order.started_at,

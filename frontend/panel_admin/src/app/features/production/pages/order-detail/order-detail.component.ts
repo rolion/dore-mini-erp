@@ -105,6 +105,12 @@ export class OrderDetailComponent implements OnInit {
     return formatDate(value, 'dd/MM/yyyy HH:mm', 'en-US');
   }
 
+  /** Precio unitario sin ceros de relleno (el servidor envía 6 decimales), con 2 como mínimo. */
+  unitPrice(value: string): string {
+    const [whole, decimals = ''] = value.split('.');
+    return `${whole}.${decimals.replace(/0+$/, '').padEnd(2, '0')}`;
+  }
+
   recost(): void {
     const order = this.order;
     if (!order || this.recosting || !order.canRecost) return;

@@ -4014,7 +4014,10 @@
       "RECOST": {
         "ACTION": "Recalcular custo",
         "DONE": "Custo recalculado com o custo médio atual dos insumos."
-      }
+      },
+      "UNIT_PRICE": "Preço unitário",
+      "PARTIAL_PRICE": "Preço parcial",
+      "INGREDIENTS_COST": "Custo"
     }
   }
 }

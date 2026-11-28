@@ -4014,7 +4014,10 @@
       "RECOST": {
         "ACTION": "Recalculate cost",
         "DONE": "Cost recalculated with the current average cost of the ingredients."
-      }
+      },
+      "UNIT_PRICE": "Unit price",
+      "PARTIAL_PRICE": "Partial price",
+      "INGREDIENTS_COST": "Cost"
     }
   }
 }

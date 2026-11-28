@@ -19,6 +19,9 @@ export interface ProductionOrderIngredient {
   expectedQuantity: string;
   /** Consumo real; solo existe tras pasar a refrigeración. */
   actualQuantity: string | null;
+  /** Precio unitario y parcial con que Costeo valorizó el consumo (6 y 2 decimales); `null` si no hubo costo. */
+  unitCost: string | null;
+  totalCost: string | null;
 }
 
 export interface OrderRelease {
@@ -138,6 +141,8 @@ export interface ProductionOrderDto {
     quantity_per_preparation: string;
     expected_quantity: string;
     actual_quantity: string | null;
+    unit_cost?: string | null;
+    total_cost?: string | null;
   }[];
   created_at: string;
   started_at: string | null;

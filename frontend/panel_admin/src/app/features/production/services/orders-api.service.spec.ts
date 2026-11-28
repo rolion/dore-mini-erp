@@ -113,6 +113,15 @@ describe('OrdersApiService', () => {
     expect(caught?.shortages).toEqual([{ productId: 'p-1', productName: 'Queso', unitAbbreviation: 'kg', requested: '7.0000', available: '5.0000', missing: '2.0000' }]);
   });
 
+  it('maps the unit and partial cost of each ingredient', () => {
+    api.get('order-1').subscribe(order => {
+      expect(order.ingredients[0].unitCost).toBe('1.250000');
+      expect(order.ingredients[0].totalCost).toBe('8.75');
+    });
+    http.expectOne('/api/production-orders/order-1/').flush({
+      ...orderDto, ingredients: [{ ...orderDto.ingredients[0], unit_cost: '1.250000', total_cost: '8.75' }] });
+  });
+
   it('recalculates the cost with POST recost and maps canRecost', () => {
     api.recost('order-1').subscribe(order => {
       expect(order.costTotal).toBe('18.65');

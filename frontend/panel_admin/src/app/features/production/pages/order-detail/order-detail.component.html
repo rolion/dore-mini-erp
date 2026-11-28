@@ -205,8 +205,15 @@
           @if (line.actualQuantity !== null) {
           <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.REFRIGERATE.ACTUAL_CONSUMPTION' | translate }}</dt><dd data-testid="actual-quantity">{{ quantity(line.actualQuantity) }} {{ line.unitAbbreviation || '—' }}</dd></div>
           <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.DIFFERENCE' | translate }}</dt><dd data-testid="difference">{{ difference(line) ?? '—' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.UNIT_PRICE' | translate }}</dt><dd data-testid="unit-price">{{ line.unitCost ? (unitPrice(line.unitCost) | money) : '—' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PARTIAL_PRICE' | translate }}</dt><dd data-testid="partial-price">{{ line.totalCost | money }}</dd></div>
           }
         </dl>
+      </li>
+      }
+      @if (order.lot) {
+      <li class="card ingredient-card" data-testid="ingredients-cost-card">
+        <dl class="mb-0"><div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.INGREDIENTS_COST' | translate }}</dt><dd><strong data-testid="ingredients-cost">{{ order.costTotal | money }}</strong></dd></div></dl>
       </li>
       }
     </ul>
@@ -221,6 +228,8 @@
             @if (order.lot) {
             <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.REFRIGERATE.ACTUAL_CONSUMPTION' | translate }}</th>
             <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.DIFFERENCE' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.UNIT_PRICE' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PARTIAL_PRICE' | translate }}</th>
             }
           </tr></thead>
           <tbody>
@@ -232,10 +241,20 @@
               @if (order.lot) {
               <td class="text-end" data-testid="actual-quantity">{{ line.actualQuantity === null ? '—' : quantity(line.actualQuantity) + ' ' + (line.unitAbbreviation || '—') }}</td>
               <td class="text-end" data-testid="difference">{{ difference(line) ?? '—' }}</td>
+              <td class="text-end text-nowrap" data-testid="unit-price">{{ line.unitCost ? (unitPrice(line.unitCost) | money) : '—' }}</td>
+              <td class="text-end text-nowrap" data-testid="partial-price">{{ line.totalCost | money }}</td>
               }
             </tr>
             }
           </tbody>
+          @if (order.lot) {
+          <tfoot>
+            <tr class="fw-bold">
+              <th scope="row" colspan="5" class="text-end">{{ 'PRODUCTION.ORDERS.INGREDIENTS_COST' | translate }}</th>
+              <td colspan="2" class="text-end text-nowrap" data-testid="ingredients-cost">{{ order.costTotal | money }}</td>
+            </tr>
+          </tfoot>
+          }
         </table>
       </div>
     }

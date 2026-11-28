@@ -332,12 +332,16 @@ class OrderRecostApiTests(APITestCase):
         self.assertEqual(self.pack(order).status_code, 201)
         before = self.detail(order)
         self.assertEqual((before['cost_total'], before['can_recost']), (None, False))  # sin Costeo no se ofrece
+        self.assertEqual([(l['unit_cost'], l['total_cost']) for l in before['ingredients']], [(None, None)] * 2)
         self.adopt()
         self.assertTrue(self.detail(order)['can_recost'])
         response = self.recost(order)
         self.assertEqual(response.status_code, 200, response.content)
         body = response.json()
         self.assertIsNotNone(body['cost_total'])
+        self.assertEqual(sum(Decimal(line['total_cost']) for line in body['ingredients']), Decimal(body['cost_total']))
+        for line in body['ingredients']:
+            self.assertIsNotNone(line['unit_cost'])
         self.assertIsNotNone(body['packing']['packings'][0]['cost_total'])
         self.assertIsNotNone(body['packing']['packings'][0]['unit_cost'])
         self.assertFalse(body['can_recost'])
