@@ -1,5 +1,7 @@
 """Bandeja de WhatsApp (PB-CRM-012, AC-01…AC-10) con proveedor simulado, dos empresas y el webhook real."""
 from datetime import timedelta
+from unittest import mock
+from uuid import UUID
 
 from django.test import override_settings
 from django.utils import timezone
@@ -7,9 +9,11 @@ from rest_framework.test import APIClient
 
 from modules.accounts.testing import authenticate, make_admin, make_company
 from modules.crm.infrastructure.django.models import LeadModel
+from modules.crm.infrastructure.inbox_factory import inbox_service
 from modules.customers.infrastructure.django.models import CustomerModel
 from modules.messaging.domain.errors import PermanentGatewayError
 from modules.messaging.infrastructure.django.models import ConversationModel, MessageModel, TemplateModel
+from modules.messaging.infrastructure.django.repositories import DjangoConversationRepository
 from modules.messaging.infrastructure.fake_gateway import FakeMessagingGateway
 from modules.messaging.infrastructure.worker import deliver_next_message, process_all
 from modules.messaging.tests.test_api import MessagingBase, inbound_payload, status_payload
@@ -310,6 +314,30 @@ class AutoLinkTests(InboxBase):
         self.customer('Coincide', phone='+59176543210')
         self.receive('wamid.B')
         self.assertEqual(self.client.get(self.url(self.conv())).json()['contact']['id'], str(manual.id))
+
+    def test_auto_link_does_not_overwrite_a_link_set_after_it_read(self):  # INV-07, REV-04
+        self.receive('wamid.A')
+        conversation_id = self.conv()
+        self.customer('Coincide', phone='+59176543210')
+        manual = self.customer('Elegida', phone='+59170000009')
+        service = inbox_service(self.company.id)
+        stale = service.inbox.get(conversation_id)  # lo que leyó el autovínculo: aún sin contacto
+        ConversationModel.objects.filter(pk=conversation_id).update(customer_id=manual.id)  # una persona vincula
+        with mock.patch.object(service.inbox, 'get', return_value=stale):
+            self.assertFalse(service.auto_link(UUID(conversation_id)))
+        self.assertEqual(ConversationModel.objects.get(pk=conversation_id).customer_id, manual.id)
+
+    def test_assign_with_a_stale_read_keeps_links_set_meanwhile(self):  # REV-04
+        self.receive('wamid.A')
+        conversation_id = UUID(self.conv())
+        manual = self.customer('Elegida', phone='+59170000009')
+        repository = DjangoConversationRepository(self.company.id)
+        stale = repository.find(conversation_id)
+        ConversationModel.objects.filter(pk=conversation_id).update(customer_id=manual.id)
+        stale.assign(self.admin.id)
+        repository.save_owner(stale)
+        row = ConversationModel.objects.get(pk=conversation_id)
+        self.assertEqual((row.owner_id, row.customer_id), (self.admin.id, manual.id))
 
 
 class AccessAndIsolationTests(InboxBase):

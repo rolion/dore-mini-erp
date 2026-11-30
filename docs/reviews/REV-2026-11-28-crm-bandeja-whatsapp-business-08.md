@@ -1,6 +1,6 @@
 # REV-2026-11-28-crm-bandeja-whatsapp-business-08: La capa de infraestructura de CRM importa la capa API (`inbox_subscriber` → `inbox_views`)
 
-**Status:** Open
+**Status:** Closed
 **Severity:** Low
 **Category:** ARCHITECTURE
 **Related plan:** docs/plans/PLAN-2026-11-28-crm-bandeja-whatsapp-business.md (v1)
@@ -19,3 +19,6 @@ El suscriptor del worker carga las vistas DRF (y sus serializers) para autovincu
 
 ## Evidence
 `grep -n "inbox_views" backend/modules/crm/infrastructure/inbox_subscriber.py` → línea 11 `from modules.crm.api.inbox_views import inbox_service`; TASK, sección «Deuda técnica».
+
+## Resolution (corrección posterior al 2º Quality Gate)
+El armado del servicio se movió a `crm/infrastructure/inbox_factory.py`; `inbox_views` (API) y `inbox_subscriber` (infraestructura) lo importan de ahí. La infraestructura ya no importa la capa API.

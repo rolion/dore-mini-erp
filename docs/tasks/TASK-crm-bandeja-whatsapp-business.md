@@ -17,6 +17,7 @@
 | 2026-11-28 | REVIEW → ENGINEERING | Quality Gate FAIL (REV-01 y REV-07 High: pruebas globales de menú y fronteras; REV-02..06 Medium/Low) | delivery-publish |
 | 2026-11-28 | ENGINEERING → REVIEW | REV-01..07 corregidos; backend 242 pruebas de crm/messaging/fronteras y Karma completo (2007) OK | delivery-build |
 | 2026-11-28 | REVIEW → PUBLISH | Segundo Quality Gate PASS con reservas (sin Critical/High; REV-04 y REV-08 Low abiertos; revisión visual no verificada) | delivery-publish |
+| 2026-11-30 | PUBLISH | REV-04 (vínculo atómico, `save_owner`) y REV-08 (`inbox_factory`) corregidos y cerrados; crm+messaging 244 pruebas OK, ruff/flake8 limpios | delivery-build |
 
 ## Investigación
 
@@ -80,7 +81,7 @@ Acoplamiento `crm`↔`messaging` (mitigado con puerto + fachada, ADR); autovínc
 
 **Desviaciones respecto al plan**: (1) endpoint extra `GET /api/crm/inbox/conversations/<id>/opportunities/` (necesario para el diálogo, no cambia AC); (2) la asignación se hace con un `<select>` en la cabecera en vez de un diálogo (más simple, mismo contrato); (3) el hilo se recarga completo en cada consulta (los estados de mensajes antiguos cambian, `after` queda disponible en la API pero la UI no lo usa).
 **Correcciones tras el Quality Gate**: ver REV-01..07 (menú, fronteras crm→messaging declaradas, prueba de migración con reversa, «Crear prospecto» en el diálogo de contacto —cumple UI-04—, `save()` sin pisar campos concurrentes, pruebas de aislamiento y paginación).
-**Deuda técnica**: `crm/infrastructure/inbox_subscriber.py` importa `inbox_views.inbox_service` para armar el servicio (mover el armado a un módulo neutral si crece); sin «no leídos» ni multimedia (fuera de alcance).
+**Deuda técnica**: sin «no leídos» ni multimedia (fuera de alcance).
 
 **Verificación propia (no es el Quality Gate)**: frontend `ng lint`, `i18n:check` (0 faltantes), `ng build` y 28 pruebas Karma de la bandeja OK; backend `manage.py check`, `makemigrations --check` (sin cambios), ruff/flake8 limpios y pruebas de dominio de `messaging` OK. Pruebas de integración de la bandeja (`crm/tests/test_api_inbox.py`) y suites `crm` + `messaging`: 231 OK.
 

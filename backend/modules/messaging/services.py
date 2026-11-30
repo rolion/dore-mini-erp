@@ -101,8 +101,15 @@ def assign(company_id: UUID, conversation_id: UUID, owner_id: int | None) -> Con
     repository = DjangoConversationRepository(company_id)
     conversation = _conversation(company_id, conversation_id)
     conversation.assign(owner_id)
-    repository.save_links(conversation)
+    repository.save_owner(conversation)
     return conversation
+
+
+def link_contact_if_unlinked(company_id: UUID, conversation_id: UUID, customer_id: UUID | None = None,
+                             lead_id: UUID | None = None) -> bool:
+    """Autovínculo: fija el contacto solo si la conversación sigue sin uno (atómico). Devuelve si lo fijó."""
+    _conversation(company_id, conversation_id).link_contact(customer_id, lead_id)  # valida XOR y existencia
+    return DjangoConversationRepository(company_id).link_contact_if_unlinked(conversation_id, customer_id, lead_id)
 
 
 def link_contact(company_id: UUID, conversation_id: UUID, customer_id: UUID | None = None,

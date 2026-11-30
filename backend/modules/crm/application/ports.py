@@ -162,5 +162,9 @@ class ConversationInbox(Protocol):
 
     def assign(self, conversation_id: UUID, owner_id: int | None) -> None: ...
 
+    def link_if_unlinked(self, conversation_id: UUID, customer_id: UUID | None, lead_id: UUID | None) -> bool:
+        """Fija el contacto solo si sigue sin uno, de forma atómica; devuelve si lo fijó (no pisa a una persona)."""
+        ...
+
     def link(self, conversation_id: UUID, customer_id: UUID | None, lead_id: UUID | None,
              opportunity_id: UUID | None) -> None: ...

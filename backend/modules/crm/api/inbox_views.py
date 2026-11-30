@@ -4,21 +4,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 
 from modules.crm.application.inbox_services import InboxService
-from modules.crm.application.opportunity_services import OpportunityService
-from modules.crm.infrastructure.adapters import (
-    ConversationInboxAdapter,
-    CustomerDirectoryAdapter,
-    CustomerGatewayAdapter,
-    ModuleAvailabilityAdapter,
-    OrderGatewayAdapter,
-    UserDirectoryAdapter,
-    system_clock,
-)
-from modules.crm.infrastructure.django.repositories import (
-    DjangoBoardRepository,
-    DjangoLeadRepository,
-    DjangoOpportunityRepository,
-)
+from modules.crm.infrastructure.inbox_factory import inbox_service
 from shared.tenancy import company_id_from
 
 from .common import body, query_uuid, run
@@ -33,19 +19,6 @@ from .inbox_serializers import (
 )
 from .opportunity_serializers import opportunity_data
 from .pagination import CrmListPagination
-
-
-def inbox_service(company_id) -> InboxService:
-    """La empresa sale siempre del usuario autenticado, nunca del cuerpo de la petición."""
-    customers, opportunities = CustomerGatewayAdapter(company_id), DjangoOpportunityRepository(company_id)
-    leads, users = DjangoLeadRepository(company_id), UserDirectoryAdapter(company_id)
-    return InboxService(
-        inbox=ConversationInboxAdapter(company_id), customers=customers,
-        customer_directory=CustomerDirectoryAdapter(company_id), leads=leads, opportunities=opportunities,
-        users=users, opportunity_service=OpportunityService(
-            opportunities=opportunities, boards=DjangoBoardRepository(company_id), leads=leads,
-            customers=customers, users=users, orders=OrderGatewayAdapter(company_id),
-            availability=ModuleAvailabilityAdapter(company_id), clock=system_clock))
 
 
 def _service(request) -> InboxService:

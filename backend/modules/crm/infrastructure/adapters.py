@@ -233,6 +233,10 @@ class ConversationInboxAdapter:
     def assign(self, conversation_id: UUID, owner_id: int | None) -> None:
         _translated(lambda: messaging_services.assign(self.company_id, conversation_id, owner_id))
 
+    def link_if_unlinked(self, conversation_id: UUID, customer_id: UUID | None, lead_id: UUID | None) -> bool:
+        return _translated(lambda: messaging_services.link_contact_if_unlinked(
+            self.company_id, conversation_id, customer_id, lead_id))
+
     def link(self, conversation_id, customer_id, lead_id, opportunity_id) -> None:
         _translated(lambda: messaging_services.link_contact(
             self.company_id, conversation_id, customer_id, lead_id, opportunity_id))

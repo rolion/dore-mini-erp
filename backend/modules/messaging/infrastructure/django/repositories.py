@@ -96,10 +96,20 @@ class DjangoConversationRepository:
         """Solo la ventana: el worker no debe pisar el responsable ni los vínculos que otro usuario acaba de fijar."""
         ConversationModel.objects.filter(company_id=self.company_id, id=c.id).update(last_inbound_at=c.last_inbound_at)
 
+    def save_owner(self, c: Conversation) -> None:
+        """Solo el responsable: asignar no pisa vínculos ni `last_inbound_at` que cambien a la vez."""
+        ConversationModel.objects.filter(company_id=self.company_id, id=c.id).update(owner_id=c.owner_id)
+
     def save_links(self, c: Conversation) -> None:
-        """Solo responsable y vínculos: asignar no debe pisar `last_inbound_at` de un mensaje que llega a la vez."""
+        """Solo contacto y oportunidad: vincular no pisa el responsable ni `last_inbound_at`."""
         ConversationModel.objects.filter(company_id=self.company_id, id=c.id).update(
-            owner_id=c.owner_id, customer_id=c.customer_id, lead_id=c.lead_id, opportunity_id=c.opportunity_id)
+            customer_id=c.customer_id, lead_id=c.lead_id, opportunity_id=c.opportunity_id)
+
+    def link_contact_if_unlinked(self, conversation_id: UUID, customer_id: UUID | None, lead_id: UUID | None) -> bool:
+        """Vínculo atómico (un solo UPDATE condicionado): nunca pisa un contacto fijado a la vez por una persona."""
+        return bool(ConversationModel.objects.filter(
+            company_id=self.company_id, id=conversation_id, customer_id__isnull=True, lead_id__isnull=True,
+        ).update(customer_id=customer_id, lead_id=lead_id))
 
     def page(self, *, owner_id: int | None, unassigned: bool, opportunity_id: UUID | None, search: str | None,
              customer_ids, lead_ids, offset: int, limit: int) -> tuple[int, list[Conversation], dict]:

@@ -207,12 +207,10 @@ class InboxService:
         phone = self.customers.normalize_phone('+' + conversation.phone)
         customers = self.customers.find_active_by_phone(phone)
         if len(customers) == 1:
-            self.inbox.link(conversation_id, customers[0].id, None, conversation.opportunity_id)
-            return True
+            return self.inbox.link_if_unlinked(conversation_id, customers[0].id, None)
         if customers:
             return False
         leads = self.leads.find_unconverted_by_phone(phone)
         if len(leads) == 1:
-            self.inbox.link(conversation_id, None, leads[0].id, conversation.opportunity_id)
-            return True
+            return self.inbox.link_if_unlinked(conversation_id, None, leads[0].id)
         return False

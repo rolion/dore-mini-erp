@@ -3,14 +3,13 @@ import logging
 from uuid import UUID
 
 from modules.crm.infrastructure.adapters import subscribe_inbound
+from modules.crm.infrastructure.inbox_factory import inbox_service
 
 logger = logging.getLogger(__name__)
 _registered = False
 
 
 def link_inbound(company_id: UUID, conversation_id: UUID) -> None:
-    from modules.crm.api.inbox_views import inbox_service
-
     try:
         inbox_service(company_id).auto_link(conversation_id)
     except Exception:  # no debe afectar al mensaje ya guardado ni a otros suscriptores
