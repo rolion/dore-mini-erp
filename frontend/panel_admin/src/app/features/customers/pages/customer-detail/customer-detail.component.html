@@ -73,6 +73,7 @@
           </div>
         </div>
         @if (customer) {
+        @if (ordersEnabled) {
         @if (!ordersError) {
         <div class="row" data-testid="purchase-summary">
           <div class="col-6 col-lg-3">
@@ -122,6 +123,7 @@
         <app-customer-purchase-history [orders]="orders" [loading]="ordersLoading" [error]="ordersError"
           [total]="ordersTotal" [customerId]="customer.id" [customerName]="customer.name"
           [ordersEnabled]="ordersEnabled" [canCreateOrder]="canCreateOrder" />
+        }
         <p class="text-muted small" data-testid="audit">
           {{ 'COMMON.CREADO' | translate }} {{ customer.createdAt | date: 'dd/MM/yyyy HH:mm' }} ·
           {{ 'COMMON.ULTIMA_ACTUALIZACION' | translate }} {{ customer.updatedAt | date: 'dd/MM/yyyy HH:mm' }}

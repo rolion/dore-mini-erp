@@ -179,6 +179,10 @@ describe('CustomerDetailComponent', () => {
     const { el } = await open();
     expect(el.querySelector('[data-testid="new-order"]')).toBeNull();
     expect(el.querySelector('[data-testid="history-all-orders"]')).toBeNull();
+    // Sin el módulo, no se pide nada a la API de pedidos (evita el 403 y la redirección) ni se muestra el historial.
+    expect(ordersApi.list).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="purchase-summary"]')).toBeNull();
+    expect(el.textContent).not.toContain('Historial de compras');
   });
 
   it('shows the purchase history section empty when the customer has no orders (AC-26)', async () => {
