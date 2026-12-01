@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -14,6 +14,7 @@
 | 2026-12-01 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE (nueva configuración por empresa, migración, cambio en el agregado `TreatmentPlan`); 3 decisiones de negocio respondidas por el usuario | delivery-start |
 | 2026-12-01 | PLANNING → ENGINEERING | Plan v1 READY | delivery-start |
 | 2026-12-01 | ENGINEERING → REVIEW | Implementación completa y autoverificaciones propias | delivery-build |
+| 2026-12-01 | REVIEW → PUBLISH | Quality Gate: PASS con 2 hallazgos Low abiertos (REV-01 visual, REV-02 lint heredado) | delivery-publish |
 
 ## Investigación
 
@@ -90,7 +91,8 @@ Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencia
 **UI.** Pantallas de referencia: «Formulario de configuración» (`settings/module-settings`) para la configuración, «Formulario con líneas» (`treatment-plan-form` existente) para el panel y el patrón `<dialog>` de `treatment-plan-detail`; sin componentes nuevos en `shared/` y sin cambios al sistema de diseño.
 
 ## Review
-_Pendiente_
+**Quality Gate (subagente aislado, 2026-12-01): PASS, sin Critical/High.** Backend dentistry+accounts+sales 760 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2021 OK, `ng lint`, `ng build`, `i18n:check` (2882 claves) limpios, bandit sin hallazgos. No ejecutado: cobertura con herramienta, mypy, suite completa de `backend/`; revisión visual no verificada. `npm audit` reporta 9 vulnerabilidades de dependencias de la plantilla (el diff no toca `package.json`).
+Hallazgos Low abiertos: [REV-01](../reviews/REV-2026-12-01-precargar-servicios-desde-hallazgos-01.md) (revisión visual no realizada), [REV-02](../reviews/REV-2026-12-01-precargar-servicios-desde-hallazgos-02.md) (E501 heredados en `test_guards.py`).
 
 ## Publicación
-_Pendiente_
+Estado: PUBLISH. Cambio sensible: migración `dentistry/0009` (aditiva) y cambio de regla de dominio (confirmar un plan exige evaluación de referencia; los planes ya confirmados no se alteran), respaldado por `ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias`. Solo un humano aprueba el merge.
