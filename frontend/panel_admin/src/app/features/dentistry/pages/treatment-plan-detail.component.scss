@@ -1,0 +1,25 @@
+@use '../../inventory/components/inventory-table';
+@use '../../../../assets/scss/dark-tokens' as dark;
+
+$dark-surface: dark.$color-dark-primary;
+
+/* Objetivo táctil mínimo de 44 px en las acciones del plan. */
+.btn-touch {
+  min-block-size: 44px;
+}
+
+dialog {
+  box-sizing: border-box;
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--bs-border-color, currentcolor);
+}
+
+:host-context(.dark) {
+  dialog {
+    background-color: $dark-surface;
+    color: inherit;
+  }
+}

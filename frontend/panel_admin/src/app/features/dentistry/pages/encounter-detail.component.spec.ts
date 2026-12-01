@@ -2,9 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { provideTestTranslations } from '../../../core/i18n/testing';
 import { EncounterDetail } from '../models/encounter';
 import { encounterDetail, inProgress } from '../testing/encounter-fixtures';
+import { TreatmentPlansApiService } from '../services/treatment-plans-api.service';
 import { EncounterDetailComponent } from './encounter-detail.component';
 
 describe('EncounterDetailComponent', () => {
@@ -14,6 +16,7 @@ describe('EncounterDetailComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         ...provideTestTranslations(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: TreatmentPlansApiService, useValue: { encounterItems: () => of({ items: [] }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['appointmentId', 'a1']]) } } },
       ],
     });

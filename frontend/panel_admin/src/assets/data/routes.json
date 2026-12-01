@@ -87,6 +87,18 @@
           "submenu": []
         },
         {
+          "path": "/pocketbiz/dentistry/treatment-plans",
+          "title": "MENUITEMS.DENTISTRY.TREATMENT_PLANS",
+          "module": "services",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
           "path": "/pocketbiz/dentistry/appointments",
           "title": "MENUITEMS.DENTISTRY.APPOINTMENTS",
           "module": "agenda",
