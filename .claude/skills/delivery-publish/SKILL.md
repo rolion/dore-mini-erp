@@ -6,7 +6,7 @@ argument-hint: "TASK-<slug>"
 
 # Delivery Publish
 
-Etapas REVIEW y PUBLISH. Quien revisa no es quien implementó: el Quality Gate corre en un **subagente con contexto limpio**, y esta skill solo orquesta, actualiza el PR y publica.
+Etapas REVIEW y PUBLISH. Quien revisa no es quien implementó: el Quality Gate corre en el subagente `qa-gate` (`.claude/agents/qa-gate.md`), con contexto limpio y sin herramientas de edición; esta skill solo orquesta, registra los hallazgos, actualiza el PR y publica.
 
 Plantillas (TASK, PR): `.claude/skills/delivery-start/references/plantillas.md`.
 
@@ -15,43 +15,15 @@ Plantillas (TASK, PR): `.claude/skills/delivery-start/references/plantillas.md`.
 ### 1. Verificar la entrada
 Lee `docs/tasks/TASK-<slug>.md`. Debe estar en etapa `REVIEW` (o `PUBLISH` si es una re-publicación tras PASS). Si no, detente y dilo.
 
-### 2. Quality Gate en un subagente aislado
-Lanza un agente (Agent tool, `general-purpose`) con un prompt autocontenido que le pida revisar **solo desde artefactos**, sin asumir nada de esta conversación: TASK, PLAN vigente (con su `**Modo:**` y changelog), DDR/ADR relacionados, `docs/design/design-system.md` y el diff real (`git diff origin/main...HEAD`). Dile que **no corrija código** y que devuelva un informe con los resultados y la evidencia literal de cada comando, los hallazgos clasificados y un veredicto. Si el subagente no puede ejecutar algo, debe decirlo; nunca declarar PASS por defecto.
+### 2. Quality Gate en el subagente `qa-gate`
+Lanza el subagente `qa-gate` (`.claude/agents/qa-gate.md`) con un prompt corto: `TASK-<slug>`, la rama del PR y la base (`origin/main`). Los criterios de revisión viven en ese archivo: **no los resumas ni los reescribas en el prompt**, y no le pases contexto de esta conversación (qué se implementó, qué se probó, qué crees que está bien). El subagente no escribe archivos: devuelve un informe con verificaciones, evidencia literal, hallazgos y veredicto.
 
-El agente (o, si no hay subagentes disponibles, tú, dejando constancia de que el aislamiento es procedimental) hace lo siguiente.
+Si el tipo `qa-gate` no está disponible, lanza un agente `general-purpose` indicándole que lea `.claude/agents/qa-gate.md` y siga ese archivo como sus instrucciones. Si no hay subagentes, hazlo tú siguiendo ese archivo y deja constancia de que el aislamiento es procedimental.
 
-**a. Verificación funcional (ejecutando, no solo leyendo)**
-- Backend: `python manage.py test` desde `backend/` (con `DJANGO_SETTINGS_MODULE=config.settings.test` y PostgreSQL), o acotado al app afectado más la regresión del área.
-- Frontend: `npm test -- --watch=false --browsers=ChromeHeadless` desde `frontend/panel_admin/` (con `--code-coverage` para cobertura).
-- E2E solo si el plan lo exige; si lo exigía y no está instalado, es un hallazgo.
-- Nunca declares «pasa» un nivel que no ejecutaste.
+No cambies el veredicto del informe. Si el informe da `PASS` pero una verificación aplicable figura sin evidencia o como «no realizada» sin motivo válido, trátalo como `FAIL` y vuelve a lanzar el gate o detente y repórtalo.
 
-**b. Verificación técnica (evidencia real de cada comando)**
-- Lint: desde `backend/`, `ruff check` y `flake8` sobre los `.py` cambiados (`git diff --name-only origin/<base>...HEAD -- '*.py'`, sin migraciones; config en `ruff.toml` y `.flake8`; la deuda previa del repositorio no bloquea); `npm run lint` en frontend.
-- Type checking y build: `npm run build` como mínimo; `mypy` si está configurado.
-- Cobertura: en frontend con `--code-coverage`; en backend, si `coverage.py` no está, revisa manualmente que cada rama nueva tenga un test y dilo así (no instales nada).
-- Seguridad: `bandit` en `backend/`, `npm audit` en frontend, si están disponibles. Si no hay ninguna, es una verificación no realizada, no un PASS silencioso.
-- Límites DDD (`docs/architecture/ddd.md`): `domain/` sin Django; ningún módulo importa infraestructura de otro; Reporting solo lee; sin lógica de negocio en vistas/serializers; toda consulta de negocio filtra por `company_id` (de `shared/tenancy.py`); los módulos de negocio no importan `accounts`.
-- Clean code/SOLID: solo en código nuevo o modificado, severidad baja/media salvo riesgo real. No bloquees por deuda preexistente.
-
-**c. Conformidad con la Specification y el plan**
-- Lee el `**Modo:**` del plan. En COMPACTO no marques como faltantes secciones exclusivas de COMPLETO. Si el campo falta, es un hallazgo `PLAN`.
-- Specification primero: cada acceptance criterion (por ID, o por cita corta si no hay IDs; no inventes IDs), invariantes, contratos `API-`/`UI-`, permisos, edge/error cases y la tabla de mapeo AC → verificación.
-- Después el plan: alcance (archivos o módulos fuera del plan = hallazgo de scope creep), cumplimiento de ADR/DDR, tests planificados (incluida la decisión sobre E2E) y desviaciones explicadas en `## Implementación`.
-- Si la implementación demuestra que COMPACTO era insuficiente, hallazgo `PLAN` que pide upgrade a COMPLETO.
-- Una implementación correcta de una Specification equivocada sigue siendo un fallo (`SPECIFICATION`).
-
-**d. Consistencia visual (solo si el diff toca UI)**
-- Recorre la checklist de la sección 8 de `docs/design/design-system.md`: plantilla de pantalla seguida, sin HEX/fuentes propios, componentes compartidos reutilizados en lugar de copias, estados cubiertos, accesibilidad mínima, textos en español.
-- Si la app se puede levantar (en un worktree: backend y `npm start` con los puertos y el proxy que muestra `bash scripts/worktree.sh status`, tras `bash scripts/worktree.sh setup`; en el repo principal: backend en `127.0.0.1:8000` y `npm start`), inspecciónala en el navegador integrado en móvil (≈390 px) y escritorio (≈1440 px), tema claro y oscuro, y adjunta evidencia. Si no se puede, marca la revisión visual como «no verificada», nunca como aprobada.
-- Una desviación sin justificación en el DDR es un hallazgo `IMPLEMENTATION` (o `DESIGN` si el DDR no cubría el caso). Una desviación visual leve es `Low`.
-
-**e. Triage de cada hallazgo** (una sola categoría)
-- `IMPLEMENTATION`: Specification y plan correctos, código mal → `delivery-build`.
-- `SPECIFICATION`: el código cumple lo especificado, pero la Specification es incorrecta, ambigua o incompleta → `delivery-start` (cambiarla requiere aprobación del usuario).
-- `PLAN`: Specification correcta, plan incompleto o incorrecto → `delivery-start`.
-- `ARCHITECTURE`: el plan se siguió bien, la decisión arquitectónica no basta → `delivery-start`.
-- `DESIGN`: el DDR no cubre un caso real o el componente no sirve → `delivery-start`.
+### 3. Registrar el resultado
+Por cada hallazgo del informe, crea el archivo de review con los campos que trae:
 
 Un archivo `docs/reviews/REV-<fecha>-<task-slug>-<seq>.md` por hallazgo (seq de 2 dígitos; calcula el siguiente listando solo `REV-<fecha>-<task-slug>-*.md`):
 
@@ -73,11 +45,6 @@ Un archivo `docs/reviews/REV-<fecha>-<task-slug>-<seq>.md` por hallazgo (seq de 
 Salida real del comando, sin resumir de forma que se pierda la traza.
 ```
 
-**f. Veredicto**
-- `FAIL` si hay un hallazgo `Critical` o `High` abierto, o cualquier test fallando sin autorización explícita del usuario en el chat (se registra en `## Review` del PR).
-- Nunca `PASS` si hay un problema crítico conocido o una verificación aplicable sin ejecutar.
-
-### 3. Registrar el resultado
 Actualiza en el PR (`gh pr edit`) `## Testing` (salida real de cada verificación) y `## Review` (resultado, enlaces a cada REV, evidencia técnica). Actualiza el TASK: `## Review`, historial y etapa.
 
 ### 4. FAIL: devolver y reintentar
