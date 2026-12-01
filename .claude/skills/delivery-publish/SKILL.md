@@ -43,7 +43,7 @@ El agente (o, si no hay subagentes disponibles, tú, dejando constancia de que e
 
 **d. Consistencia visual (solo si el diff toca UI)**
 - Recorre la checklist de la sección 8 de `docs/design/design-system.md`: plantilla de pantalla seguida, sin HEX/fuentes propios, componentes compartidos reutilizados en lugar de copias, estados cubiertos, accesibilidad mínima, textos en español.
-- Si la app se puede levantar (`npm start` con el backend en `127.0.0.1:8000`), inspecciónala en el navegador integrado en móvil (≈390 px) y escritorio (≈1440 px), tema claro y oscuro, y adjunta evidencia. Si no se puede, marca la revisión visual como «no verificada», nunca como aprobada.
+- Si la app se puede levantar (en un worktree: backend y `npm start` con los puertos y el proxy que muestra `bash scripts/worktree.sh status`, tras `bash scripts/worktree.sh setup`; en el repo principal: backend en `127.0.0.1:8000` y `npm start`), inspecciónala en el navegador integrado en móvil (≈390 px) y escritorio (≈1440 px), tema claro y oscuro, y adjunta evidencia. Si no se puede, marca la revisión visual como «no verificada», nunca como aprobada.
 - Una desviación sin justificación en el DDR es un hallazgo `IMPLEMENTATION` (o `DESIGN` si el DDR no cubría el caso). Una desviación visual leve es `Low`.
 
 **e. Triage de cada hallazgo** (una sola categoría)

@@ -35,6 +35,8 @@ yarn-error.log
 /coverage
 /libpeerconnection.log
 testem.log
+# Proxy por worktree, lo genera scripts/worktree.sh setup
+/proxy.worktree.json
 /typings
 
 # System files

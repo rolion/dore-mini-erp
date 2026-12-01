@@ -21,12 +21,21 @@ Mini ERP. Proyecto nuevo, en construcción.
 - Cambios acotados a un objetivo; antes de tocar varios archivos, dejar un plan (lo produce `delivery-start` en el PR). Se espera confirmación solo ante decisiones de negocio abiertas o dudas del requerimiento; fuera del flujo `delivery-*`, proponer el plan y esperar confirmación.
 - Dinero siempre en `Decimal` (backend) — nunca `float`.
 - Nunca editar una migración ya aplicada: crear una nueva con `makemigrations`.
-- No leer ni modificar `.env`, credenciales ni secretos; no commitearlos.
+- No leer ni modificar `.env`, credenciales ni secretos; no commitearlos. Excepción: en un worktree, `bash scripts/worktree.sh setup` genera su `backend/.env`; correr el script está permitido, abrir o editar el archivo no.
 - Avisar antes de instalar cualquier dependencia nueva (`pip` / `npm`).
 - Arquitectura: `docs/architecture/ddd.md` es la referencia. Módulos `catalog`, `customers`, `sales`, `expenses`, `reporting`, cada uno con `domain/ application/ infrastructure/ api/` (crear carpetas solo cuando hagan falta). El dominio no importa Django; los módulos no se importan infraestructura entre sí; Reporting solo lee. Estados cambian por métodos del agregado (`order.deliver()`), no por asignación directa. Los serializers validan forma y tipos.
 - No agregar abstracciones DDD que no respondan a una necesidad real del negocio (ver sección 29 del documento). Fuera del MVP: microservicios, event sourcing, CQRS completo, inventario/producción avanzados.
 - Frontend: organizar por `src/app/features/<modulo>/` (pages, components, services, models) según el documento DDD. Lógica no visual en services inyectables, tipos explícitos (sin `any`), Reactive Forms, sin suscripciones colgadas. **Sin texto visible hardcodeado:** plantillas con el pipe `translate` y claves de `assets/i18n/{es,en,pt}.json` (las tres con las mismas claves; una prueba lo verifica y `npm run i18n:check` comprueba que las claves usadas existan); en TypeScript, `tr('CLAVE')` de `core/i18n/translate` dentro de funciones/getters (nunca en constantes de módulo). Pruebas de componentes: `provideTestTranslations()`.
 - Rama base: `main`. Una rama y un PR por task (`task/TASK-<slug>`).
+
+## Worktrees (trabajo en paralelo)
+
+Cada task corre en su propio worktree (`.claude/worktrees/<nombre>`). Para que varias sesiones o agentes no se pisen migraciones, datos, `test_<base>` ni puertos:
+
+- **Al empezar en un worktree, antes de correr el backend, `migrate` o pruebas:** `bash scripts/worktree.sh setup` (desde la raíz del worktree; usa el Python de `backend/.venv` del repo principal). Es idempotente. Genera el `backend/.env` del worktree a partir del principal con una base de desarrollo propia `<base>_wt_<worktree>` (clonada de la principal; vacía si la principal tiene conexiones abiertas o con `--empty`), `TEST_DATABASE_NAME` propio y un par de puertos libres (backend `8000+N`, frontend `4200+N`), escribe `frontend/panel_admin/proxy.worktree.json` (no versionado) y corre `migrate`. Nunca imprime credenciales.
+- **Levantar la app desde un worktree:** usa los comandos que imprime `bash scripts/worktree.sh status`: `python manage.py runserver 127.0.0.1:<puerto backend>` y `npm start -- --port <puerto frontend> --proxy-config proxy.worktree.json`. No uses 8000/4200 desde un worktree (son del repo principal). `bash scripts/worktree.sh status --all` lista todos los worktrees preparados.
+- Las pruebas (`python manage.py test`) toman solas la base de pruebas del worktree desde su `.env`. Si tu shell exporta `DATABASE_URL` o `TEST_DATABASE_NAME`, tienen prioridad sobre el `.env` y rompen el aislamiento: el script lo advierte.
+- **Al cerrar el task** (PR mergeado o descartado): `bash scripts/worktree.sh teardown` borra las bases del worktree (pide confirmación; solo toca bases con `_wt_`) y luego `git worktree remove <ruta>`.
 
 ## Deploy
 
