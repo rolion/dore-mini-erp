@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -13,6 +13,7 @@
 | 2026-12-01 | (nuevo) → INVESTIGATION | La tarjeta PB-ODO-003 ganó la sección «Configuración y precarga de servicios» después de iniciar el PR #150; #150 se mergeó sin ella y esto es el resto | delivery-start |
 | 2026-12-01 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE (nueva configuración por empresa, migración, cambio en el agregado `TreatmentPlan`); 3 decisiones de negocio respondidas por el usuario | delivery-start |
 | 2026-12-01 | PLANNING → ENGINEERING | Plan v1 READY | delivery-start |
+| 2026-12-01 | ENGINEERING → REVIEW | Implementación completa y autoverificaciones propias | delivery-build |
 
 ## Investigación
 
@@ -80,7 +81,13 @@ Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencia
 [PLAN-2026-12-01-precargar-servicios-desde-hallazgos](../plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md) v1 · COMPLETO · Specification readiness: READY.
 
 ## Implementación
-_Pendiente_
+**Backend (`backend/modules/dentistry/`).** Dominio `domain/service_defaults.py` (reglas, `suggest`, `compute_sync`, clave natural de hallazgo) y ampliación de `domain/treatment_plan.py` (ítem con `finding_id/finding_key/source/adjusted`, plan con `dismissed_finding_keys`, `confirm()` exige evaluación, `apply_sync`). Modelos `service_default_models.py` y columnas aditivas, migración `0009_service_defaults_and_suggestions`, repositorios (`service_default_repository.py`, hallazgos y cadena de enmiendas en `treatment_plan_repository.py`), casos de uso `application/service_defaults.py` y ampliación de `treatment_plans.py` (sugerencias, sincronización, validación del vínculo al guardar), API `service-defaults/`, `patients/<id>/treatment-plans/suggestions/` y `treatment-plans/<id>/evaluation-sync/`.
+**Frontend (`features/dentistry/`).** Pantalla `service-defaults` (ruta `treatment-plans/servicios`, botón en el listado), panel de sugerencias y badges «Sugerido/Ajustado» en el formulario, origen del ítem, banner y diálogo «Revisar cambios» y aviso de evaluación faltante en el detalle; servicios API, modelos e i18n es/en/pt.
+**Cobertura.** INV-01 → `test_service_defaults_domain.py` y API de configuración; INV-02/03 y AC-02/03 → unit de `suggest`, `ServiceDefaultsApiTests` y specs del formulario; INV-04/05 y AC-04 → unit del plan y API (`adjusted`, descarte); INV-06 y AC-05 → unit de `compute_sync`, API con enmienda real y spec del diálogo; INV-07 y AC-07 → unit + API de confirmar; INV-08 y AC-06/08 → API (proforma presentada intacta, sesión solo del ítem aceptado); AC-09 → API multiempresa/permisos/módulos; AC-10 → specs de estados, doble envío y conservación de datos, `i18n:check`.
+**Verificación propia (no es el Quality Gate).** Backend `dentistry` + `accounts` + fronteras: 283 OK (PostgreSQL); `makemigrations --check` limpio; ruff/flake8 sin avisos nuevos en lo cambiado (salvo líneas largas de la migración generada y dos de `test_guards.py` previas). Frontend: `ng test` 2021 OK, `ng lint`, `ng build` e `i18n:check` (2882 claves, 0 faltantes) limpios. **No verificado visualmente en navegador.**
+**Desviaciones respecto al plan.** (1) `accounts/test_guards.py` ya fallaba en `main` por `TreatmentPlanItemModel` (tabla hija de #150 sin declarar): se declaró como hija junto con `ServiceDefaultAlternativeModel`. (2) Las pruebas existentes de planes se ajustaron al nuevo requisito (el ayudante de pruebas crea una evaluación confirmada); es la consecuencia directa de INV-07. (3) DDR §4: sin campo de evaluación en el detalle, el error de «Confirmar» se muestra en una alerta de la página con enlace a «Elegir evaluación» (abre el formulario en ese campo) en lugar de enfocar el campo. (4) Nota nueva en `docs/architecture/ddd.md`.
+**Deuda técnica / límites.** La clave natural trata una condición cambiada como «retirado + nuevo»; el catálogo clínico sigue provisional (`healthy`/`missing` sin servicio); el worktree usa `node_modules` enlazado al repo principal (no versionado).
+**UI.** Pantallas de referencia: «Formulario de configuración» (`settings/module-settings`) para la configuración, «Formulario con líneas» (`treatment-plan-form` existente) para el panel y el patrón `<dialog>` de `treatment-plan-detail`; sin componentes nuevos en `shared/` y sin cambios al sistema de diseño.
 
 ## Review
 _Pendiente_

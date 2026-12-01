@@ -12,6 +12,10 @@
         <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">{{ 'DENTISTRY.PLANS.REINTENTAR' | translate }}</button></p>
     }
     @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+    @if (evaluationError) {
+      <p class="alert alert-danger" role="alert">{{ evaluationError }}
+        @if (plan) { <a class="alert-link ms-2" [routerLink]="['/pocketbiz/dentistry/treatment-plans', plan.id, 'editar']" fragment="t-evaluation">{{ 'DENTISTRY.PLANS.ELEGIR_EVALUACION' | translate }}</a> }</p>
+    }
 
     @if (plan; as p) {
       <div class="card">
@@ -42,6 +46,13 @@
               }
             </p>
           }
+          @if (p.evaluation_sequence) { <p class="small"><strong>{{ 'DENTISTRY.PLANS.EVALUACION_REF' | translate }}:</strong> {{ 'DENTISTRY.PLANS.ODONTOGRAMA_N' | translate: { n: p.evaluation_sequence } }}</p> }
+          @if (staleEvaluation) {
+            <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+              <span>{{ 'DENTISTRY.PLANS.SYNC_AVISO' | translate: { n: p.latest_evaluation?.sequence } }}</span>
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="saving || syncLoading" (click)="openSync()">{{ 'DENTISTRY.PLANS.SYNC_REVISAR' | translate }}</button>
+            </div>
+          }
           @if (p.notes) { <p><strong>{{ 'DENTISTRY.PLANS.NOTAS' | translate }}:</strong> {{ p.notes }}</p> }
           @if (p.versions.length > 1) {
             <p class="small">{{ 'DENTISTRY.PLANS.VERSIONES' | translate }}:
@@ -68,6 +79,11 @@
                       <td [attr.data-label]="'DENTISTRY.PLANS.PIEZA' | translate">{{ item.piece_label || ('DENTISTRY.PLANS.SERVICIO_GENERAL' | translate) }}</td>
                       <td [attr.data-label]="'DENTISTRY.PLANS.PROCEDIMIENTO' | translate">
                         <strong>{{ item.description }}</strong>
+                        @if (item.source === 'suggested') {
+                          <span class="badge bg-info-subtle text-info-emphasis ms-1">{{ 'DENTISTRY.PLANS.SUGERIDO' | translate }}</span>
+                          @if (item.adjusted) { <span class="badge bg-warning-subtle text-warning-emphasis ms-1">{{ 'DENTISTRY.PLANS.AJUSTADO' | translate }}</span> }
+                        }
+                        @if (item.finding) { <small class="d-block text-muted">{{ 'DENTISTRY.PLANS.ORIGEN_HALLAZGO' | translate: { name: conditionOf(item) } }}</small> }
                         @if (item.observations) { <small class="d-block text-muted">{{ item.observations }}</small> }
                         @if (item.closure_reason) { <small class="d-block text-muted">{{ 'DENTISTRY.PLANS.MOTIVO_CIERRE' | translate: { reason: item.closure_reason } }}</small> }
                       </td>
@@ -132,6 +148,49 @@
       <div class="d-flex gap-2 justify-content-end">
         <button type="button" class="btn btn-light" [disabled]="saving" (click)="closeDialog()">{{ 'DENTISTRY.PLANS.VOLVER' | translate }}</button>
         <button type="submit" class="btn" [class.btn-danger]="needsReason" [class.btn-primary]="!needsReason" [disabled]="!canSubmitDialog">{{ (saving ? 'DENTISTRY.PLANS.PROCESANDO' : 'DENTISTRY.PLANS.ACEPTAR') | translate }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog #syncDialog class="appointment-dialog" aria-labelledby="sync-dialog-title">
+    <form class="p-3" (submit)="$event.preventDefault(); applySync()" novalidate>
+      <h4 id="sync-dialog-title">{{ 'DENTISTRY.PLANS.SYNC_TITULO' | translate }}</h4>
+      @if (syncLoading) { <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.PLANS.CARGANDO' | translate }}</p> }
+      @if (syncError) { <p class="alert alert-danger" role="alert">{{ syncError }}</p> }
+      @if (preview; as pv) {
+        <p class="text-muted small">{{ 'DENTISTRY.PLANS.SYNC_AYUDA' | translate: { n: pv.evaluation.sequence } }}</p>
+        @if (!pv.add.length && !pv.remove.length && !pv.review.length) { <p>{{ 'DENTISTRY.PLANS.SYNC_SIN_CAMBIOS' | translate }}</p> }
+        @if (pv.add.length) {
+          <h6>{{ 'DENTISTRY.PLANS.SYNC_AGREGAR' | translate }}</h6>
+          <ul>@for (item of pv.add; track item.finding_id) { <li><strong>{{ findingLabel(item.piece, item.surfaces) }}</strong> · {{ conditionLabel(item.condition) }} → {{ item.service.name }}</li> }</ul>
+        }
+        @if (pv.remove.length) {
+          <h6>{{ 'DENTISTRY.PLANS.SYNC_RETIRAR' | translate }}</h6>
+          <ul>@for (item of pv.remove; track item.item_id) { <li><strong>{{ item.piece_label }}</strong> · {{ item.description }}</li> }</ul>
+        }
+        @if (pv.review.length) {
+          <h6>{{ 'DENTISTRY.PLANS.SYNC_DECIDIR' | translate }}</h6>
+          <p class="small text-muted">{{ 'DENTISTRY.PLANS.SYNC_DECIDIR_AYUDA' | translate }}</p>
+          @for (item of pv.review; track item.item_id) {
+            <fieldset class="mb-2">
+              <legend class="fs-6"><strong>{{ item.piece_label }}</strong> · {{ item.description }}</legend>
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" [name]="'sync-' + item.item_id" [id]="'sync-keep-' + item.item_id"
+                  [checked]="resolutions[item.item_id] === 'keep'" (change)="decide(item.item_id, 'keep')">
+                <label class="form-check-label" [for]="'sync-keep-' + item.item_id">{{ 'DENTISTRY.PLANS.SYNC_CONSERVAR' | translate }}</label>
+              </div>
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" [name]="'sync-' + item.item_id" [id]="'sync-remove-' + item.item_id"
+                  [checked]="resolutions[item.item_id] === 'remove'" (change)="decide(item.item_id, 'remove')">
+                <label class="form-check-label" [for]="'sync-remove-' + item.item_id">{{ 'DENTISTRY.PLANS.SYNC_QUITAR' | translate }}</label>
+              </div>
+            </fieldset>
+          }
+        }
+      }
+      <div class="d-flex gap-2 justify-content-end">
+        <button type="button" class="btn btn-light" [disabled]="saving" (click)="closeSync()">{{ 'DENTISTRY.PLANS.VOLVER' | translate }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="!syncReady || saving">{{ (saving ? 'DENTISTRY.PLANS.PROCESANDO' : 'DENTISTRY.PLANS.SYNC_APLICAR') | translate }}</button>
       </div>
     </form>
   </dialog>

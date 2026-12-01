@@ -44,6 +44,26 @@ describe('TreatmentPlansApiService', () => {
     http.expectOne(r => r.url.endsWith('/encounters/e1/treatment-items/')).flush({ items: [] });
   });
 
+  it('reads the suggestions of an evaluation and previews and applies the sync (AC-02, AC-05)', () => {
+    service.suggestions('c1', 'e1').subscribe();
+    const read = http.expectOne(r => r.url.endsWith('/patients/c1/treatment-plans/suggestions/'));
+    expect(read.request.params.get('evaluation_id')).toBe('e1');
+    read.flush({ evaluation: { id: 'e1', sequence: 1 }, items: [], without_service: [] });
+    service.syncPreview('p1').subscribe();
+    const preview = http.expectOne(r => r.method === 'GET' && r.url.endsWith('/treatment-plans/p1/evaluation-sync/'));
+    expect(preview.request.params.has('evaluation_id')).toBeFalse();
+    preview.flush({});
+    service.syncApply('p1', { i1: 'keep' }).subscribe();
+    const apply = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/treatment-plans/p1/evaluation-sync/'));
+    expect(apply.request.body).toEqual({ evaluation_id: null, resolutions: { i1: 'keep' } });
+    apply.flush({});
+  });
+
+  it('translates the review-required conflict', () => {
+    const failure = planFailure(new HttpErrorResponse({ status: 409, error: { detail: 'x', code: 'review_required' } }));
+    expect(failure.message).toContain('ajustados a mano');
+  });
+
   it('translates stable conflict codes and keeps the acceptance reason and proforma link', () => {
     const failure = planFailure(new HttpErrorResponse({ status: 409, error: { detail: 'x', code: 'item_not_accepted', reason: 'pending', proforma_id: 'f1' } }));
     expect(failure.message).toContain('aceptado');

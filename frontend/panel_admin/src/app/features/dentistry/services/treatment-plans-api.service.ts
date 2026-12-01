@@ -6,7 +6,7 @@ import { tr } from '../../../core/i18n/translate';
 import { Page } from '../../../shared/models/page';
 import {
   AcceptanceReason, EncounterPlanItem, ItemAction, PlanAction, PlanFailure, PlanFilters, PlanInput, PlanSummary,
-  TreatmentPlan,
+  Suggestions, SyncDecision, SyncPreview, TreatmentPlan,
 } from '../models/treatment-plan';
 
 function firstMessage(value: unknown): string {
@@ -14,7 +14,8 @@ function firstMessage(value: unknown): string {
 }
 
 const FIELD_ERRORS = ['piece', 'surfaces', 'service_id', 'phase', 'quantity', 'planned_sessions', 'professional_id',
-  'evaluation_id', 'id', 'observations', 'notes', 'items', 'reason', 'date', 'detail'];
+  'evaluation_id', 'id', 'observations', 'notes', 'items', 'reason', 'date', 'detail', 'finding_id', 'resolutions',
+  'condition', 'default_service_id', 'alternative_service_ids'];
 
 function fieldMessage(field: string, value: unknown): string {
   if (!FIELD_ERRORS.includes(field)) return firstMessage(value);
@@ -110,6 +111,22 @@ export class TreatmentPlansApiService {
   actOnItem(planId: string, itemId: string, action: ItemAction, reason = ''): Observable<TreatmentPlan> {
     return this.http.post<TreatmentPlan>(`${this.root}treatment-plans/${planId}/items/${itemId}/${action}/`,
       action === 'cancel' ? { reason } : {}).pipe(this.failures());
+  }
+
+  /** Sugerencias de ítems desde una evaluación confirmada (solo lectura; el servidor revalida al guardar). */
+  suggestions(customerId: string, evaluationId: string): Observable<Suggestions> {
+    return this.http.get<Suggestions>(`${this.root}patients/${customerId}/treatment-plans/suggestions/`,
+      { params: new HttpParams().set('evaluation_id', evaluationId) }).pipe(this.failures());
+  }
+
+  syncPreview(planId: string, evaluationId = ''): Observable<SyncPreview> {
+    const params = evaluationId ? new HttpParams().set('evaluation_id', evaluationId) : new HttpParams();
+    return this.http.get<SyncPreview>(`${this.root}treatment-plans/${planId}/evaluation-sync/`, { params }).pipe(this.failures());
+  }
+
+  syncApply(planId: string, resolutions: Record<string, SyncDecision>, evaluationId = ''): Observable<TreatmentPlan> {
+    return this.http.post<TreatmentPlan>(`${this.root}treatment-plans/${planId}/evaluation-sync/`,
+      { evaluation_id: evaluationId || null, resolutions }).pipe(this.failures());
   }
 
   encounterItems(encounterId: string): Observable<{ items: EncounterPlanItem[] }> {

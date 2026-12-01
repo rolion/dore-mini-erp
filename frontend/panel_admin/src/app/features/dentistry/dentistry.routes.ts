@@ -8,6 +8,7 @@ import { PatientDetailComponent } from './pages/patient-detail.component';
 import { OdontogramComponent } from './pages/odontogram.component';
 import { DentalProformaDetailComponent } from './pages/dental-proforma-detail.component';
 import { DentalProformaFormComponent } from './pages/dental-proforma-form.component';
+import { ServiceDefaultsComponent } from './pages/service-defaults.component';
 import { EncounterListComponent } from './pages/encounter-list.component';
 import { EncounterDetailComponent } from './pages/encounter-detail.component';
 import { TreatmentPlanListComponent } from './pages/treatment-plan-list.component';
@@ -41,6 +42,7 @@ export const DENTISTRY_ROUTES: Route[] = [
   },
   { path: 'proformas/:proformaId/editar', component: DentalProformaFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'treatment-plans', component: TreatmentPlanListComponent, canActivate: [clinicalGuard] },
+  { path: 'treatment-plans/servicios', component: ServiceDefaultsComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'treatment-plans/nuevo', component: TreatmentPlanFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'treatment-plans/:planId', component: TreatmentPlanDetailComponent, canActivate: [clinicalGuard] },
   { path: 'treatment-plans/:planId/editar', component: TreatmentPlanFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },

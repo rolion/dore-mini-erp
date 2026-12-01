@@ -15,7 +15,8 @@ import { ServicesApiService } from '../../services/services/services-api.service
 import { Evaluation } from '../models/odontogram';
 import {
   MAX_PHASE, MAX_SESSIONS, NOTES_MAX, OBSERVATIONS_MAX, PERMANENT_PIECES, PlanFailure, PlanInput, PlanItem, PlanItemInput,
-  TEMPORARY_PIECES, TreatmentPlan, surfaceLabel, validSurfaces,
+  Suggestions, SuggestedItem, TEMPORARY_PIECES, TreatmentPlan, UnplannedFinding, conditionLabel, findingLabel,
+  surfaceLabel, unplannedLabel, validSurfaces,
 } from '../models/treatment-plan';
 import { DentistryApiService } from '../services/dentistry-api.service';
 import { OdontogramApiService } from '../services/odontogram-api.service';
@@ -24,6 +25,7 @@ import { TreatmentPlansApiService } from '../services/treatment-plans-api.servic
 interface ItemValues {
   id?: string; inherited?: boolean; description?: string; service_id?: string; quantity?: string; piece?: number | null;
   surfaces?: string[]; phase?: number; planned_sessions?: number; observations?: string;
+  finding_id?: string; finding_key?: string; source?: 'manual' | 'suggested'; default_service_id?: string; adjusted?: boolean;
 }
 
 /** Alta y edición de un plan en borrador (o de su revisión): cabecera y tabla de ítems por pieza y fase. */
@@ -50,6 +52,9 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
   readonly permanent = PERMANENT_PIECES;
   readonly temporary = TEMPORARY_PIECES;
   readonly surfaceLabel = surfaceLabel;
+  readonly conditionLabel = conditionLabel;
+  readonly findingLabel = findingLabel;
+  readonly unplannedLabel = unplannedLabel;
   readonly form = this.fb.group({
     date: [this.today(), Validators.required],
     professional_id: ['', Validators.required],
@@ -71,6 +76,10 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
   error = '';
   fields: Record<string, string> = {};
   itemErrors: Record<string, string>[] = [];
+  suggestions?: Suggestions;
+  suggestionsLoading = false;
+  suggestionsError = '';
+  notice = '';
 
   get items(): FormArray {
     return this.form.controls.items;
@@ -79,6 +88,8 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
   ngOnInit(): void {
     const params = this.route.snapshot.paramMap;
     this.planId = params.get('planId');
+    this.form.controls.evaluation_id.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(evaluationId => this.loadSuggestions(evaluationId));
     this.patientId = this.route.snapshot.queryParamMap.get('patientId') ?? '';
     let pending = 2;
     const done = () => { if (--pending === 0) this.loading = false; };
@@ -122,6 +133,73 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
+  /** Sugerencias del odontograma elegido (solo lectura): el servidor vuelve a validarlas al guardar. */
+  private loadSuggestions(evaluationId: string): void {
+    this.suggestions = undefined;
+    this.suggestionsError = '';
+    this.notice = '';
+    if (!evaluationId || !this.patientId || this.readOnly) return;
+    this.suggestionsLoading = true;
+    this.api.suggestions(this.patientId, evaluationId).pipe(takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.suggestionsLoading = false)).subscribe({
+      next: suggestions => this.suggestions = suggestions,
+      error: (failure: PlanFailure) => this.suggestionsError = failure.message,
+    });
+  }
+
+  private keysInForm(): Set<string> {
+    return new Set((this.items.getRawValue() as ItemValues[]).map(item => item.finding_key ?? '').filter(Boolean));
+  }
+
+  /** Sugerencias que aún no están en la tabla: repetir «Precargar» nunca duplica. */
+  get pendingSuggestions(): SuggestedItem[] {
+    const present = this.keysInForm();
+    return (this.suggestions?.items ?? []).filter(item => !present.has(item.finding_key));
+  }
+
+  get pendingUnplanned(): UnplannedFinding[] {
+    const present = this.keysInForm();
+    return (this.suggestions?.without_service ?? []).filter(item => !present.has(item.finding_key));
+  }
+
+  preload(): void {
+    const pending = this.pendingSuggestions;
+    for (const item of pending) {
+      this.items.push(this.newItem({ service_id: item.service.id, default_service_id: item.service.id, piece: item.piece,
+        surfaces: item.surfaces, finding_id: item.finding_id, finding_key: item.finding_key, source: 'suggested' }));
+    }
+    if (pending.length) this.form.markAsDirty();
+    this.notice = tr('DENTISTRY.PLANS.PRECARGA_OK', { n: pending.length });
+  }
+
+  /** Hallazgo sin servicio: abre una línea con pieza y superficies ya llenas y el servicio por elegir. */
+  addManual(finding: UnplannedFinding): void {
+    this.items.push(this.newItem({ piece: finding.piece, surfaces: finding.surfaces, finding_id: finding.finding_id,
+      finding_key: finding.finding_key, source: 'manual' }));
+    this.form.markAsDirty();
+  }
+
+  /** «Ajustado» si el servicio elegido difiere del predeterminado (el servidor lo recalcula al guardar). */
+  isAdjusted(index: number): boolean {
+    const row = this.items.at(index).getRawValue() as ItemValues;
+    if (row.source !== 'suggested') return false;
+    return row.default_service_id ? row.service_id !== row.default_service_id : !!row.adjusted;
+  }
+
+  isSuggested(index: number): boolean {
+    return (this.items.at(index).get('source')?.value as string) === 'suggested';
+  }
+
+  findingOf(index: number): string {
+    const key = (this.items.at(index).get('finding_key')?.value as string) ?? '';
+    return key ? conditionLabel(key.split('|')[1]) : '';
+  }
+
+  alternativesFor(index: number): { id: string; name: string }[] {
+    const key = (this.items.at(index).get('finding_key')?.value as string) ?? '';
+    return this.suggestions?.items.find(item => item.finding_key === key)?.alternatives ?? [];
+  }
+
   private newItem(values: ItemValues = {}) {
     const group = this.fb.group({
       id: values.id ?? '',
@@ -134,6 +212,11 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
       phase: [values.phase ?? 1, [Validators.required, Validators.min(1), Validators.max(MAX_PHASE)]],
       planned_sessions: [values.planned_sessions ?? 1, [Validators.required, Validators.min(1), Validators.max(MAX_SESSIONS)]],
       observations: [values.observations ?? '', Validators.maxLength(OBSERVATIONS_MAX)],
+      finding_id: values.finding_id ?? '',
+      finding_key: values.finding_key ?? '',
+      source: values.source ?? 'manual',
+      default_service_id: values.default_service_id ?? '',
+      adjusted: values.adjusted ?? false,
     });
     if (values.inherited) group.disable({ emitEvent: false });
     return group;
@@ -158,7 +241,8 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
   private valuesOf(item: PlanItem): ItemValues {
     return { id: item.id, inherited: item.inherited, description: item.description, service_id: item.service_id,
       quantity: item.quantity, piece: item.piece, surfaces: item.surfaces, phase: item.phase,
-      planned_sessions: item.planned_sessions, observations: item.observations };
+      planned_sessions: item.planned_sessions, observations: item.observations, finding_id: item.finding?.id ?? '',
+      finding_key: item.finding?.key ?? '', source: item.source, adjusted: item.adjusted };
   }
 
   hasUnsavedChanges(): boolean {
@@ -221,6 +305,7 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
         phase: Number(item.phase),
         planned_sessions: Number(item.planned_sessions),
         observations: item.observations ?? '',
+        ...(!item.id && item.finding_id ? { finding_id: item.finding_id, source: item.source } : {}),
       })),
     };
     this.saving = true;

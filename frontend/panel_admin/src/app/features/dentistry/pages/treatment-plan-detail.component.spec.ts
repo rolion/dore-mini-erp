@@ -11,15 +11,15 @@ function item(over: Partial<PlanItem>): PlanItem {
     id: 'i1', lineage_id: 'i1', service_id: 's1', description: 'Resina', quantity: '1.00', unit_price: '120.00', piece: 16, surfaces: ['D', 'O'],
     piece_label: '16-DO', phase: 1, planned_sessions: 1, observations: '', inherited: false,
     acceptance: { state: 'accepted', reason: null, proforma_id: 'f1' }, clinical_status: 'planned', closure_reason: '', sessions_done: 0,
-    sessions: [], payment: { collected: false }, allowed_actions: ['cancel'], ...over,
+    sessions: [], payment: { collected: false }, allowed_actions: ['cancel'], source: 'manual', adjusted: false, finding: null, ...over,
   };
 }
 
 function plan(over: Partial<TreatmentPlan> = {}): TreatmentPlan {
   return {
     id: 'p1', number: 'PT-000001', version: 1, status: 'confirmed', customer_id: 'c1', patient_name: 'Rosa Pérez', date: '2026-12-01',
-    professional: { id: 'd1', name: 'Dra. Paz' }, evaluation_id: null, notes: '', cancellation_reason: '',
-    proforma: { number: 'ODO-000001', id: 'f1', status: 'presented' },
+    professional: { id: 'd1', name: 'Dra. Paz' }, evaluation_id: null, evaluation_sequence: null, latest_evaluation: null, notes: '',
+    cancellation_reason: '', proforma: { number: 'ODO-000001', id: 'f1', status: 'presented' },
     items: [
       item({ id: 'i1', phase: 1 }),
       item({ id: 'i2', phase: 2, description: 'Endodoncia', piece: 26, piece_label: '26', planned_sessions: 3, sessions_done: 2, clinical_status: 'in_progress',
@@ -149,5 +149,94 @@ describe('TreatmentPlanDetailComponent', () => {
     http.expectOne(r => r.url.endsWith('/treatment-plans/p1/')).flush(plan({ status: 'cancelled', cancellation_reason: 'Se mudó', allowed_actions: [] }));
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se mudó');
+  });
+
+  // --- PB-ODO-003 parte 2: origen del ítem, sincronización y evaluación obligatoria ---------------------------
+  const SUGGESTED = (over: Partial<PlanItem> = {}) => item({ id: 'i3', source: 'suggested', adjusted: true, description: 'Endodoncia',
+    finding: { id: 'f9', key: '26|caries|O', condition: 'caries' }, ...over });
+  const DRAFT = () => plan({ status: 'draft', evaluation_id: 'e1', evaluation_sequence: 1, latest_evaluation: { id: 'e2', sequence: 2 },
+    allowed_actions: ['edit', 'confirm', 'cancel'], proforma: null, items: [SUGGESTED()] });
+  const PREVIEW = {
+    changed: true, evaluation: { id: 'e2', sequence: 2 }, reference: { id: 'e1', sequence: 1 },
+    add: [{ finding_id: 'f1', finding_key: '46|caries|D', piece: 46, surfaces: ['D'], condition: 'caries', service: { id: 's1', name: 'Resina' },
+      unit_price: '120.00', alternatives: [] }],
+    remove: [{ item_id: 'i8', description: 'Resina', piece_label: '16-DO' }],
+    review: [{ item_id: 'i3', description: 'Endodoncia', piece_label: '26-O', reason: 'finding_removed' }], without_service: [],
+  };
+
+  function openSync(fixture: ReturnType<typeof create>) {
+    const component = fixture.componentInstance;
+    const dialog = component.syncDialog?.nativeElement as HTMLDialogElement;
+    spyOn(dialog, 'showModal');
+    spyOn(dialog, 'close');
+    component.openSync();
+    return { component, dialog };
+  }
+
+  it('shows where a suggested item comes from and flags the manual adjustment (UI-05)', () => {
+    const text = (create(DRAFT()).nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Sugerido');
+    expect(text).toContain('Ajustado');
+    expect(text).toContain('Del hallazgo: Caries');
+    expect(text).toContain('Odontograma 1');
+  });
+
+  it('offers to review changes only when a newer evaluation exists and only in a draft (UI-03)', () => {
+    expect((create(DRAFT()).nativeElement as HTMLElement).textContent).toContain('Revisar cambios');
+    http.verify();
+    TestBed.resetTestingModule();
+    const current = create(plan({ status: 'draft', evaluation_id: 'e2', latest_evaluation: { id: 'e2', sequence: 2 }, allowed_actions: ['edit'] }));
+    expect((current.nativeElement as HTMLElement).textContent).not.toContain('Revisar cambios');
+  });
+
+  it('requires a decision for every adjusted item before applying and then refreshes the plan (AC-05)', () => {
+    const fixture = create(DRAFT());
+    const { component, dialog } = openSync(fixture);
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/treatment-plans/p1/evaluation-sync/')).flush(PREVIEW);
+    fixture.detectChanges();
+    expect(dialog.showModal).toHaveBeenCalled();
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('46-D');
+    expect(text).toContain('16-DO');
+    expect(text).toContain('Requieren tu decisión');
+    expect(component.syncReady).toBeFalse();
+    component.applySync();
+    http.expectNone(r => r.method === 'POST');
+    component.decide('i3', 'keep');
+    expect(component.syncReady).toBeTrue();
+    component.applySync();
+    component.applySync(); // doble envío
+    const req = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/treatment-plans/p1/evaluation-sync/'));
+    expect(req.request.body).toEqual({ evaluation_id: null, resolutions: { i3: 'keep' } });
+    req.flush(plan({ status: 'draft', evaluation_id: 'e2', latest_evaluation: { id: 'e2', sequence: 2 }, items: [SUGGESTED({ source: 'manual' })] }));
+    expect(dialog.close).toHaveBeenCalled();
+    expect(component.success).toContain('aplicados');
+    expect(component.staleEvaluation).toBeFalse();
+  });
+
+  it('reloads the preview when the server still asks for a decision', () => {
+    const fixture = create(DRAFT());
+    const { component } = openSync(fixture);
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/evaluation-sync/')).flush(PREVIEW);
+    component.decide('i3', 'remove');
+    component.applySync();
+    http.expectOne(r => r.method === 'POST').flush({ detail: 'x', code: 'review_required' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/evaluation-sync/')).flush(PREVIEW);
+    expect(component.syncError).toContain('ajustados a mano');
+    expect(component.resolutions).toEqual({});
+  });
+
+  it('explains a missing reference evaluation next to the plan and links to the form (AC-07)', () => {
+    const fixture = create(plan({ status: 'draft', allowed_actions: ['edit', 'confirm', 'cancel'], proforma: null }));
+    const component = fixture.componentInstance;
+    spyOn(component.dialog?.nativeElement as HTMLDialogElement, 'showModal');
+    spyOn(component.dialog?.nativeElement as HTMLDialogElement, 'close');
+    component.openDialog('confirm');
+    component.submitDialog();
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/treatment-plans/p1/confirm/'))
+      .flush({ evaluation_id: ['x'] }, { status: 400, statusText: 'Bad' });
+    fixture.detectChanges();
+    expect(component.evaluationError).toContain('evaluación');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href*="/editar"]')).not.toBeNull();
   });
 });

@@ -6,8 +6,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { tr } from '../../../core/i18n/translate';
 import {
-  PlanAction, PlanFailure, PlanItem, REASON_MAX, TreatmentPlan, acceptanceLabel, acceptanceTone, clinicalLabel, clinicalTone,
-  groupByPhase, planStatusLabel, planTone, reasonLabel,
+  PlanAction, PlanFailure, PlanItem, REASON_MAX, SyncDecision, SyncPreview, TreatmentPlan, acceptanceLabel, acceptanceTone,
+  clinicalLabel, clinicalTone, conditionLabel, findingLabel, groupByPhase, planStatusLabel, planTone, reasonLabel,
 } from '../models/treatment-plan';
 import { TreatmentPlansApiService } from '../services/treatment-plans-api.service';
 
@@ -28,6 +28,7 @@ export class TreatmentPlanDetailComponent implements OnInit {
   private fb = inject(FormBuilder).nonNullable;
 
   @ViewChild('dialog') dialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('syncDialog') syncDialog?: ElementRef<HTMLDialogElement>;
 
   readonly statusLabel = planStatusLabel;
   readonly tone = planTone;
@@ -36,6 +37,8 @@ export class TreatmentPlanDetailComponent implements OnInit {
   readonly acceptanceLabel = acceptanceLabel;
   readonly acceptanceTone = acceptanceTone;
   readonly reasonLabel = reasonLabel;
+  readonly conditionLabel = conditionLabel;
+  readonly findingLabel = findingLabel;
   readonly reasonMax = REASON_MAX;
   readonly reason = this.fb.control('', [Validators.required, Validators.maxLength(REASON_MAX)]);
 
@@ -47,6 +50,11 @@ export class TreatmentPlanDetailComponent implements OnInit {
   error = '';
   dialogError = '';
   success = '';
+  evaluationError = '';
+  preview?: SyncPreview;
+  resolutions: Record<string, SyncDecision> = {};
+  syncLoading = false;
+  syncError = '';
 
   ngOnInit(): void {
     this.load();
@@ -58,6 +66,59 @@ export class TreatmentPlanDetailComponent implements OnInit {
 
   get groups() {
     return this.plan ? groupByPhase(this.plan.items) : [];
+  }
+
+  /** Hay una evaluación confirmada más reciente que la de referencia: se ofrece revisar los cambios. */
+  get staleEvaluation(): boolean {
+    const plan = this.plan;
+    return !!plan && plan.status === 'draft' && !!plan.latest_evaluation && plan.latest_evaluation.id !== plan.evaluation_id;
+  }
+
+  get syncReady(): boolean {
+    const preview = this.preview;
+    return !!preview && !this.syncLoading && preview.review.every(item => !!this.resolutions[item.item_id]);
+  }
+
+  conditionOf(item: PlanItem): string {
+    return item.finding ? conditionLabel(item.finding.condition) : '';
+  }
+
+  openSync(): void {
+    if (this.saving || this.syncLoading || !this.plan) return;
+    this.syncDialog?.nativeElement.showModal();
+    this.loadPreview();
+  }
+
+  private loadPreview(): void {
+    if (!this.plan) return;
+    this.syncLoading = true;
+    this.syncError = '';
+    this.resolutions = {};
+    this.preview = undefined;
+    this.api.syncPreview(this.plan.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.syncLoading = false))
+      .subscribe({ next: preview => this.preview = preview, error: (failure: PlanFailure) => this.syncError = failure.message });
+  }
+
+  closeSync(): void {
+    this.syncDialog?.nativeElement.close();
+  }
+
+  decide(itemId: string, decision: SyncDecision): void {
+    this.resolutions = { ...this.resolutions, [itemId]: decision };
+  }
+
+  applySync(): void {
+    if (!this.syncReady || !this.plan || this.saving) return;
+    this.saving = true;
+    this.syncError = '';
+    this.api.syncApply(this.plan.id, this.resolutions).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false))
+      .subscribe({
+        next: plan => { this.closeSync(); this.apply(plan, tr('DENTISTRY.PLANS.SYNC_OK')); },
+        error: (failure: PlanFailure) => {
+          if (failure.code === 'review_required') this.loadPreview();
+          this.syncError = failure.message;
+        },
+      });
   }
 
   can(action: PlanAction): boolean {
@@ -131,12 +192,22 @@ export class TreatmentPlanDetailComponent implements OnInit {
     this.saving = true;
     this.dialogError = '';
     this.success = '';
+    this.evaluationError = '';
     request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false)).subscribe({
       next: plan => {
         this.closeDialog();
         this.apply(plan, tr(`DENTISTRY.PLANS.OK_${this.dialogKind.replace('-', '_').toUpperCase()}`));
       },
-      error: (failure: PlanFailure) => { this.dialogError = failure.message; this.load(); },
+      error: (failure: PlanFailure) => {
+        if (this.dialogKind === 'confirm' && failure.fields['evaluation_id']) {
+          // Falta la evaluación de referencia: se explica junto al plan y se lleva a elegirla en el formulario.
+          this.closeDialog();
+          this.evaluationError = failure.fields['evaluation_id'];
+          return;
+        }
+        this.dialogError = failure.message;
+        this.load();
+      },
     });
   }
 }
