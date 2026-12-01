@@ -19,7 +19,8 @@ def item(**kwargs):
 
 def plan(items=None):
     return TreatmentPlan.create(number='PT-000001', customer_id=uuid4(), patient_name='Rosa', date=date(2026, 12, 1),
-                                professional_id=uuid4(), items=items if items is not None else [item()])
+                                professional_id=uuid4(), evaluation_id=uuid4(),
+                                items=items if items is not None else [item()])
 
 
 class ItemRulesTests(TestCase):
@@ -122,3 +123,45 @@ class ClinicalStatusTests(TestCase):
         self.assertEqual(clinical_status(2, 'cancelled', CONFIRMED), ITEM_CANCELLED)
         self.assertEqual(clinical_status(2, None, CANCELLED), ITEM_CANCELLED)
         self.assertEqual(clinical_status(2, 'completed', CANCELLED), COMPLETED)
+
+
+class ReferenceEvaluationAndSuggestionsTests(TestCase):
+    def test_confirm_requires_a_reference_evaluation(self):  # INV-07 / AC-07
+        draft = TreatmentPlan.create(number='PT-000002', customer_id=uuid4(), patient_name='Rosa',
+                                     date=date(2026, 12, 1), professional_id=uuid4(), items=[item()])
+        with self.assertRaises(TreatmentPlanValidationError) as ctx:
+            draft.confirm()
+        self.assertIn('evaluation_id', ctx.exception.errors)
+        draft.evaluation_id = uuid4()
+        draft.confirm()
+        self.assertEqual(draft.status, CONFIRMED)
+
+    def test_two_suggested_items_for_one_finding_are_rejected(self):  # INV-03
+        one = item(finding_key='16|caries|OD', source='suggested', finding_id=uuid4())
+        two = item(finding_key='16|caries|OD', source='suggested', finding_id=uuid4())
+        with self.assertRaises(TreatmentPlanValidationError):
+            plan([one, two])
+
+    def test_removing_a_suggested_item_dismisses_its_key_and_readding_clears_it(self):  # INV-05
+        suggested = item(finding_key='16|caries|OD', source='suggested', finding_id=uuid4())
+        draft = plan([suggested])
+        draft.replace_content(patient_name='Rosa', date=date(2026, 12, 1), professional_id=uuid4(),
+                              evaluation_id=draft.evaluation_id, notes='', items=[])
+        self.assertEqual(draft.dismissed_finding_keys, ('16|caries|OD',))
+        draft.replace_content(patient_name='Rosa', date=date(2026, 12, 1), professional_id=uuid4(),
+                              evaluation_id=draft.evaluation_id, notes='', items=[suggested])
+        self.assertEqual(draft.dismissed_finding_keys, ())
+
+    def test_apply_sync_only_on_draft_keeps_inherited_and_switches_kept_items_to_manual(self):
+        mine = item(finding_key='16|caries|OD', source='suggested', adjusted=True, finding_id=uuid4())
+        draft = plan([mine])
+        new_eval = uuid4()
+        draft.apply_sync(evaluation_id=new_eval, add=[], remove_ids=[], resolutions={mine.id: 'keep'})
+        self.assertEqual((draft.evaluation_id, draft.items[0].source), (new_eval, 'manual'))
+        draft.confirm()
+        with self.assertRaises(TreatmentPlanStateError):
+            draft.apply_sync(evaluation_id=new_eval, add=[], remove_ids=[], resolutions={})
+        revision = draft.new_revision()
+        inherited_id = revision.items[0].id
+        revision.apply_sync(evaluation_id=new_eval, add=[], remove_ids=[inherited_id], resolutions={})
+        self.assertEqual(len(revision.items), 1)  # un ítem heredado no se retira

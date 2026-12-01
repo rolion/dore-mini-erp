@@ -14,9 +14,10 @@ from .encounter_views import (
     AppointmentEncounterView, AppointmentListView, EncounterActionView, EncounterDetailView,
     EncounterOdontogramView, PatientEncounterListView,
 )
+from .service_default_views import ServiceDefaultsView
 from .treatment_plan_views import (
-    EncounterItemsView, EncounterSessionView, PatientPlanListCreateView, PlanActionView, PlanDetailView,
-    PlanItemActionView, PlanListView,
+    EncounterItemsView, EncounterSessionView, PatientPlanListCreateView, PatientSuggestionsView, PlanActionView,
+    PlanDetailView, PlanItemActionView, PlanListView, PlanSyncView,
 )
 from .views import CapabilitiesView, PatientListView, PatientDetailView, PatientStateView, PatientHistoryView
 
@@ -47,9 +48,12 @@ urlpatterns = [
     path('proformas/<uuid:proforma_id>/decisions/', ProformaDecisionView.as_view()),
     path('proformas/<uuid:proforma_id>/lines/<uuid:line_id>/rectify/', ProformaRectifyView.as_view()),
     path('proformas/<uuid:proforma_id>/printable/', ProformaPrintableView.as_view()),
+    path('service-defaults/', ServiceDefaultsView.as_view()),
+    path('patients/<uuid:customer_id>/treatment-plans/suggestions/', PatientSuggestionsView.as_view()),
     path('treatment-plans/', PlanListView.as_view()),
     path('patients/<uuid:customer_id>/treatment-plans/', PatientPlanListCreateView.as_view()),
     path('treatment-plans/<uuid:plan_id>/', PlanDetailView.as_view()),
+    path('treatment-plans/<uuid:plan_id>/evaluation-sync/', PlanSyncView.as_view()),
     path('treatment-plans/<uuid:plan_id>/confirm/', PlanActionView.as_view(action='confirm')),
     path('treatment-plans/<uuid:plan_id>/cancel/', PlanActionView.as_view(action='cancel')),
     path('treatment-plans/<uuid:plan_id>/revision/', PlanActionView.as_view(action='revision')),

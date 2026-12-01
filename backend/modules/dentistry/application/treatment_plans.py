@@ -11,6 +11,9 @@ from zoneinfo import ZoneInfo
 
 from modules.dentistry.application.proformas import DentalProformaInput, LineInput
 from modules.dentistry.domain.proforma import PRESENTED as PROFORMA_PRESENTED
+from modules.dentistry.domain.service_defaults import (
+    KEEP, REMOVE, SOURCE_MANUAL, SOURCE_SUGGESTED, ServiceRef, Suggestion, Unplanned, compute_sync, suggest,
+)
 from modules.dentistry.domain.treatment_plan import (
     CLOSURE_CANCELLED, CLOSURE_COMPLETED, CONFIRMED, DRAFT, IN_PROGRESS, PLANNED, TreatmentItem, TreatmentPlan,
     TreatmentPlanNotFound, TreatmentPlanStateError, TreatmentPlanValidationError, clean_reason, clinical_status,
@@ -32,6 +35,8 @@ class ItemInput:
     phase: int = 1
     planned_sessions: int = 1
     observations: str = ''
+    finding_id: UUID | None = None
+    source: str = SOURCE_MANUAL
 
 
 @dataclass(frozen=True)
@@ -67,8 +72,9 @@ def _line_collected(item: TreatmentItem, snapshot) -> bool:
 
 class TreatmentPlanService:
     def __init__(self, repository, services, patients, professionals, proformas, encounters, *, user_id=None,
-                 user_name='', clock=None):
+                 user_name='', clock=None, defaults=None):
         self.repository, self.services, self.patients = repository, services, patients
+        self.defaults = defaults
         self.professionals, self.proformas, self.encounters = professionals, proformas, encounters
         self.user_id, self.user_name = user_id, user_name
         self.clock = clock or (lambda: datetime.now(ZONE))
@@ -133,7 +139,10 @@ class TreatmentPlanService:
                 'unit_price': f'{item.unit_price:.2f}', 'piece': item.piece,
                 'surfaces': list(item.surfaces), 'piece_label': item.piece_label, 'phase': item.phase,
                 'planned_sessions': item.planned_sessions, 'observations': item.observations,
-                'inherited': item.inherited, 'acceptance': acceptance(item, snapshot),
+                'inherited': item.inherited, 'source': item.source, 'adjusted': item.adjusted,
+                'finding': ({'id': str(item.finding_id) if item.finding_id else None, 'key': item.finding_key,
+                             'condition': item.finding_key.split('|')[1]} if item.finding_key else None),
+                'acceptance': acceptance(item, snapshot),
                 'clinical_status': status, 'closure_reason': closure.reason if closure else '',
                 'sessions_done': len(done), 'sessions': done,
                 'payment': {'collected': _line_collected(item, snapshot)}, 'allowed_actions': actions})
@@ -143,7 +152,10 @@ class TreatmentPlanService:
         return {'id': str(plan.id), 'number': plan.number, 'version': plan.version, 'status': plan.status,
                 'customer_id': str(plan.customer_id), 'patient_name': plan.patient_name,
                 'date': plan.date.isoformat(), 'professional': self._professional(plan, names),
-                'evaluation_id': str(plan.evaluation_id) if plan.evaluation_id else None, 'notes': plan.notes,
+                'evaluation_id': str(plan.evaluation_id) if plan.evaluation_id else None,
+                'evaluation_sequence': (self.repository.evaluation_sequence(plan.evaluation_id)
+                                        if plan.evaluation_id else None),
+                'latest_evaluation': self._latest_evaluation(plan), 'notes': plan.notes,
                 'cancellation_reason': plan.cancellation_reason, 'proforma': proforma, 'items': items,
                 'versions': [{'id': str(v.id), 'version': v.version, 'status': v.status} for v in versions],
                 'allowed_actions': self._allowed_actions(plan, items)}
@@ -166,7 +178,7 @@ class TreatmentPlanService:
     def create(self, customer_id: UUID, data: PlanInput) -> TreatmentPlan:
         name = self.patients.require_active(customer_id)
         self._check_references(customer_id, data)
-        items = self._items(data.items, existing={})
+        items = self._items(data.items, existing={}, evaluation_id=data.evaluation_id)
         plan = TreatmentPlan.create(number='', customer_id=customer_id, patient_name=name, date=data.date,
                                     professional_id=data.professional_id, evaluation_id=data.evaluation_id,
                                     notes=data.notes, items=items, created_by=self.user_id)
@@ -180,7 +192,7 @@ class TreatmentPlanService:
             raise TreatmentPlanStateError('Solo se puede editar un plan en borrador.', 'plan_not_draft')
         name = self.patients.require_active(plan.customer_id)
         self._check_references(plan.customer_id, data)
-        items = self._items(data.items, existing={i.id: i for i in plan.items})
+        items = self._items(data.items, existing={i.id: i for i in plan.items}, evaluation_id=data.evaluation_id)
         plan.replace_content(patient_name=name, date=data.date, professional_id=data.professional_id,
                              evaluation_id=data.evaluation_id, notes=data.notes, items=items)
         self.repository.save(plan)
@@ -349,10 +361,44 @@ class TreatmentPlanService:
         if errors:
             raise TreatmentPlanValidationError(errors)
 
-    def _items(self, inputs: list[ItemInput], *, existing: dict) -> list[TreatmentItem]:
+    def _refs(self, rules) -> dict[UUID, ServiceRef]:
+        ids = {r.default_service_id for r in rules.values() if r.default_service_id}
+        ids |= {a for r in rules.values() for a in r.alternative_ids}
+        refs = {}
+        for service_id in ids:
+            snapshot = self.services.get(service_id)
+            if snapshot is not None:
+                refs[service_id] = ServiceRef(snapshot.id, snapshot.name, snapshot.base_price, snapshot.active)
+        return refs
+
+    def _latest_evaluation(self, plan: TreatmentPlan) -> dict | None:
+        if plan.status != DRAFT or plan.evaluation_id is None:
+            return None
+        head = self.repository.evaluation_head(plan.evaluation_id)
+        return {'id': str(head[0]), 'sequence': head[1]} if head else None
+
+    def _items(self, inputs: list[ItemInput], *, existing: dict,
+               evaluation_id: UUID | None = None) -> list[TreatmentItem]:
         result: list[TreatmentItem] = []
         errors: list[dict] = []
         seen: set[UUID] = set()
+        context: dict = {}
+
+        def findings() -> dict:
+            if 'findings' not in context:
+                context['findings'] = ({f.id: f for f in self.repository.findings_of(evaluation_id)}
+                                       if evaluation_id else {})
+            return context['findings']
+
+        def rules() -> dict:
+            if 'rules' not in context:
+                context['rules'] = self.defaults.rules() if self.defaults is not None else {}
+            return context['rules']
+
+        def adjusted(condition: str, service_id: UUID) -> bool:
+            rule = rules().get(condition)
+            return rule is None or rule.default_service_id != service_id
+
         for data in inputs:
             problems: dict = {}
             base = existing.get(data.id) if data.id else None
@@ -373,6 +419,14 @@ class TreatmentPlanService:
                 service = self.services.for_new_use(data.service_id) if data.service_id else None
                 if service is None:
                     problems['service_id'] = ['El servicio no existe o está inactivo.']
+            link: dict = {}
+            if base is None and (data.finding_id is not None or data.source == SOURCE_SUGGESTED):
+                finding = findings().get(data.finding_id) if data.finding_id else None
+                if finding is None:
+                    problems['finding_id'] = ['El hallazgo no pertenece a la evaluación de referencia del plan.']
+                else:
+                    link = {'finding_id': finding.id, 'finding_key': finding.key,
+                            'source': SOURCE_SUGGESTED if data.source == SOURCE_SUGGESTED else SOURCE_MANUAL}
             if problems:
                 errors.append(problems)
                 continue
@@ -381,12 +435,112 @@ class TreatmentPlanService:
             if base is not None and service is None:
                 result.append(replace(base, **fields))
             elif base is not None:
+                flag = (adjusted(base.finding_key.split('|')[1], service.id)
+                        if base.source == SOURCE_SUGGESTED and not base.inherited and base.finding_key
+                        else base.adjusted)
                 result.append(replace(base, service_id=service.id, description=service.name,
-                                      unit_price=service.base_price, proforma_line_lineage_id=None, **fields))
+                                      unit_price=service.base_price, proforma_line_lineage_id=None, adjusted=flag,
+                                      **fields))
             else:
+                flag = bool(link) and link['source'] == SOURCE_SUGGESTED and adjusted(
+                    link['finding_key'].split('|')[1], service.id)
                 result.append(TreatmentItem.new(service_id=service.id, description=service.name,
-                                                unit_price=service.base_price, **fields))
+                                                unit_price=service.base_price, adjusted=flag, **link, **fields))
             errors.append({})
         if any(errors):
             raise TreatmentPlanValidationError({'items': errors})
         return result
+
+    # --- sugerencias desde la evaluación (PB-ODO-003, parte 2) ---------------------------------------------
+    @staticmethod
+    def _suggestion_dict(s: Suggestion) -> dict:
+        f = s.finding
+        return {'finding_id': str(f.id), 'finding_key': f.key, 'piece': f.piece, 'surfaces': list(f.surfaces),
+                'condition': f.condition, 'service': {'id': str(s.service.id), 'name': s.service.name},
+                'unit_price': f'{s.service.price:.2f}',
+                'alternatives': [{'id': str(a.id), 'name': a.name, 'price': f'{a.price:.2f}'}
+                                 for a in s.alternatives]}
+
+    @staticmethod
+    def _unplanned_dict(u: Unplanned) -> dict:
+        f = u.finding
+        return {'finding_id': str(f.id), 'finding_key': f.key, 'piece': f.piece, 'surfaces': list(f.surfaces),
+                'condition': f.condition, 'reason': u.reason}
+
+    def _require_usable_evaluation(self, customer_id: UUID, evaluation_id: UUID) -> None:
+        if not self.repository.evaluation_usable(customer_id, evaluation_id):
+            raise TreatmentPlanValidationError({'evaluation_id': ['Elige una evaluación confirmada de este paciente.']})
+
+    def suggestions(self, customer_id: UUID, evaluation_id: UUID) -> dict:
+        self._require_usable_evaluation(customer_id, evaluation_id)
+        rules = self.defaults.rules()
+        found, unplanned = suggest(self.repository.findings_of(evaluation_id), rules, self._refs(rules))
+        return {'evaluation': {'id': str(evaluation_id),
+                               'sequence': self.repository.evaluation_sequence(evaluation_id)},
+                'items': [self._suggestion_dict(s) for s in found],
+                'without_service': [self._unplanned_dict(u) for u in unplanned]}
+
+    def _sync_target(self, plan: TreatmentPlan, evaluation_id: UUID | None) -> UUID:
+        errors = {'evaluation_id': ['Elige una evaluación confirmada de este paciente o de su misma cadena.']}
+        if plan.evaluation_id is None:
+            if evaluation_id is None or not self.repository.evaluation_usable(plan.customer_id, evaluation_id):
+                raise TreatmentPlanValidationError(errors)
+            return evaluation_id
+        if evaluation_id is None:
+            head = self.repository.evaluation_head(plan.evaluation_id)
+            return head[0] if head else plan.evaluation_id
+        if (not self.repository.evaluation_usable(plan.customer_id, evaluation_id)
+                or not self.repository.evaluation_in_chain(plan.evaluation_id, evaluation_id)):
+            raise TreatmentPlanValidationError(errors)
+        return evaluation_id
+
+    def _sync(self, plan: TreatmentPlan, evaluation_id: UUID | None):
+        target = self._sync_target(plan, evaluation_id)
+        rules = self.defaults.rules()
+        outcome = compute_sync(plan.items, self.repository.findings_of(target), rules, self._refs(rules),
+                               plan.dismissed_finding_keys)
+        return target, outcome
+
+    @staticmethod
+    def _brief(item: TreatmentItem) -> dict:
+        return {'item_id': str(item.id), 'description': item.description, 'piece_label': item.piece_label}
+
+    def sync_preview(self, plan_id: UUID, evaluation_id: UUID | None = None) -> dict:
+        plan = self.get(plan_id)
+        if plan.status != DRAFT:
+            raise TreatmentPlanStateError('Solo se puede sincronizar un plan en borrador.', 'plan_not_draft')
+        target, outcome = self._sync(plan, evaluation_id)
+        return {'changed': outcome.changed or target != plan.evaluation_id,
+                'evaluation': {'id': str(target), 'sequence': self.repository.evaluation_sequence(target)},
+                'reference': ({'id': str(plan.evaluation_id),
+                               'sequence': self.repository.evaluation_sequence(plan.evaluation_id)}
+                              if plan.evaluation_id else None),
+                'add': [self._suggestion_dict(s) for s in outcome.add],
+                'remove': [self._brief(i) for i in outcome.remove],
+                'review': [{**self._brief(i), 'reason': reason} for i, reason in outcome.review],
+                'without_service': [self._unplanned_dict(u) for u in outcome.unplanned]}
+
+    def sync_apply(self, plan_id: UUID, evaluation_id: UUID | None, resolutions: dict) -> TreatmentPlan:
+        plan = self._locked(plan_id)
+        self.patients.require_active(plan.customer_id)
+        if plan.status != DRAFT:
+            raise TreatmentPlanStateError('Solo se puede sincronizar un plan en borrador.', 'plan_not_draft')
+        target, outcome = self._sync(plan, evaluation_id)
+        pending = {i.id: reason for i, reason in outcome.review}
+        bad = {str(k): ['Decisión inválida.'] for k, v in resolutions.items()
+               if k not in pending or v not in (KEEP, REMOVE)}
+        if bad:
+            raise TreatmentPlanValidationError({'resolutions': bad})
+        missing = [i for i, _ in outcome.review if i.id not in resolutions]
+        if missing:
+            raise TreatmentPlanStateError(
+                'Decide qué hacer con los ítems ajustados a mano antes de aplicar.', 'review_required',
+                {'review': [{**self._brief(i), 'reason': pending[i.id]} for i in missing]})
+        add = [TreatmentItem.new(service_id=s.service.id, description=s.service.name, unit_price=s.service.price,
+                                 quantity=Decimal('1.00'), piece=s.finding.piece, surfaces=s.finding.surfaces,
+                                 finding_id=s.finding.id, finding_key=s.finding.key, source=SOURCE_SUGGESTED)
+               for s in outcome.add]
+        plan.apply_sync(evaluation_id=target, add=add, remove_ids=[i.id for i in outcome.remove],
+                        resolutions=resolutions)
+        self.repository.save(plan)
+        return plan

@@ -1,0 +1,166 @@
+"""Servicio predeterminado por condición del odontograma y sugerencias del plan (PB-ODO-003, parte 2). Puro.
+
+Reglas aisladas aquí: qué condiciones admiten servicio (provisional, como el catálogo clínico), cómo se validan las
+reglas de una clínica, cómo se proponen ítems desde los hallazgos y cómo se calcula la sincronización con una
+evaluación enmendada. Nada depende de Django ni de otros módulos.
+"""
+from dataclasses import dataclass
+from decimal import Decimal
+from uuid import UUID
+
+from modules.dentistry.domain.odontogram_catalog import BY_CODE, SURFACE_ORDER
+
+# Condiciones de estado: se registran en el odontograma pero no indican un servicio (provisional).
+UNTREATABLE = frozenset({'healthy', 'missing'})
+MAX_ALTERNATIVES = 10
+
+# Motivos por los que un hallazgo no genera ítem
+NO_DEFAULT, SERVICE_INACTIVE, STATE_ONLY = 'no_default', 'service_inactive', 'state_only'
+# Motivos de revisión en la sincronización
+FINDING_REMOVED = 'finding_removed'
+SOURCE_MANUAL, SOURCE_SUGGESTED = 'manual', 'suggested'
+KEEP, REMOVE = 'keep', 'remove'
+
+
+class ServiceDefaultsValidationError(Exception):
+    def __init__(self, errors: dict):
+        self.errors = errors
+        super().__init__(errors)
+
+
+def clean_surfaces(surfaces) -> str:
+    """Superficies como texto ordenado y sin repetir (misma forma que usa el plan)."""
+    return ''.join(sorted({c for c in (surfaces or '') if c in SURFACE_ORDER}, key=SURFACE_ORDER.__getitem__))
+
+
+def finding_key(piece: int, condition: str, surfaces) -> str:
+    """Clave natural del hallazgo: sobrevive a las enmiendas de la evaluación (que copian filas con id nuevo)."""
+    return f'{piece}|{condition}|{clean_surfaces(surfaces)}'
+
+
+@dataclass(frozen=True)
+class FindingRef:
+    id: UUID
+    piece: int
+    condition: str
+    surfaces: str = ''
+
+    @property
+    def key(self) -> str:
+        return finding_key(self.piece, self.condition, self.surfaces)
+
+
+@dataclass(frozen=True)
+class ServiceRef:
+    id: UUID
+    name: str
+    price: Decimal
+    active: bool = True
+
+
+@dataclass(frozen=True)
+class Rule:
+    condition: str
+    default_service_id: UUID | None = None
+    alternative_ids: tuple[UUID, ...] = ()
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    finding: FindingRef
+    service: ServiceRef
+    alternatives: tuple[ServiceRef, ...] = ()
+
+
+@dataclass(frozen=True)
+class Unplanned:
+    finding: FindingRef
+    reason: str
+
+
+def validate_rules(rules: list[Rule], services: dict[UUID, ServiceRef]) -> list[dict]:
+    """Errores por regla (lista paralela, `{}` si es válida). `services` solo trae lo que existe en la empresa."""
+    errors: list[dict] = []
+    seen: set[str] = set()
+    for rule in rules:
+        problems: dict[str, list[str]] = {}
+        if rule.condition not in BY_CODE:
+            problems['condition'] = ['La condición no existe en el odontograma.']
+        elif rule.condition in UNTREATABLE:
+            problems['condition'] = ['Es un estado sin indicación de servicio.']
+        elif rule.condition in seen:
+            problems['condition'] = ['La condición está repetida.']
+        seen.add(rule.condition)
+        if len(rule.alternative_ids) > MAX_ALTERNATIVES:
+            problems['alternative_service_ids'] = [f'Máximo {MAX_ALTERNATIVES} alternativas.']
+        elif len(set(rule.alternative_ids)) != len(rule.alternative_ids) or (
+                rule.default_service_id and rule.default_service_id in rule.alternative_ids):
+            problems['alternative_service_ids'] = ['Las alternativas no pueden repetirse ni incluir el predeterminado.']
+        if rule.default_service_id and not _usable(services.get(rule.default_service_id)):
+            problems['default_service_id'] = ['El servicio no existe o está inactivo.']
+        if 'alternative_service_ids' not in problems and any(
+                not _usable(services.get(service_id)) for service_id in rule.alternative_ids):
+            problems['alternative_service_ids'] = ['Alguna alternativa no existe o está inactiva.']
+        errors.append(problems)
+    return errors
+
+
+def _usable(service: ServiceRef | None) -> bool:
+    return service is not None and service.active
+
+
+def suggest(findings, rules: dict[str, Rule], services: dict[UUID, ServiceRef]):
+    """Un ítem por hallazgo con servicio predeterminado activo; el resto se informa como «sin servicio»."""
+    suggestions: list[Suggestion] = []
+    unplanned: list[Unplanned] = []
+    for finding in findings:
+        if finding.condition in UNTREATABLE:
+            unplanned.append(Unplanned(finding, STATE_ONLY))
+            continue
+        rule = rules.get(finding.condition)
+        if rule is None or rule.default_service_id is None:
+            unplanned.append(Unplanned(finding, NO_DEFAULT))
+            continue
+        service = services.get(rule.default_service_id)
+        if not _usable(service):
+            unplanned.append(Unplanned(finding, SERVICE_INACTIVE))
+            continue
+        alternatives = tuple(s for s in (services.get(i) for i in rule.alternative_ids) if _usable(s))
+        suggestions.append(Suggestion(finding, service, alternatives))
+    return suggestions, unplanned
+
+
+@dataclass(frozen=True)
+class SyncPlan:
+    add: tuple[Suggestion, ...] = ()
+    remove: tuple = ()  # ítems del plan (TreatmentItem)
+    review: tuple = ()  # (ítem, motivo)
+    unplanned: tuple[Unplanned, ...] = ()
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.add or self.remove or self.review)
+
+
+def compute_sync(items, findings, rules: dict[str, Rule], services: dict[UUID, ServiceRef],
+                 dismissed) -> SyncPlan:
+    """Diferencia entre los ítems sugeridos del plan y los hallazgos vigentes (por clave natural).
+
+    Los ítems heredados de una versión anterior nunca se tocan. Un ítem sugerido cuyo hallazgo desapareció se retira
+    si no tuvo ajuste manual; si lo tuvo, pasa a revisión.
+    """
+    findings = list(findings)
+    suggestions, unplanned = suggest(findings, rules, services)
+    current = {f.key for f in findings}
+    present = {i.finding_key for i in items if i.finding_key}
+    dismissed = set(dismissed)
+    add = tuple(s for s in suggestions if s.finding.key not in present and s.finding.key not in dismissed)
+    remove, review = [], []
+    for item in items:
+        if item.inherited or item.source != SOURCE_SUGGESTED or not item.finding_key or item.finding_key in current:
+            continue
+        if item.adjusted:
+            review.append((item, FINDING_REMOVED))
+        else:
+            remove.append(item)
+    return SyncPlan(add, tuple(remove), tuple(review), tuple(unplanned))
