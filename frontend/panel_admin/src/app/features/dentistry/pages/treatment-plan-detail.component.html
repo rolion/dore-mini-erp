@@ -118,7 +118,7 @@
   </div>
 
   <dialog #dialog class="appointment-dialog" aria-labelledby="plan-dialog-title">
-    <form class="p-3" (ngSubmit)="submitDialog()" novalidate>
+    <form class="p-3" (submit)="$event.preventDefault(); submitDialog()" novalidate>
       <h4 id="plan-dialog-title">{{ ('DENTISTRY.PLANS.DLG_TITULO_' + dialogKind.replace('-', '_').toUpperCase()) | translate }}</h4>
       <p class="alert alert-info" role="status">{{ ('DENTISTRY.PLANS.DLG_AVISO_' + dialogKind.replace('-', '_').toUpperCase()) | translate }}</p>
       @if (needsReason) {

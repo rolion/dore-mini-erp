@@ -82,6 +82,22 @@ describe('TreatmentPlanDetailComponent', () => {
     expect(text).toContain('Completar');
   });
 
+  it('completes an item when the dialog form is submitted from the DOM, without a native page submit', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    spyOn(dialog, 'showModal');
+    spyOn(dialog, 'close');
+    component.openDialog('complete-item', component.plan?.items[1]);
+    fixture.detectChanges();
+    const event = new Event('submit', { cancelable: true });
+    (dialog.querySelector('form') as HTMLFormElement).dispatchEvent(event);
+    expect(event.defaultPrevented).toBeTrue();
+    const req = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/treatment-plans/p1/items/i2/complete/'));
+    req.flush(plan({ items: [item({ id: 'i1' }), item({ id: 'i2', clinical_status: 'completed', allowed_actions: [] })] }));
+    expect(component.plan?.items[1].clinical_status).toBe('completed');
+  });
+
   it('cancels an item only with a reason and refreshes the plan from the server response (AC-08)', () => {
     const fixture = create();
     const component = fixture.componentInstance;

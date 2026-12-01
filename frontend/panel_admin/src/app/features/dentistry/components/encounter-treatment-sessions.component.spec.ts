@@ -53,6 +53,16 @@ describe('EncounterTreatmentSessionsComponent', () => {
     expect(element.querySelector('button')).toBeNull();
   });
 
+  it('registers the session when the form is submitted from the DOM, without a native page submit', () => {
+    const fixture = create();
+    fixture.componentInstance.select(ACCEPTED);
+    fixture.detectChanges();
+    const event = new Event('submit', { cancelable: true });
+    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(event);
+    expect(event.defaultPrevented).toBeTrue();
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/encounters/e1/sessions/'));
+  });
+
   it('shows the conflict message and refreshes when the item is no longer accepted', () => {
     const fixture = create();
     fixture.componentInstance.select(ACCEPTED);

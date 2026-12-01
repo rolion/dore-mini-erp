@@ -117,5 +117,7 @@ Ver `docs/adr/ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-
 
 **Revisión visual (2026-12-01, a pedido del usuario, app local con datos de prueba):** lista, formulario y detalle revisados en escritorio (800 px) y móvil (375 px). El detalle muestra aceptación, avance y cobro en columnas separadas agrupadas por fase y pasa a tarjetas en móvil; submenú «Planes de tratamiento» visible. Ajustes hechos: badge de estado del encabezado (`fs-6`) y total de la lista sin plural fijo («Total: N»). No verificado visualmente: panel «Registrar sesión» en el detalle de la atención (requiere una cita real de Agenda), modo oscuro propio de la plantilla y 1440 px.
 
+**Defecto encontrado por el usuario en la prueba manual (2026-12-01) y corregido:** los formularios del diálogo del detalle y del panel de sesiones usaban `(ngSubmit)` sin `FormsModule`/`[formGroup]`, por lo que el envío era nativo (recargaba la página sin llamar a la API) y «Completar»/«Registrar sesión» no hacían nada. Ahora usan `(submit)` con `preventDefault`; las pruebas nuevas disparan el `submit` real del DOM (las anteriores llamaban al método y no lo detectaban). Verificado en el navegador: «Ítem completado», avance «Completado» y sin botones.
+
 ## Publicación
 PR listo para aprobación humana (no se mergea). Cambio sensible: base de datos (migración aditiva `0008`) con ADR `ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-y-sesiones`.

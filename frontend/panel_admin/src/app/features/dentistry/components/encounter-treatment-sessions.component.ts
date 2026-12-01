@@ -42,7 +42,7 @@ import { TreatmentPlansApiService } from '../services/treatment-plans-api.servic
             </small>
           }
           @if (selected?.item_id === item.item_id) {
-            <form class="mt-2" (ngSubmit)="register()" novalidate>
+            <form class="mt-2" (submit)="$event.preventDefault(); register()" novalidate>
               <label [for]="'note-' + item.item_id">{{ 'DENTISTRY.PLANS.NOTA_SESION' | translate }}</label>
               <textarea [id]="'note-' + item.item_id" class="form-control" rows="2" [maxlength]="notesMax" [formControl]="notes"></textarea>
               <div class="d-flex gap-2 mt-2">
