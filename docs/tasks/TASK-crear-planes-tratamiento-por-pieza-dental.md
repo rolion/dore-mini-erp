@@ -92,7 +92,14 @@ Ver `docs/adr/ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-
 `docs/plans/PLAN-2026-12-01-crear-planes-tratamiento-por-pieza-dental.md` (v1, COMPLETO).
 
 ## Implementación
-_Pendiente_
+**Backend (hecho).** Dominio `dentistry/domain/treatment_plan.py` (INV-01..08, estado clínico derivado), modelos y migración aditiva `0008_treatment_plans`, repositorio, casos de uso `application/treatment_plans.py` (crear/editar/confirmar/cancelar/revisión/generar proforma/sesiones/cierres) y API `/api/dentistry/treatment-plans/…`, `patients/<id>/treatment-plans/`, `encounters/<id>/treatment-items|sessions/`. Cobertura: `test_treatment_plan_domain.py` (11) y `test_treatment_plan_api.py` (21, con 3 de concurrencia) cubren AC-01..AC-10; suites `dentistry`+`agenda`+`receivables` 292 OK; `test_boundaries` OK; `ruff`/`flake8` sin avisos en lo nuevo.
+
+**Desviaciones respecto al plan.**
+- Generar proforma: si la última versión de la proforma es un borrador, se le añaden las líneas (no existe el 409 `proforma_draft_open` del plan: el borrador abierto es el destino); si es la presentada, se crea la nueva versión.
+- El listado muestra la versión más reciente por número; `accepted_count` se calcula con una instantánea por número.
+- Orden canónico de superficies del catálogo (D antes que O): el texto de pieza de la proforma queda `16-DO`.
+
+**Frontend:** en curso (ver commits de la rama).
 
 ## Review
 _Pendiente_
