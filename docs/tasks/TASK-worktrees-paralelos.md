@@ -68,4 +68,6 @@ Nota Windows: en PowerShell `bash` abre WSL; usar Git Bash o `python scripts\wor
 Un hallazgo Low, no bloqueante: [REV-2026-12-01-worktrees-paralelos-01](../reviews/REV-2026-12-01-worktrees-paralelos-01.md) (la sección "Files affected" del PLAN v1 no listaba `CLAUDE.md`, `frontend/panel_admin/.gitignore`, `scripts/worktree.sh` ni el propio archivo del plan, todos de un commit anterior y ya justificados en `## Implementación`).
 
 ## Publicación
-Rama lista para revisión humana; sin merge.
+Rama lista para revisión humana; sin merge. Quality Gate PASS (ver `## Review`). `git status` limpio, diff acotado al plan, sin secretos.
+
+**Pendiente de `delivery-publish`:** completar la descripción del PR #149 (`## Summary`, `## Testing`, `## Review`, `## Known limitations`) vía `gh pr edit` — no se pudo porque `gh` no está autenticado en esta sesión (`gh auth status` → "You are not logged into any GitHub hosts"). Este TASK tiene toda la evidencia; falta trasladarla al PR.
