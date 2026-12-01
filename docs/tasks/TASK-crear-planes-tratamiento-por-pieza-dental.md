@@ -1,6 +1,6 @@
 # TASK-crear-planes-tratamiento-por-pieza-dental: Planes de tratamiento por pieza dental (PB-ODO-003)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-crear-planes-tratamiento-por-pieza-dental
@@ -15,6 +15,7 @@
 | 2026-12-01 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE, diseño requerido; 4 decisiones de negocio respondidas | delivery-start |
 | 2026-12-01 | PLANNING → ENGINEERING | Plan v1 READY y PR abierto | delivery-start |
 | 2026-12-01 | ENGINEERING → REVIEW | Implementación y pruebas completas | delivery-build |
+| 2026-12-01 | REVIEW → PUBLISH | Quality Gate PASS (sin hallazgos bloqueantes) | delivery-publish |
 
 ## Investigación
 
@@ -107,7 +108,12 @@ Ver `docs/adr/ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-
 **Deuda.** Sin revisión visual en navegador (claro/oscuro, 390/1440 px); sin E2E (Playwright no instalado); select FDI en vez de odontograma.
 
 ## Review
-_Pendiente_
+**Quality Gate (subagente aislado, 2026-12-01): PASS** sin hallazgos Critical/High/Medium.
+- Backend: `dentistry`+`agenda`+`receivables` 292 OK; `test_boundaries` 8 OK; `makemigrations --check` sin cambios; `ruff`/`flake8`/`bandit` limpios en lo nuevo.
+- Frontend: Karma 1999/1999; `ng lint` limpio; `i18n:check` 2838 claves, 0 faltantes; `ng build` OK; `npm audit` ejecutado (dependencias de la plantilla, sin triage).
+- No realizado: revisión visual en navegador (claro/oscuro, 390/1440 px), E2E (Playwright no instalado, el plan lo declara NO), cobertura medida, mypy.
+- Observaciones Low (sin REV, ya declaradas): control al ejecutar y no al agendar (PLAN, límite conocido); sin medición de cobertura; desviaciones menores del plan documentadas en Implementación.
+- Suite completa de backend: no confirmada por el gate; la corrió el autor aparte (ver Publicación).
 
 ## Publicación
-_Pendiente_
+PR listo para aprobación humana (no se mergea). Cambio sensible: base de datos (migración aditiva `0008`) con ADR `ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-y-sesiones`.
