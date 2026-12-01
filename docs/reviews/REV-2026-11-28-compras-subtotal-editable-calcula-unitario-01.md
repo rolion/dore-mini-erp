@@ -1,6 +1,6 @@
 # REV-2026-11-28-compras-subtotal-editable-calcula-unitario-01: Subtotal fuera de rango no marca inválido el precio calculado
 
-**Status:** Fixed (pendiente de reverificación por el Quality Gate)
+**Status:** Closed (corregido y verificado en el Quality Gate ciclo 2, 2026-12-01)
 **Severity:** Medium
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1)

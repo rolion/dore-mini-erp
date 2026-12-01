@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
@@ -82,6 +82,11 @@ docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1, CO
 - REV-2026-11-28-compras-subtotal-editable-calcula-unitario-01 (Medium, IMPLEMENTATION): resultado fuera de rango no se marca inválido; el precio conserva el valor anterior.
 - REV-2026-11-28-compras-subtotal-editable-calcula-unitario-02 (Low, IMPLEMENTATION): con precio inválido el subtotal conserva el valor previo en vez de vaciarse.
 Ninguno es Critical/High; quedan abiertos como limitaciones conocidas.
+
+**Ciclo 2 (2026-12-01): PASS.** Tras fusionar `main` y corregir REV-01 (`deriveUnitPrice`): `modules.purchases` 434 OK con PostgreSQL; frontend purchases 267 OK; lint, `i18n:check`, build, `makemigrations --check` y bandit OK; ruff/flake8 sin avisos nuevos. Suite completa de backend: 2660 tests con 45 errores de infraestructura (TransactionTestCase/concurrencia en `receivables` y `sales`) causados por un `worktree.sh setup` del propio revisor que corrió a la vez y contaminó la BD de pruebas; re-ejecutados solos, `receivables` (73) y `sales` (485) pasan, y en el ciclo 1 la suite completa dio 2638 OK. `npm audit`: 8 vulnerabilidades preexistentes (el diff no toca dependencias). Prueba manual en la app real en escritorio claro: correcta, incluido REV-01. **No verificado:** móvil (≈390 px), tema oscuro, suite completa de frontend.
+- REV-01 cerrado.
+- REV-02 (Low) sigue abierto a propósito.
+- REV-2026-12-01-compras-subtotal-editable-calcula-unitario-03 (Low, nuevo): tras un overflow, si la entrada pasa a inválida se muestra un mensaje de overflow obsoleto; cosmético, el guardado sigue bloqueado.
 
 ## Publicación
 PR #146 listo para aprobación humana (no se mergea). Tarea con migración de base de datos (ampliar `unit_price` a 4 decimales); no hay ADR.
