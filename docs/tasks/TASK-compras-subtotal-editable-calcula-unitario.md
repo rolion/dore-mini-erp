@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario

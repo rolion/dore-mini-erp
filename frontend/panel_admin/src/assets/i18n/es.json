@@ -1791,6 +1791,7 @@
       "LA_CANTIDAD_DEBE_SER_UN": "La cantidad debe ser un entero mayor a cero.",
       "EL_PRECIO_DEBE_SER_CERO": "El precio debe ser cero o mayor (hasta 4 decimales).",
       "EL_SUBTOTAL_DEBE_SER_CERO": "El subtotal debe ser cero o mayor (hasta 2 decimales).",
+      "EL_PRECIO_CALCULADO_EXCEDE_EL": "El precio calculado excede el máximo permitido: revisa la cantidad o el subtotal.",
       "SELECCIONA_UN_PROVEEDOR_ACTIVO": "Selecciona un proveedor activo.",
       "LA_FECHA_DE_COMPRA_ES": "La fecha de compra es obligatoria.",
       "LAS_NOTAS_NO_PUEDEN_SUPERAR": "Las notas no pueden superar {{p0}} caracteres.",

@@ -242,6 +242,9 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
     const server = field === 'subtotal' ? undefined : this.serverItems[index]?.[field];
     if (server) return server;
     const line = this.items.at(index);
+    if (field === 'unitPrice' && line.controls.unitPrice.errors?.['overflow']) {
+      return tr('PURCHASES.PURCHASE_FORM.EL_PRECIO_CALCULADO_EXCEDE_EL');
+    }
     const control = line.controls[field === 'productId' ? 'product' : field];
     if (!(control.invalid && (control.touched || control.dirty))) return '';
     switch (field) {
@@ -349,15 +352,31 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
         unitPrice.setValue('', { emitEvent: false });
         return;
       }
-      this.setDerived(unitPrice, unitPriceFromSubtotal(quantity.value, value));
+      this.deriveUnitPrice(line, quantity.value, value);
     });
     quantity.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
       if (this.anchors.get(line) === 'subtotal') {
-        if (subtotal.value.trim()) this.setDerived(unitPrice, unitPriceFromSubtotal(value, subtotal.value));
+        if (subtotal.value.trim()) this.deriveUnitPrice(line, value, subtotal.value);
       } else if (unitPrice.value.trim()) {
         this.setDerived(subtotal, lineSubtotal(value, unitPrice.value));
       }
     });
+  }
+
+  /**
+   * Calcula el precio unitario desde cantidad y subtotal. Con datos válidos pero un resultado que excede el máximo,
+   * el precio queda vacío y marcado inválido (la línea no se puede guardar con un precio que no corresponde al subtotal).
+   */
+  private deriveUnitPrice(line: LineGroup, quantity: string, subtotal: string): void {
+    const unitPrice = line.controls.unitPrice;
+    const price = unitPriceFromSubtotal(quantity, subtotal);
+    if (price === null && isValidQuantity(quantity) && isValidSubtotal(subtotal)) {
+      unitPrice.setValue('', { emitEvent: false });
+      unitPrice.setErrors({ ...unitPrice.errors, overflow: true });
+      unitPrice.markAsTouched();
+      return;
+    }
+    this.setDerived(unitPrice, price);
   }
 
   /** Escribe el valor calculado sin disparar de nuevo el cálculo inverso; si no se puede calcular, no toca el campo. */

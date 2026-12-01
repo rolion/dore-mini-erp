@@ -1791,6 +1791,7 @@
       "LA_CANTIDAD_DEBE_SER_UN": "The quantity must be a whole number greater than zero.",
       "EL_PRECIO_DEBE_SER_CERO": "The price must be zero or greater (up to 4 decimals).",
       "EL_SUBTOTAL_DEBE_SER_CERO": "The subtotal must be zero or greater (up to 2 decimals).",
+      "EL_PRECIO_CALCULADO_EXCEDE_EL": "The calculated price exceeds the maximum allowed: check the quantity or the subtotal.",
       "SELECCIONA_UN_PROVEEDOR_ACTIVO": "Select an active supplier.",
       "LA_FECHA_DE_COMPRA_ES": "The purchase date is required.",
       "LAS_NOTAS_NO_PUEDEN_SUPERAR": "The notes cannot exceed {{p0}} characters.",

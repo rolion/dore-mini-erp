@@ -1,6 +1,6 @@
 # REV-2026-11-28-compras-subtotal-editable-calcula-unitario-01: Subtotal fuera de rango no marca inválido el precio calculado
 
-**Status:** Open
+**Status:** Fixed (pendiente de reverificación por el Quality Gate)
 **Severity:** Medium
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1)
@@ -21,3 +21,7 @@ Ejemplo: cantidad 0.001 y subtotal 9999999999.99 (válido, 2 decimales) -> el pr
 - `purchase-form.component.ts` `watchLine`/`setDerived`: `if (value === null) return;`
 - `purchase-amounts.ts` `unitPriceFromSubtotal`: `if (price > MONEY_MAX_CENTS * 100n) return null;` (indistinguible de los demás `null`).
 - `purchase-amounts.spec.ts`: `expect(unitPriceFromSubtotal('0.001', '9999999999.99')).toBeNull();` sin prueba de componente.
+
+
+## Resolución
+`deriveUnitPrice` en `purchase-form.component.ts`: con cantidad y subtotal válidos y resultado fuera de rango, el precio unitario queda vacío con error `overflow` (mensaje propio es/en/pt) y el formulario no se puede guardar; al corregir la cantidad o el subtotal se recalcula. Prueba de componente añadida.
