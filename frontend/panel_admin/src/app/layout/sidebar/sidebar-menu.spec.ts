@@ -22,7 +22,11 @@ describe('Sidebar menu (routes.json)', () => {
     expect(crm.submenu.map((item) => item.path)).toEqual([
       '/pocketbiz/crm/customers', '/pocketbiz/crm/leads', '/pocketbiz/crm/opportunities', '/pocketbiz/crm/board', '/pocketbiz/crm/tasks', '/pocketbiz/crm/inbox',
     ]); // PB-CRM-001, PB-CRM-004, PB-CRM-003, PB-CRM-005, PB-CRM-012
-    expect(dentistry.submenu.map((item) => item.path)).toEqual(['/pocketbiz/dentistry/patients']);
+    expect(dentistry.submenu.map((item) => item.path)).toEqual([
+      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/reports/receivable', '/pocketbiz/dentistry/reports/paid',
+    ]);
+    expect(dentistry.submenu.slice(2).every((item) => item.module === 'receivables')).toBeTrue();
     expect(visibleRoutes(routes, new Set(['customers'])).some((route) => route.module === 'dentistry')).toBeFalse();
     expect(visibleRoutes(routes, new Set(['customers', 'dentistry'])).some((route) => route.module === 'dentistry')).toBeTrue();
     expect(agenda.module).toBe('agenda');
@@ -44,6 +48,8 @@ describe('Sidebar menu (routes.json)', () => {
     expect(purchases.submenu.map((item) => item.path)).toEqual([
       '/pocketbiz/purchases',
       '/pocketbiz/purchases/suppliers',
+      '/pocketbiz/purchases/reports/paid',
+      '/pocketbiz/purchases/reports/payable',
       '/pocketbiz/purchases/settings',
     ]);
     expect(purchases.submenu[0].title).toBe('MENUITEMS.PURCHASES.LIST.PURCHASES');
@@ -65,8 +71,8 @@ describe('Sidebar menu (routes.json)', () => {
     expect(visibleRoutes(routes, new Set(['customers', 'accounting']), true).some((route) => route.title === 'MENUITEMS.ACCOUNTING.TEXT')).toBeTrue();
     expect(accounting.submenu.map((item) => item.path)).toEqual([
       '/pocketbiz/accounting/accounts', '/pocketbiz/accounting/journal', '/pocketbiz/accounting/balances', '/pocketbiz/accounting/cash-flow',
-      '/pocketbiz/accounting/income-expense', '/pocketbiz/accounting/settings',
-    ]); // Cuentas, Movimientos, Saldos, Flujo de dinero, Ingresos y egresos, Configuración (AC-09)
+      '/pocketbiz/accounting/income-expense', '/pocketbiz/accounting/balance-sheet', '/pocketbiz/accounting/settings',
+    ]); // Cuentas, Movimientos, Saldos, Flujo de dinero, Ingresos y egresos, Balance general, Configuración (AC-09, AC-10)
     expect(settings.module).toBeUndefined();
     expect(settings.submenu.map((item) => item.path)).toEqual(['/pocketbiz/settings/modules', '/pocketbiz/settings/integrations/whatsapp']);
     expect(dashboard.path).toBe('/pocketbiz/dashboard/main');
@@ -85,7 +91,7 @@ describe('Sidebar menu (routes.json)', () => {
     expect(orders.title).toBe('MENUITEMS.SALES.TEXT');
     expect(orders.icon).toBe('shopping-cart');
     expect(orders.class).toBe('menu-toggle');
-    expect(orders.submenu.map((item) => item.path)).toEqual(['/pocketbiz/sales/orders', '/pocketbiz/sales/import', '/pocketbiz/sales/settings']);
+    expect(orders.submenu.map((item) => item.path)).toEqual(['/pocketbiz/sales/orders', '/pocketbiz/sales/reports/income', '/pocketbiz/sales/reports/receivable', '/pocketbiz/sales/import', '/pocketbiz/sales/settings']);
     const salesFor = (isAdmin: boolean) => visibleRoutes(routes, new Set(['sales']), isAdmin).find((route) => route.module === 'sales')!;
     expect(salesFor(true).submenu.map((item) => item.path)).toContain('/pocketbiz/sales/import');
     expect(salesFor(false).submenu.map((item) => item.path)).not.toContain('/pocketbiz/sales/import');
@@ -107,7 +113,7 @@ describe('Sidebar menu (routes.json)', () => {
 
   it('has a translation in en, es and pt for every menu title (AC-09)', () => {
     const titles = routes.flatMap((route) => [route.title, ...route.submenu.map((item) => item.title)]);
-    expect(titles.length).toBe(56); // PB-CRM-016 suma WhatsApp; PB-CRM-004 suma Prospectos y Oportunidades; PB-CRM-005, Por contactar; PB-CRM-012, Bandeja
+    expect(titles.length).toBe(64); // PB-CRM-016 suma WhatsApp; PB-CRM-004 suma Prospectos y Oportunidades; PB-CRM-005, Por contactar; PB-CRM-012, Bandeja
 
     for (const [lang, dictionary] of [['en', en], ['es', es], ['pt', pt]] as const) {
       for (const title of titles) {
