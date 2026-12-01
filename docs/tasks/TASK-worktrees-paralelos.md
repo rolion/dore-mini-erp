@@ -1,5 +1,5 @@
 # TASK-worktrees-paralelos — Entorno aislado por worktree y QA Gate como agente
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-worktrees-paralelos
@@ -12,6 +12,7 @@
 | 2026-12-01 | PUBLISH → ENGINEERING → PUBLISH | Agregar el QA Gate como subagente definido (`qa-gate`) | conversación con el usuario |
 | 2026-12-01 | PUBLISH → PLANNING → ENGINEERING | Quality Gate FAIL (sin PLAN, teardown real sin verificar, H3–H8): PLAN v1 con AC-01…AC-11 | qa-gate + usuario |
 | 2026-12-01 | ENGINEERING → REVIEW | PLAN v1 implementado (AC-01…AC-11), verificado contra PostgreSQL real, suite backend completa (2658 tests) OK | delivery-build |
+| 2026-12-01 | REVIEW → PUBLISH | Quality Gate (`qa-gate`) PASS, con un hallazgo Low no bloqueante (REV-2026-12-01-worktrees-paralelos-01) | qa-gate |
 
 ## Investigación
 ### Requerimiento
@@ -60,8 +61,11 @@ Verificado en un repo de prueba con dos worktrees (slots 1 y 2, `.env`, proxy, `
 - **AC-09/AC-10**: revisión de `qa-gate.md` y `delivery-publish/SKILL.md` (ver Implementación).
 - **AC-11**: `git check-ignore -v` confirma `.claude/worktrees/` y `scripts/__pycache__/` ignorados por el `.gitignore` nuevo; `bandit -r scripts` → 0 High (solo 4 Low preexistentes de `subprocess`); `ruff check` y `flake8` sobre `scripts/worktree_env.py` → sin avisos.
 
-Pendiente: una corrida del flujo `delivery-*` completa con `qa-gate` (en curso: esta misma task la ejerce al continuar a `delivery-publish`).
 Nota Windows: en PowerShell `bash` abre WSL; usar Git Bash o `python scripts\worktree_env.py setup` con el venv activo.
+
+### Quality Gate (`qa-gate`)
+**Veredicto: PASS.** Tests backend (acotado a `shared`), lint (`ruff`, `flake8`), seguridad (`bandit`, 0 High), `.gitignore` nuevo, AC-01/AC-02/AC-03/AC-04/AC-07/AC-08/AC-09/AC-10/AC-11 verificados por el gate; AC-05 y AC-06 aceptados sobre la evidencia ya registrada arriba (el gate no tiene permiso para `teardown` destructivo ni pudo simular EOF bajo el clasificador de permisos de su sesión). Revisión visual: no aplica (el diff no toca `frontend/panel_admin/src`).
+Un hallazgo Low, no bloqueante: [REV-2026-12-01-worktrees-paralelos-01](../reviews/REV-2026-12-01-worktrees-paralelos-01.md) (la sección "Files affected" del PLAN v1 no listaba `CLAUDE.md`, `frontend/panel_admin/.gitignore`, `scripts/worktree.sh` ni el propio archivo del plan, todos de un commit anterior y ya justificados en `## Implementación`).
 
 ## Publicación
 Rama lista para revisión humana; sin merge.
