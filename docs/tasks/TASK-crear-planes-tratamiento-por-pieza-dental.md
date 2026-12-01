@@ -4,7 +4,7 @@
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-crear-planes-tratamiento-por-pieza-dental
-**Pull Request:** _sin abrir todavía_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/150
 **Fuente:** https://trello.com/c/of6zeve7/10-pb-odo-003-crear-planes-de-tratamiento-por-pieza-dental
 **Specification readiness:** READY (decisiones de negocio resueltas con el usuario el 2026-12-01, ver Investigación)
 
