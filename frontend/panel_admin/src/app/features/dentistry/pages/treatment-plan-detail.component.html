@@ -18,7 +18,7 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-start gap-2">
           <div>
             <h2 class="mb-1"><strong>{{ p.number }}</strong> <small class="text-muted">v{{ p.version }}</small>
-              <span class="badge ms-2" [class]="tone(p.status)">{{ statusLabel(p.status) }}</span></h2>
+              <span class="badge fs-6 ms-2" [class]="tone(p.status)">{{ statusLabel(p.status) }}</span></h2>
             <p class="mb-0"><a [routerLink]="['/pocketbiz/dentistry/patients', p.customer_id]">{{ p.patient_name }}</a>
               · {{ p.professional?.name }} · {{ p.date }}</p>
           </div>

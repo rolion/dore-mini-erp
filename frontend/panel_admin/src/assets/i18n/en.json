@@ -984,7 +984,7 @@
       "ITEMS_ACEPTADOS": "{{accepted}} of {{total}} accepted",
       "SIN_PLANES": "There are no treatment plans yet. Create the first one from a patient's record.",
       "SIN_RESULTADOS": "No plan matches the filters.",
-      "TOTAL": "{{count}} plans",
+      "TOTAL": "Total: {{count}}",
       "ANTERIOR": "Previous",
       "SIGUIENTE": "Next",
       "PAGINA": "Page {{page}} of {{pages}}",
