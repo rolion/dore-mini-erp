@@ -1,0 +1,101 @@
+# TASK-crear-planes-tratamiento-por-pieza-dental: Planes de tratamiento por pieza dental (PB-ODO-003)
+
+**Etapa actual:** ENGINEERING
+**Veredicto de complejidad:** NEEDS_ARCHITECTURE
+**Diseño requerido:** SI
+**Rama:** task/TASK-crear-planes-tratamiento-por-pieza-dental
+**Pull Request:** _sin abrir todavía_
+**Fuente:** https://trello.com/c/of6zeve7/10-pb-odo-003-crear-planes-de-tratamiento-por-pieza-dental
+**Specification readiness:** READY (decisiones de negocio resueltas con el usuario el 2026-12-01, ver Investigación)
+
+## Historial de transiciones
+| Fecha (UTC) | Transición | Motivo | Origen |
+|---|---|---|---|
+| 2026-12-01 | (nuevo) → INVESTIGATION | Task creado desde tarjeta PB-ODO-003 | delivery-start |
+| 2026-12-01 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE, diseño requerido; 4 decisiones de negocio respondidas | delivery-start |
+| 2026-12-01 | PLANNING → ENGINEERING | Plan v1 READY y PR abierto | delivery-start |
+
+## Investigación
+
+### Requerimiento
+Fuente: tarjeta Trello PB-ODO-003 «Crear planes de tratamiento por pieza dental» (insumo, no Specification aprobada). Orden 10 de 16, prioridad P2. Dependencias: PB-ODO-002 (odontograma), PB-SRV-001 (servicios), PB-COT-002 (aceptación de proformas), todas ya en `main`; Agenda no bloquea. Alcance inicial: un consultorio por empresa; sin Sucursales ni reserva de sillón/sala/equipo.
+
+Historia: como odontólogo, planificar tratamientos por pieza y fase para organizar varias sesiones y vincular lo acordado con su proforma.
+
+Resumen fiel de la tarjeta:
+- **Vistas:** Odontología → Pacientes → Planes de tratamiento: listado, formulario y detalle; tabla por fase/pieza/procedimiento con enlaces a proforma y citas.
+- **Campos:** paciente, diagnóstico/evaluación de referencia, profesional responsable, fecha y versión; líneas con servicio, pieza/superficie si aplica, fase/orden, cantidad/sesiones previstas y observaciones clínicas. Estado clínico por ítem y vínculo estable a línea/versiones de proforma; aceptación comercial visible por separado.
+- **Acciones/validaciones:** crear/editar borrador y confirmar; generar/vincular proforma conservando la correspondencia entre ítems; un servicio general puede no exigir pieza; solo programar ejecución de ítems aceptados (una evaluación inicial puede agendarse sin plan); tratamientos adicionales generan revisión/adición vinculada y nueva propuesta sin modificar acuerdos anteriores; un ítem puede ejecutarse en varias citas sin duplicarse ni marcarse completo por la primera sesión; cancelar trabajo pendiente no elimina evolución ni resuelve pagos.
+- **UI:** columnas distintas para aceptación, avance clínico y situación de cobro; agrupar por fase; navegar a sesiones; al intentar ejecutar un ítem no aceptado, mostrar motivo y vínculo para resolver su aceptación.
+- **AC funcionales:** (1) dos tratamientos, uno aceptado y otro pendiente → solo se ejecuta el aceptado; (2) tratamiento de tres sesiones = un ítem y tres registros de atención; (3) agregar otro tratamiento mantiene versión original y proforma histórica.
+- Reglas transversales: módulos habilitados, empresa de sesión, permisos en UI/API (el backend manda); reutilizar componentes de PocketBiz; estados de carga/vacío/error/éxito; conservar datos ante fallos; evitar doble envío; teclado; confirmar acciones irreversibles.
+
+Decisiones de negocio respondidas por el usuario (2026-12-01):
+1. **Plan ↔ proforma:** el plan confirmado **genera** un borrador de proforma odontológica (una línea por ítem); cada ítem guarda el vínculo estable a su línea (por linaje entre versiones). La aceptación se sigue registrando en la proforma existente; el plan solo la muestra. No se «vincula» una proforma ya creada.
+2. **Sesiones:** dentro de una **atención en progreso** (PB-ODO-007) se registra «sesión realizada» contra un ítem aceptado; el ítem pasa a En curso y solo se marca Completado con una acción explícita.
+3. **Permisos/estados:** acceso clínico (`has_clinical_access`, V1); el profesional responsable se elige (no se infiere del usuario). Estados del ítem: Planificado → En curso → Completado, más Cancelado (con motivo, sin borrar evolución).
+4. **Pieza:** código FDI validado con el catálogo del odontograma y superficies opcionales; servicios generales sin pieza. A la proforma generada pasa como texto (≤20 caracteres, p. ej. `16-OD`).
+
+Decisiones tomadas por el agente (constan en ADR/PLAN, sin impacto de negocio abierto): situación de cobro mostrada como «con movimiento» desde `collected` de la línea (el detalle de pagos sigue en Cobros); Agenda no cambia (el control se aplica al registrar la sesión, no al agendar); cancelar el plan cancela de forma derivada sus ítems no completados.
+
+### Hechos encontrados
+- `backend/modules/dentistry/domain/proforma.py:155-192` — `DentalProforma` con estados `draft→presented→superseded`, líneas con `dental_piece` (≤20), `origin_line_id`, decisiones por línea y `collected`; `new_version()` (`:229`) copia líneas con `origin_line_id`.
+- `backend/modules/dentistry/application/proformas.py:47-110` — `DentalProformaService` (create/update/present/new_version/decide/rectify) con puertos `repository`, `services` (catálogo), `patients`, `professionals`; `_lines` congela nombre y precio desde `service_catalog`.
+- `backend/modules/dentistry/services.py:19-39` — fachada pública que arma `CommitmentSnapshot` por número (líneas con `lineage_id`, `decision`, `collected`); reutilizable dentro del módulo para resolver aceptación por linaje.
+- `backend/shared/domain/commitment.py:21-35,60-87` — `build_snapshots` calcula el linaje raíz de cada línea entre versiones.
+- `backend/modules/dentistry/infrastructure/proforma_models.py:5-103` — tablas `dentistry_proforma*`, contador por empresa `dentistry_proforma_counter`, libro de decisiones append-only.
+- `backend/modules/dentistry/domain/encounter.py:35-86` y `infrastructure/encounter_models.py:6-35` — `Encounter` (`in_progress|finished|cancelled`, única por cita); `application/encounters.py:32-140` `EncounterCommands` con bloqueo cita→atención.
+- `backend/modules/dentistry/infrastructure/evaluation_models.py:7-46` — `EvaluationModel` por paciente (`confirmed|draft`, enmiendas), hallazgos por pieza FDI y superficies.
+- `backend/modules/dentistry/domain/odontogram_catalog.py:20-86` — piezas FDI permanentes/temporales, superficies M/D/V/O|I/P|L y `valid_surfaces(piece)`.
+- `backend/modules/agenda/models.py:46-60` — `Appointment.treatment_item_id` reservado «para el futuro módulo de tratamientos», sin validar ni exponer.
+- `backend/modules/dentistry/api/urls.py:20-50` — rutas `/api/dentistry/…`; vistas con `required_modules` y `CompanyClinicalPermission`.
+- `backend/modules/receivables/domain/obligation.py:110-220` — `RenderedService`/«marcar prestado» es un hecho financiero propio de Cobros; esta tarea **no** lo toca.
+- `frontend/panel_admin/src/app/features/dentistry/dentistry.routes.ts:25-40` — rutas con `clinicalGuard`; páginas `patient-detail`, `encounter-detail`, `dental-proforma-detail` como referencias.
+- `frontend/panel_admin/src/app/layout/sidebar/menu-layout.ts:28-34` — menú de odontología; `docs/design/design-system.md` §5 (plantillas lista/formulario/detalle, detalle de atención clínica, selección de líneas y decisión).
+
+### Hipótesis / supuestos no confirmados
+- El catálogo del odontograma sigue marcado como pendiente de validación clínica (`PENDING_CLINICAL_VALIDATION`); las piezas y superficies del plan lo reutilizan tal cual.
+- Si una línea de la proforma generada se quita o altera en su borrador, el ítem pierde su correspondencia (se muestra «línea no encontrada»); se asume que el formulario de proforma conserva los ids de línea existentes (ya lo hace).
+- Se asume que un odontólogo solo agenda tratamientos de un plan confirmado; Agenda no lo exige hoy (ver Riesgos).
+
+### Módulos y dependencias relacionadas
+`dentistry` (nuevo agregado y casos de uso), `service_catalog` (congelar nombre/precio, ya dependencia), `personnel` (existencia del profesional, ya adaptador), `customers` (paciente activo, ya adaptador). Sin dependencias nuevas entre módulos. `agenda` y `receivables` no se modifican.
+
+### Implementaciones similares existentes
+`DentalProforma` (versionado, bloqueo de líneas heredadas, contador por empresa), `Encounter`/`EncounterCommands` (bloqueos, idempotencia), `Evaluation` (referencia clínica), plantillas de lista, formulario con líneas y detalle de atención/proforma del sistema de diseño.
+
+### Comportamiento actual
+No existe planificación de tratamientos: la proforma odontológica se arma a mano con piezas en texto libre y el ejecutar un tratamiento no deja registro clínico por ítem; las atenciones (PB-ODO-007) no registran qué se hizo.
+
+### Restricciones
+`CLAUDE.md`: `company_id` en toda consulta; dominio sin Django; estados por métodos del agregado; dinero en `Decimal`; migraciones nuevas (nunca editar aplicadas); sin texto hardcodeado (i18n es/en/pt); módulos solo por fachadas/adaptadores; no instalar dependencias sin avisar; una rama y un PR.
+
+### Riesgos identificados
+- Cruce de tres agregados del mismo módulo (plan, proforma, atención): orden de bloqueos plan → proforma → atención a documentar para evitar interbloqueos.
+- Correspondencia ítem↔línea frágil si la proforma se edita (mitigado: estado visible «línea no encontrada» y bloqueo de sesiones).
+- Agenda no impide agendar tratamientos no aceptados (control solo al ejecutar); posible expectativa de la tarjeta («solo programar…»), queda como límite conocido y tarea de seguimiento.
+- Situación de cobro limitada a «con movimiento» (booleano); el detalle por pagos requeriría lectura desde Cobros.
+
+### Veredicto de complejidad
+**NEEDS_ARCHITECTURE** — nuevo agregado clínico versionado con migración, integración con proformas y atenciones, reglas de aceptación y contrato API nuevo.
+
+### Diseño requerido
+**SI** — pantallas nuevas (listado, formulario con líneas agrupadas por fase, detalle con tres columnas de estado) y un panel de registro de sesión en la atención.
+
+## Diseño
+Ver `docs/design/DDR-crear-planes-tratamiento-por-pieza-dental-pantallas-planes.md`.
+
+## Arquitectura
+Ver `docs/adr/ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-y-sesiones.md`.
+
+## Plan
+`docs/plans/PLAN-2026-12-01-crear-planes-tratamiento-por-pieza-dental.md` (v1, COMPLETO).
+
+## Implementación
+_Pendiente_
+
+## Review
+_Pendiente_
+
+## Publicación
+_Pendiente_

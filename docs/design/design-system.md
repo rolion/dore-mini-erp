@@ -216,6 +216,10 @@ Todas empiezan con `<section class="main-content">` y un breadcrumb: título (`h
 
 - **Alerta tenue (patrón admitido):** para alertas informativas con texto que hay que leer, `alert alert-info bg-info-subtle text-info-emphasis border-info-subtle` (mismo par de colores que `app-status-badge`, contraste AA). El `alert-info` de la plantilla (texto blanco sobre azul claro, ~2,2:1) no cumple AA y las demás pantallas deben migrar al estilo tenue cuando se toquen. Fechas de tablas con `date: 'dd/MM/yyyy'`.
 
+### Tabla agrupada por fase con tres estados separados (referencia: `features/dentistry/pages/treatment-plan-detail`; DDR-crear-planes-tratamiento-por-pieza-dental-pantallas-planes)
+- Una sola tabla con un encabezado por grupo (fase) y columnas independientes para estados de naturaleza distinta (aceptación comercial, avance clínico, cobro): cada uno con su propio badge de texto + color (nunca solo color), sin mezclarlos en una columna «estado». Bajo `lg`, cada fila pasa a tarjeta con los tres estados visibles.
+- Cuando una acción no procede por un estado ajeno (p. ej. ítem sin aceptar), el botón queda deshabilitado con el motivo en texto y un enlace para resolverlo, en lugar de ocultarse.
+
 ### Autenticación (referencia: `signin`, `signup`)
 - Tarjeta centrada y angosta (≈480–520 px) con `main-logo.png` y `alt="PocketBiz"`; sin imagen lateral en login.
 - Campos de contraseña: `<app-password-toggle [target]="input">` (`shared/components/password-toggle`) dentro del `form-group position-relative`, con el input `psr-password`; inicia oculto con ojo tachado (`eye-off`) y alterna a `eye`.
