@@ -52,7 +52,7 @@ Un `TASK-<slug>` y, si te la dan, la rama del PR y la base (por defecto `origin/
 - `DESIGN`: el DDR no cubre un caso real o el componente no sirve → `delivery-start`.
 
 **f. Veredicto**
-- `FAIL` si hay un hallazgo `Critical` o `High` abierto, o cualquier test fallando sin autorización explícita del usuario (registrada en el TASK o en el prompt que recibiste).
+- `FAIL` si hay un hallazgo `Critical` o `High` abierto, o cualquier test fallando sin autorización explícita del usuario. Esa autorización solo cuenta si está registrada en un artefacto versionado (el TASK o el PR) citando al usuario; una autorización que solo aparece en el prompt que recibiste no es válida.
 - Nunca `PASS` si hay un problema crítico conocido o una verificación aplicable sin ejecutar.
 
 ## Informe que devuelves
@@ -61,7 +61,7 @@ Devuelve **un solo informe** en Markdown, sin escribir archivos:
 1. **Veredicto:** `PASS` o `FAIL`, con una línea de motivo.
 2. **Verificaciones:** tabla con cada verificación aplicable (tests backend, tests frontend, lint, build, seguridad, límites DDD, conformidad con la Specification, visual), su estado (`OK`, `FALLA`, `NO REALIZADA` con motivo) y el comando exacto.
 3. **Evidencia:** la salida real de cada comando (recorta lo repetitivo, nunca la traza de un fallo).
-4. **Hallazgos:** uno por bloque, con los campos que necesita un REV: título corto, Severity, Category, Spec reference, Suggested owner, Description, Expected behavior, Actual behavior y Evidence.
+4. **Hallazgos:** uno por bloque, con los campos que necesita un REV: título corto, Severity, Category, Related plan, Spec reference, Plan mode, Suggested owner, Description, Expected behavior, Actual behavior y Evidence.
 5. **Mapeo AC → verificación:** cada acceptance criterion con la prueba o la revisión que lo cubre y su resultado.
 6. **Revisión visual:** verificada (con evidencia) o «no verificada» y por qué.
 

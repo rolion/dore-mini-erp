@@ -23,9 +23,7 @@ Si el tipo `qa-gate` no está disponible, lanza un agente `general-purpose` indi
 No cambies el veredicto del informe. Si el informe da `PASS` pero una verificación aplicable figura sin evidencia o como «no realizada» sin motivo válido, trátalo como `FAIL` y vuelve a lanzar el gate o detente y repórtalo.
 
 ### 3. Registrar el resultado
-Por cada hallazgo del informe, crea el archivo de review con los campos que trae:
-
-Un archivo `docs/reviews/REV-<fecha>-<task-slug>-<seq>.md` por hallazgo (seq de 2 dígitos; calcula el siguiente listando solo `REV-<fecha>-<task-slug>-*.md`):
+Por cada hallazgo del informe, crea un archivo `docs/reviews/REV-<fecha>-<task-slug>-<seq>.md` con los campos que trae (seq de 2 dígitos; calcula el siguiente listando solo `REV-<fecha>-<task-slug>-*.md`):
 
 ```markdown
 # REV-<fecha>-<task-slug>-<seq>: <título corto>

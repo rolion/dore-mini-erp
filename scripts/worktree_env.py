@@ -14,6 +14,7 @@ Uso (desde el worktree, vía el wrapper que elige el Python del repo principal):
     bash scripts/worktree.sh teardown [--yes]
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ import re
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -30,6 +32,9 @@ BACKEND_BASE = 8000
 FRONTEND_BASE = 4200
 MAX_SLOTS = 99
 PG_MAX_NAME = 63
+LOCK_NAME = 'worktree-env-setup.lock'
+LOCK_STALE_SECONDS = 30
+LOCK_TIMEOUT_SECONDS = 10
 
 
 # ---------------------------------------------------------------- git / rutas
@@ -38,13 +43,44 @@ def git(*args, cwd):
     return subprocess.check_output(['git', *args], cwd=cwd, text=True).strip()
 
 
-def repo_roots(cwd):
-    """(raíz del worktree actual, raíz del repo principal)."""
-    top = Path(git('rev-parse', '--show-toplevel', cwd=cwd)).resolve()
+def git_dir(cwd):
+    """Directorio `.git` común a todos los worktrees (para el lock de slots)."""
     common = Path(git('rev-parse', '--git-common-dir', cwd=cwd))
     if not common.is_absolute():
         common = (Path(cwd) / common)
-    return top, common.resolve().parent
+    return common.resolve()
+
+
+def repo_roots(cwd):
+    """(raíz del worktree actual, raíz del repo principal)."""
+    top = Path(git('rev-parse', '--show-toplevel', cwd=cwd)).resolve()
+    return top, git_dir(cwd).parent
+
+
+@contextlib.contextmanager
+def setup_lock(cwd):
+    """Evita que dos `setup` concurrentes elijan el mismo slot (AC-02)."""
+    lock_path = git_dir(cwd) / LOCK_NAME
+    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
+    while True:
+        try:
+            os.close(os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except FileExistsError:
+            try:
+                stale = time.time() - lock_path.stat().st_mtime > LOCK_STALE_SECONDS
+            except FileNotFoundError:
+                continue
+            if stale:
+                lock_path.unlink(missing_ok=True)
+                continue
+            if time.monotonic() >= deadline:
+                sys.exit('No pude tomar el lock de setup: otro `setup` está en curso. Reintenta.')
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        lock_path.unlink(missing_ok=True)
 
 
 def worktree_paths(cwd):
@@ -113,7 +149,7 @@ def db_names(base_db, worktree_name):
     name = f'{base_db}_wt_{slug}'
     limit = PG_MAX_NAME - len('test_')
     if len(name) > limit:
-        digest = hashlib.sha1(slug.encode()).hexdigest()[:8]
+        digest = hashlib.sha1(slug.encode(), usedforsecurity=False).hexdigest()[:8]
         name = f'{name[:limit - 9]}_{digest}'
     return name, f'test_{name}'
 
@@ -181,6 +217,19 @@ def create_db(conn, name, template):
     return 'vacía'
 
 
+def redact(text, *urls):
+    """Reemplaza por `***` la URL y, si vienen por separado, host/usuario/contraseña (AC-03)."""
+    for url in urls:
+        if not url:
+            continue
+        text = text.replace(url, '***')
+        parts = urlsplit(url)
+        for secret in (parts.password, parts.username, parts.hostname):
+            if secret:
+                text = text.replace(secret, '***')
+    return text
+
+
 def drop_db(conn, name):
     from psycopg import errors, sql
     try:
@@ -223,7 +272,7 @@ def cmd_setup(args, cwd):
 
     base_db = db_from_url(main_url)
     dev_db, test_db = db_names(base_db, top.name)
-    slot = pick_slot(top, cwd)
+    worktree_url = with_db(main_url, dev_db)
 
     print(f'Preparando worktree {top.name} …')
     with connect_maintenance(main_url) as conn:
@@ -233,11 +282,13 @@ def cmd_setup(args, cwd):
             how = create_db(conn, dev_db, None if args.empty else base_db)
             print(f'  base {dev_db}: creada ({how})')
 
-    write_worktree_env(top / 'backend' / '.env', main_env, with_db(main_url, dev_db), test_db, slot)
-    proxy = {'/api': {'target': f'http://127.0.0.1:{BACKEND_BASE + slot}', 'secure': False}}
-    frontend_dir = top / 'frontend' / 'panel_admin'
-    if frontend_dir.is_dir():
-        (frontend_dir / 'proxy.worktree.json').write_text(json.dumps(proxy, indent=2) + '\n', encoding='utf-8')
+    with setup_lock(cwd):
+        slot = pick_slot(top, cwd)
+        write_worktree_env(top / 'backend' / '.env', main_env, worktree_url, test_db, slot)
+        proxy = {'/api': {'target': f'http://127.0.0.1:{BACKEND_BASE + slot}', 'secure': False}}
+        frontend_dir = top / 'frontend' / 'panel_admin'
+        if frontend_dir.is_dir():
+            (frontend_dir / 'proxy.worktree.json').write_text(json.dumps(proxy, indent=2) + '\n', encoding='utf-8')
 
     if not args.no_migrate:
         child_env = {k: v for k, v in os.environ.items() if k not in ('DATABASE_URL', 'TEST_DATABASE_NAME')}
@@ -245,8 +296,12 @@ def cmd_setup(args, cwd):
         result = subprocess.run([sys.executable, 'manage.py', 'migrate', '--noinput'],
                                 cwd=top / 'backend', env=child_env, capture_output=True, text=True)
         if result.returncode != 0:
-            print(result.stdout[-2000:], result.stderr[-2000:], sep='\n')
-            sys.exit('  migrate falló (ver arriba). El .env y la base quedaron creados; corrige y repite.')
+            output = redact(f'{result.stdout[-2000:]}\n{result.stderr[-2000:]}', worktree_url, main_url)
+            print(output)
+            sys.exit(
+                '  migrate falló (ver arriba, salida saneada). El .env y la base quedaron creados; '
+                'corrige y repite.'
+            )
         print('  migrate OK')
 
     warn_exported_env()
@@ -285,9 +340,15 @@ def cmd_teardown(args, cwd):
     if not targets:
         sys.exit('No encontré bases de worktree que borrar.')
     print('Se borrarán (sin vuelta atrás): ' + ', '.join(targets))
-    if not args.yes and input('¿Continuar? [s/N] ').strip().lower() not in ('s', 'si', 'sí', 'y', 'yes'):
-        print('Cancelado.')
-        return
+    if not args.yes:
+        try:
+            answer = input('¿Continuar? [s/N] ').strip().lower()
+        except EOFError:
+            print('Cancelado.')
+            return
+        if answer not in ('s', 'si', 'sí', 'y', 'yes'):
+            print('Cancelado.')
+            return
     with connect_maintenance(main_url) as conn:
         for name in targets:
             drop_db(conn, name)
@@ -296,6 +357,9 @@ def cmd_teardown(args, cwd):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(description='Entorno aislado (base, pruebas, puertos) por git worktree.')
     sub = parser.add_subparsers(dest='command', required=True)
     setup = sub.add_parser('setup', help='crea .env, base, puertos y migra (idempotente)')
