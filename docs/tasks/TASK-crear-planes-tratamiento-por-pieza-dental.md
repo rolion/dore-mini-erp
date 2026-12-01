@@ -1,6 +1,6 @@
 # TASK-crear-planes-tratamiento-por-pieza-dental: Planes de tratamiento por pieza dental (PB-ODO-003)
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-crear-planes-tratamiento-por-pieza-dental
@@ -14,6 +14,7 @@
 | 2026-12-01 | (nuevo) → INVESTIGATION | Task creado desde tarjeta PB-ODO-003 | delivery-start |
 | 2026-12-01 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE, diseño requerido; 4 decisiones de negocio respondidas | delivery-start |
 | 2026-12-01 | PLANNING → ENGINEERING | Plan v1 READY y PR abierto | delivery-start |
+| 2026-12-01 | ENGINEERING → REVIEW | Implementación y pruebas completas | delivery-build |
 
 ## Investigación
 
@@ -99,7 +100,11 @@ Ver `docs/adr/ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-
 - El listado muestra la versión más reciente por número; `accepted_count` se calcula con una instantánea por número.
 - Orden canónico de superficies del catálogo (D antes que O): el texto de pieza de la proforma queda `16-DO`.
 
-**Frontend:** en curso (ver commits de la rama).
+**Frontend (hecho, commit `c716f0e8`).** Modelos y servicio (`treatment-plans-api.service`), páginas `treatment-plan-list|form|detail`, componentes `patient-treatment-plans` y `encounter-treatment-sessions`, rutas con `clinicalGuard`, submenú «Planes de tratamiento» en `assets/data/routes.json` (módulo `services`, como exige la API) e i18n es/en/pt. Cubre UI-01..UI-05 y AC-04/05/11. Pantallas de referencia: movement-list, dental-proforma-form, encounter-detail y dental-proforma-detail; sin componentes nuevos en `shared/`. Verificación propia: lint limpio, `i18n:check` 0 faltantes, Karma 1999 OK, build OK.
+
+**Desviaciones del frontend.** La lista enlaza a Pacientes para «Nuevo plan» (la creación parte de la ficha, `?patientId=`); cobro mostrado como «Con/Sin movimiento» con enlace a Cobros; submenú atado a `services`.
+
+**Deuda.** Sin revisión visual en navegador (claro/oscuro, 390/1440 px); sin E2E (Playwright no instalado); select FDI en vez de odontograma.
 
 ## Review
 _Pendiente_
