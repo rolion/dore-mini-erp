@@ -11,7 +11,7 @@ NON_BUSINESS = {'accounts', 'modularity'}
 # Dependencias permitidas entre módulos de negocio, siempre y solo a través de `modules.<otro>.services`.
 ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     'accounting': {'receivables', 'sales'},
-    'agenda': {'personnel', 'customers', 'service_catalog'},
+    'agenda': {'accounting', 'personnel', 'customers', 'service_catalog'},
     'personnel': set(),
     'catalog': set(),
     'service_catalog': {'personnel'},
@@ -20,7 +20,7 @@ ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     'inventory': {'catalog', 'modularity'},
     'costing': {'inventory'},
     'customers': set(),
-    'dentistry': {'customers', 'service_catalog'},
+    'dentistry': {'agenda', 'customers', 'personnel', 'receivables', 'service_catalog'},
     'expenses': {'accounting'},
     'purchases': {'accounting', 'catalog', 'costing', 'inventory'},
     'sales': {'accounting', 'catalog', 'costing', 'customers', 'inventory', 'modularity'},
@@ -28,7 +28,9 @@ ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     # CRM: el listado compone Clientes, Ventas e Inventario por sus fachadas (ADR crm-listado-clientes); los tableros y etapas son propios.
     # Prospectos/oportunidades: conversión por la fachada de Clientes y vínculo a pedido por la de Ventas, solo desde
     # crm/infrastructure/adapters.py (ADR crm-prospectos-oportunidades-modelo-conversion-y-vinculos).
-    'crm': {'customers', 'sales', 'inventory'},
+    # Bandeja de WhatsApp (PB-CRM-012): conversaciones y envío por la fachada de Mensajería, solo desde adapters.py
+    # (ADR crm-bandeja-whatsapp-business-bandeja-en-crm-sobre-fachada-de-messaging).
+    'crm': {'customers', 'sales', 'inventory', 'messaging'},
     # Mensajería (WhatsApp): no depende de ningún módulo de negocio; otros la consumirán por su fachada (ADR messaging).
     'messaging': set(),
     # Importación de ventas: orquesta otros módulos solo por sus fachadas (ADR cargar-ventas-desde-archivo).

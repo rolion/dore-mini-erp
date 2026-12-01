@@ -1,6 +1,7 @@
 {
   "routes": [
     {
+      "id": "dashboard",
       "path": "/pocketbiz/dashboard/main",
       "title": "MENUITEMS.DASHBOARD.TEXT",
       "iconType": "feather",
@@ -13,6 +14,7 @@
       "module": "reporting"
     },
     {
+      "id": "catalog",
       "path": "",
       "title": "MENUITEMS.CATALOG.TEXT",
       "iconType": "feather",
@@ -49,6 +51,7 @@
       "module": "catalog"
     },
     {
+      "id": "customers",
       "path": "/pocketbiz/customers",
       "title": "MENUITEMS.CUSTOMER.TEXT",
       "iconType": "feather",
@@ -61,6 +64,7 @@
       "module": "customers"
     },
     {
+      "id": "crm",
       "path": "",
       "title": "MENUITEMS.CRM.TEXT",
       "iconType": "feather",
@@ -124,11 +128,23 @@
           "badge": "",
           "badgeClass": "",
           "submenu": []
+        },
+        {
+          "path": "/pocketbiz/crm/inbox",
+          "title": "MENUITEMS.CRM.LIST.INBOX",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
         }
       ],
       "module": "customers"
     },
     {
+      "id": "dentistry",
       "path": "",
       "title": "MENUITEMS.DENTISTRY.TEXT",
       "iconType": "feather",
@@ -149,10 +165,47 @@
           "badge": "",
           "badgeClass": "",
           "submenu": []
+        },
+        {
+          "path": "/pocketbiz/dentistry/appointments",
+          "title": "MENUITEMS.DENTISTRY.APPOINTMENTS",
+          "module": "agenda",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/dentistry/reports/receivable",
+          "title": "MENUITEMS.DENTISTRY.RECEIVABLE_REPORT",
+          "module": "receivables",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/dentistry/reports/paid",
+          "title": "MENUITEMS.DENTISTRY.PAID_REPORT",
+          "module": "receivables",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
         }
       ]
     },
     {
+      "id": "sales",
       "path": "",
       "title": "MENUITEMS.SALES.TEXT",
       "iconType": "feather",
@@ -165,6 +218,28 @@
         {
           "path": "/pocketbiz/sales/orders",
           "title": "MENUITEMS.SALES.LIST.ORDERS",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/sales/reports/income",
+          "title": "MENUITEMS.SALES.LIST.INCOME_REPORT",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/sales/reports/receivable",
+          "title": "MENUITEMS.SALES.LIST.RECEIVABLE_REPORT",
           "iconType": "",
           "icon": "",
           "class": "ml-menu",
@@ -200,6 +275,7 @@
       "module": "sales"
     },
     {
+      "id": "expenses",
       "path": "",
       "title": "MENUITEMS.EXPENSES.TEXT",
       "iconType": "feather",
@@ -246,6 +322,7 @@
       "module": "expenses"
     },
     {
+      "id": "reports",
       "path": "/pocketbiz/reports",
       "title": "MENUITEMS.REPORTS.TEXT",
       "iconType": "feather",
@@ -258,6 +335,7 @@
       "module": "reporting"
     },
     {
+      "id": "purchases",
       "path": "",
       "title": "MENUITEMS.PURCHASES.TEXT",
       "iconType": "feather",
@@ -290,6 +368,28 @@
           "submenu": []
         },
         {
+          "path": "/pocketbiz/purchases/reports/paid",
+          "title": "MENUITEMS.PURCHASES.LIST.PAID_REPORT",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/purchases/reports/payable",
+          "title": "MENUITEMS.PURCHASES.LIST.PAYABLE_REPORT",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
           "path": "/pocketbiz/purchases/settings",
           "title": "MENUITEMS.PURCHASES.LIST.SETTINGS",
           "iconType": "",
@@ -304,6 +404,7 @@
       "module": "purchases"
     },
     {
+      "id": "inventory",
       "path": "",
       "title": "MENUITEMS.INVENTORY.TEXT",
       "iconType": "feather",
@@ -395,6 +496,7 @@
       "module": "inventory"
     },
     {
+      "id": "accounting",
       "path": "",
       "title": "MENUITEMS.ACCOUNTING.TEXT",
       "adminOnly": true,
@@ -461,6 +563,17 @@
           "submenu": []
         },
         {
+          "path": "/pocketbiz/accounting/balance-sheet",
+          "title": "MENUITEMS.ACCOUNTING.LIST.BALANCE_SHEET",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
           "path": "/pocketbiz/accounting/settings",
           "title": "MENUITEMS.ACCOUNTING.LIST.SETTINGS",
           "iconType": "",
@@ -475,6 +588,7 @@
       "module": "accounting"
     },
     {
+      "id": "settings",
       "path": "",
       "title": "MENUITEMS.SETTINGS.TEXT",
       "iconType": "feather",
@@ -510,6 +624,7 @@
       ]
     },
     {
+      "id": "agenda",
       "path": "",
       "title": "MENUITEMS.AGENDA.TEXT",
       "iconType": "feather",
@@ -545,6 +660,7 @@
       ]
     },
     {
+      "id": "personnel",
       "path": "",
       "title": "MENUITEMS.PERSONNEL.TEXT",
       "iconType": "feather",
@@ -580,6 +696,7 @@
       ]
     },
     {
+      "id": "quotations",
       "path": "",
       "title": "MENUITEMS.QUOTATIONS.TEXT",
       "iconType": "feather",
@@ -604,6 +721,7 @@
       ]
     },
     {
+      "id": "receivables",
       "path": "",
       "title": "MENUITEMS.RECEIVABLES.TEXT",
       "iconType": "feather",

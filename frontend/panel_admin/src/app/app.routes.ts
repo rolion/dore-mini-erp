@@ -6,6 +6,7 @@ import { moduleGuard } from './core/guard/module.guard';
 import { unsavedChangesGuard } from './core/guard/unsaved-changes.guard';
 import { Page404Component } from './authentication/page404/page404.component';
 import { LEGACY_REDIRECTS } from './core/routing/legacy-redirects';
+import { clinicalGuard } from './features/dentistry/clinical.guard';
 import { personnelAdminGuard } from './features/personnel/personnel.routes';
 
 export const APP_ROUTE: Route[] = [
@@ -105,6 +106,24 @@ export const APP_ROUTE: Route[] = [
                 loadComponent: () => import('./features/receivables/pages/commitment-detail.component').then(m => m.CommitmentDetailComponent),
             },
             {
+                path: 'dentistry/reports/receivable',
+                canActivate: [moduleGuard, clinicalGuard],
+                data: { module: 'dentistry', report: 'dental-receivable' },
+                loadComponent: () =>
+                    import('./shared/components/document-report/document-report.component').then(
+                        (m) => m.DocumentReportComponent
+                    ),
+            },
+            {
+                path: 'dentistry/reports/paid',
+                canActivate: [moduleGuard, clinicalGuard],
+                data: { module: 'dentistry', report: 'dental-paid' },
+                loadComponent: () =>
+                    import('./shared/components/document-report/document-report.component').then(
+                        (m) => m.DocumentReportComponent
+                    ),
+            },
+            {
                 path: 'dentistry',
                 canActivate: [moduleGuard],
                 data: { module: 'dentistry' },
@@ -161,6 +180,12 @@ export const APP_ROUTE: Route[] = [
                 canActivate: [moduleGuard],
                 data: { module: 'accounting' },
                 loadComponent: () => import('./features/accounting/pages/income-expense/income-expense.component').then(m => m.IncomeExpenseComponent),
+            },
+            {
+                path: 'accounting/balance-sheet',
+                canActivate: [moduleGuard],
+                data: { module: 'accounting' },
+                loadComponent: () => import('./features/accounting/pages/balance-sheet/balance-sheet.component').then(m => m.BalanceSheetComponent),
             },
             {
                 path: 'accounting/entries',
@@ -250,11 +275,36 @@ export const APP_ROUTE: Route[] = [
                     import('./features/crm/crm.routes').then((m) => m.CRM_TASKS_ROUTE),
             },
             {
+                path: 'crm/inbox',
+                canActivate: [moduleGuard],
+                data: { module: 'customers' },
+                loadChildren: () =>
+                    import('./features/crm/crm.routes').then((m) => m.CRM_INBOX_ROUTE),
+            },
+            {
                 path: 'sales/orders',
                 canActivate: [moduleGuard],
                 data: { module: 'sales' },
                 loadChildren: () =>
                     import('./features/sales/sales.routes').then((m) => m.SALES_ORDERS_ROUTE),
+            },
+            {
+                path: 'sales/reports/income',
+                canActivate: [moduleGuard],
+                data: { module: 'sales', report: 'paid' },
+                loadComponent: () =>
+                    import('./shared/components/document-report/document-report.component').then(
+                        (m) => m.DocumentReportComponent
+                    ),
+            },
+            {
+                path: 'sales/reports/receivable',
+                canActivate: [moduleGuard],
+                data: { module: 'sales', report: 'receivable' },
+                loadComponent: () =>
+                    import('./shared/components/document-report/document-report.component').then(
+                        (m) => m.DocumentReportComponent
+                    ),
             },
             {
                 // Importar ventas (asistente e historial): bajo Ventas; el servidor exige rol admin.
@@ -295,6 +345,24 @@ export const APP_ROUTE: Route[] = [
                 loadComponent: () =>
                     import('./features/settings/pages/coming-soon/coming-soon.component').then(
                         (m) => m.ComingSoonComponent
+                    ),
+            },
+            {
+                path: 'purchases/reports/paid',
+                canActivate: [moduleGuard],
+                data: { module: 'purchases', report: 'purchases-paid' },
+                loadComponent: () =>
+                    import('./shared/components/document-report/document-report.component').then(
+                        (m) => m.DocumentReportComponent
+                    ),
+            },
+            {
+                path: 'purchases/reports/payable',
+                canActivate: [moduleGuard],
+                data: { module: 'purchases', report: 'purchases-payable' },
+                loadComponent: () =>
+                    import('./shared/components/document-report/document-report.component').then(
+                        (m) => m.DocumentReportComponent
                     ),
             },
             {
