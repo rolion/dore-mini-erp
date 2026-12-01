@@ -1,5 +1,5 @@
-# TASK-worktrees-paralelos — Entorno aislado por worktree para tasks en paralelo
-**Etapa actual:** PUBLISH
+# TASK-worktrees-paralelos — Entorno aislado por worktree y QA Gate como agente
+**Etapa actual:** ENGINEERING
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-worktrees-paralelos
@@ -9,6 +9,8 @@
 | Fecha (UTC) | Transición | Motivo | Origen |
 |---|---|---|---|
 | 2026-12-01 | (nuevo) → ENGINEERING → PUBLISH | Preparar el repo para correr varias cards de Trello a la vez con agentes | conversación con el usuario |
+| 2026-12-01 | PUBLISH → ENGINEERING → PUBLISH | Agregar el QA Gate como subagente definido (`qa-gate`) | conversación con el usuario |
+| 2026-12-01 | PUBLISH → PLANNING → ENGINEERING | Quality Gate FAIL (sin PLAN, teardown real sin verificar, H3–H8): PLAN v1 con AC-01…AC-11 | qa-gate + usuario |
 
 ## Investigación
 ### Requerimiento
@@ -21,6 +23,9 @@ Trabajar varias tareas en paralelo (una sesión o agente por card, cada una en s
 ### Veredicto
 NEEDS_PLAN — herramientas de desarrollo y documentación; sin cambios de producto, migraciones ni dependencias.
 
+## Plan
+[PLAN-2026-12-01-worktrees-paralelos.md](../plans/PLAN-2026-12-01-worktrees-paralelos.md) (v1, COMPACTO, READY). Incluye la corrección de los hallazgos H2–H8 del primer Quality Gate.
+
 ## Implementación
 - `scripts/worktree.sh` (wrapper: usa el Python de `backend/.venv` del repo principal) y `scripts/worktree_env.py` con `setup | status | teardown`.
   - `setup` (idempotente): `.env` del worktree derivado del principal con `DATABASE_URL` → `<base>_wt_<worktree>` (clonada con `TEMPLATE`; vacía si la principal tiene conexiones o con `--empty`), `TEST_DATABASE_NAME=test_<esa base>`, `WORKTREE_SLOT/BACKEND_PORT/FRONTEND_PORT` (primer slot libre, 8000+N / 4200+N), `frontend/panel_admin/proxy.worktree.json`, `migrate`. No imprime credenciales; advierte si el shell exporta `DATABASE_URL`/`TEST_DATABASE_NAME`.
@@ -29,9 +34,11 @@ NEEDS_PLAN — herramientas de desarrollo y documentación; sin cambios de produ
 - `CLAUDE.md`: sección «Worktrees (trabajo en paralelo)» y excepción en la regla de `.env` (correr el script sí, abrir el archivo no).
 - `delivery-publish`: la revisión visual usa los puertos del worktree.
 - `frontend/panel_admin/.gitignore`: `/proxy.worktree.json`.
+- `.claude/agents/qa-gate.md`: el Quality Gate pasa de un prompt armado al vuelo para un agente `general-purpose` a un subagente definido y versionado, con los criterios a–f de `delivery-publish`, la preparación del worktree, un formato de informe fijo y `disallowedTools: Edit, Write, NotebookEdit, Agent` (no puede editar archivos ni delegar). `delivery-publish` lo lanza con un prompt corto (sin resumir criterios ni pasar contexto), crea los REV desde el informe y no cambia su veredicto. Se puede invocar a mano con `@agent-qa-gate TASK-<slug>`.
 
 ## Review
-Verificado en un repo de prueba con dos worktrees (slots 1 y 2, `.env`, proxy, `status --all`, guardas del repo principal) con la conexión a PostgreSQL simulada. **Pendiente de verificar contra PostgreSQL real** (creación con `TEMPLATE`, `migrate`, `teardown`) en la máquina del usuario.
+Verificado en un repo de prueba con dos worktrees (slots 1 y 2, `.env`, proxy, `status --all`, guardas del repo principal). En la máquina del usuario, contra PostgreSQL real: `setup` creó `doredb_wt_worktrees_paralelos` clonada de `doredb` y `migrate` OK (slot 1, puertos 8001/4201). Pendiente: `teardown` contra PostgreSQL real y una corrida del flujo `delivery-*` completa con `qa-gate`.
+Nota Windows: en PowerShell `bash` abre WSL; usar Git Bash o `python scripts\worktree_env.py setup` con el venv activo.
 
 ## Publicación
 Rama lista para revisión humana; sin merge.
