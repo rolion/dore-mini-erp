@@ -206,6 +206,38 @@ describe('PurchaseFormComponent', () => {
       expect(price.invalid).toBeFalse();
     });
 
+    it('clears the subtotal when the typed unit price is invalid or incomplete (REV-02)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      type('line-price', 0, '16');
+      expect(fieldValues(0).subtotal).toBe('80.00');
+      type('line-price', 0, '1.55555');
+      expect(fieldValues(0).subtotal).toBe('');
+      type('line-price', 0, '1.');
+      expect(fieldValues(0).subtotal).toBe('');
+      type('line-price', 0, '2');
+      expect(fieldValues(0).subtotal).toBe('10.00');
+    });
+
+    it('drops the out-of-range message once the quantity or subtotal is no longer valid (REV-03)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '0.001');
+      type('line-subtotal', 0, '9999999999.99');
+      const price = component.items.at(0).controls.unitPrice;
+      expect(price.errors?.['overflow']).toBeTrue();
+      type('line-quantity', 0, '0');
+      expect(price.errors?.['overflow']).toBeUndefined();
+      expect(price.invalid).toBeTrue();
+      expect(q('[data-testid="line-price-error"]')?.textContent).not.toContain('excede');
+      type('line-quantity', 0, '0.001');
+      expect(price.errors?.['overflow']).toBeTrue();
+      type('line-subtotal', 0, '9999999999.999');
+      expect(price.errors?.['overflow']).toBeUndefined();
+      expect(q('[data-testid="line-price-error"]')?.textContent).not.toContain('excede');
+    });
+
     it('rejects a subtotal with more than two decimals and never sends it to the API (AC-05)', () => {
       component.addLine(FLOUR, '5', '');
       fixture.detectChanges();

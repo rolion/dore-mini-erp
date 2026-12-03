@@ -340,7 +340,8 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
     const { quantity, unitPrice, subtotal } = line.controls;
     unitPrice.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((price) => {
       this.anchors.set(line, 'price');
-      if (!price.trim()) {
+      // Precio vacío o inválido: el subtotal no puede salir de él, así que se vacía en vez de quedar desfasado.
+      if (!price.trim() || !isValidPrice(price)) {
         subtotal.setValue('', { emitEvent: false });
         return;
       }
@@ -366,6 +367,7 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   /**
    * Calcula el precio unitario desde cantidad y subtotal. Con datos válidos pero un resultado que excede el máximo,
    * el precio queda vacío y marcado inválido (la línea no se puede guardar con un precio que no corresponde al subtotal).
+   * Si después la cantidad o el subtotal dejan de ser válidos, el aviso de máximo se retira (REV-03).
    */
   private deriveUnitPrice(line: LineGroup, quantity: string, subtotal: string): void {
     const unitPrice = line.controls.unitPrice;
@@ -374,6 +376,11 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
       unitPrice.setValue('', { emitEvent: false });
       unitPrice.setErrors({ ...unitPrice.errors, overflow: true });
       unitPrice.markAsTouched();
+      return;
+    }
+    if (price === null && unitPrice.errors?.['overflow']) {
+      // La entrada dejó de ser válida: el aviso de «excede el máximo» ya no es la causa; se revalida el precio vacío.
+      unitPrice.updateValueAndValidity({ emitEvent: false });
       return;
     }
     this.setDerived(unitPrice, price);

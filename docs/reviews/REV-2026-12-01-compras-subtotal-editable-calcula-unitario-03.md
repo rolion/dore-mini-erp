@@ -1,6 +1,6 @@
 # REV-2026-12-01-compras-subtotal-editable-calcula-unitario-03: Mensaje de precio fuera de rango obsoleto
 
-**Status:** Open
+**Status:** Fixed (pendiente de reverificación por el Quality Gate)
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1)
@@ -19,3 +19,6 @@ Mensaje desactualizado hasta que se escribe de nuevo un valor válido. El precio
 
 ## Evidence
 Lectura de `purchase-form.component.ts` (`deriveUnitPrice`, `lineError`); inferido del código, no reproducido en el navegador.
+
+## Resolución
+`deriveUnitPrice`: si el precio no se puede calcular por entrada inválida y el campo tenía el error `overflow`, se revalida el precio vacío y el aviso de «excede el máximo» desaparece (queda el error de precio requerido). Prueba de componente añadida.

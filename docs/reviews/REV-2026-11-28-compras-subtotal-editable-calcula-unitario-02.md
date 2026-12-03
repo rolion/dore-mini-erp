@@ -1,6 +1,6 @@
 # REV-2026-11-28-compras-subtotal-editable-calcula-unitario-02: Subtotal desactualizado cuando el precio escrito es inválido o incompleto
 
-**Status:** Open
+**Status:** Fixed (pendiente de reverificación por el Quality Gate)
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1)
@@ -20,3 +20,6 @@ El subtotal queda obsoleto mientras el precio está inválido (el error en líne
 ## Evidence
 - `purchase-form.component.ts` `watchLine`: `this.setDerived(subtotal, lineSubtotal(quantity.value, price));` con `setDerived` ignorando `null`.
 - Sugerencia: aclarar en la Specification si es el comportamiento deseado o vaciar/invalidar el campo derivado.
+
+## Resolución
+Al escribir un precio vacío o inválido (p. ej. `1.` o `1.55555`), el subtotal se vacía en vez de conservar el valor previo (`watchLine`, `purchase-form.component.ts`). Prueba de componente añadida.
