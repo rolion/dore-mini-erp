@@ -4,6 +4,7 @@ import { TestBed, ComponentFixture, fakeAsync, tick } from '@angular/core/testin
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { DentistryApiService } from '../services/dentistry-api.service';
+import { TreatmentPlansApiService } from '../services/treatment-plans-api.service';
 import { PatientDetailComponent } from './patient-detail.component';
 import { makePatient, EMPTY_HISTORY } from '../testing/patient-fixtures';
 import { Patient } from '../models/patient';
@@ -22,6 +23,7 @@ describe('PatientDetailComponent', () => {
     api.get.and.returnValue(of(patient)); api.history.and.returnValue(of(EMPTY_HISTORY));
     await TestBed.configureTestingModule({ imports: [PatientDetailComponent], providers: [...provideTestTranslations(), provideRouter([]),
       { provide: DentistryApiService, useValue: api },
+      { provide: TreatmentPlansApiService, useValue: { forPatient: () => of({ count: 0, next: null, previous: null, results: [] }) } },
       { provide: EncountersApiService, useValue: { forPatient: () => of({ count: 0, next: null, previous: null, results: [] }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c-1' }), queryParamMap: convertToParamMap(query) } } },
     ] }).compileComponents();
