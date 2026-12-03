@@ -35,6 +35,8 @@ export class ServiceDefaultsComponent implements OnInit, HasUnsavedChanges {
 
   readonly conditionLabel = conditionLabel;
   readonly rows = new FormArray<RuleGroup>([]);
+  /** Raíz del formulario: sin directiva en el <form>, (ngSubmit) no se dispara y el navegador recarga la página. */
+  readonly form = new FormGroup({ rows: this.rows });
 
   conditions: ConditionRule[] = [];
   services: CatalogService[] = [];
@@ -43,6 +45,8 @@ export class ServiceDefaultsComponent implements OnInit, HasUnsavedChanges {
   error = '';
   success = '';
   rowErrors: Record<string, string>[] = [];
+  /** Opciones por fila, calculadas una vez: un arreglo nuevo en cada ciclo hace que ng-select pierda el clic. */
+  rowOptions: ServiceOption[][] = [];
 
   ngOnInit(): void {
     this.load();
@@ -54,7 +58,7 @@ export class ServiceDefaultsComponent implements OnInit, HasUnsavedChanges {
     let pending = 2;
     const done = () => { if (--pending === 0) this.loading = false; };
     fetchAll(page => this.servicesApi.list({ active: true, pageSize: 100, page })).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: services => { this.services = services; done(); },
+      .subscribe({ next: services => { this.services = services; this.buildOptions(); done(); },
         error: () => { this.error = tr('DENTISTRY.PLANS.CFG_ERR_CARGA'); done(); } });
     this.api.get().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => { this.conditions = data.conditions; this.fill(); done(); },
@@ -75,7 +79,18 @@ export class ServiceDefaultsComponent implements OnInit, HasUnsavedChanges {
     this.rows.clear();
     for (const rule of this.conditions) this.rows.push(this.newRow(rule));
     this.rowErrors = [];
+    this.buildOptions();
     this.rows.markAsPristine();
+  }
+
+  private buildOptions(): void {
+    this.rowOptions = this.conditions.map((_, index) => this.options(index));
+  }
+
+  /** Clase de la insignia: el catálogo puede traer colores ya «-subtle» (p. ej. fractura). */
+  badgeClass(color: string): string {
+    const base = (color || 'secondary').replace(/-subtle$/, '');
+    return `badge bg-${base}-subtle text-${base}-emphasis`;
   }
 
   hasUnsavedChanges(): boolean {

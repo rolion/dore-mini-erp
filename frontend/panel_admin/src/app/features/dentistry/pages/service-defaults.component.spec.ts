@@ -48,6 +48,31 @@ describe('ServiceDefaultsComponent', () => {
       condition: 'caries', default_service_id: 's1', alternative_service_ids: ['s2'] });
   });
 
+  it('keeps the same option list between change detections so a click on an option selects it (regression)', () => {
+    const fixture = create();
+    const before = fixture.componentInstance.rowOptions[1];
+    fixture.detectChanges();
+    expect(fixture.componentInstance.rowOptions[1]).toBe(before);
+    expect(before.map(option => option.label)).toEqual(['Resina', 'Endodoncia']);
+  });
+
+  it('saves through the form submit instead of letting the browser reload the page (regression)', () => {
+    const fixture = create();
+    const form = (fixture.nativeElement as HTMLElement).querySelector('form') as HTMLFormElement;
+    const event = new Event('submit', { cancelable: true });
+    form.dispatchEvent(event);
+    expect(event.defaultPrevented).toBeTrue();
+    http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/dentistry/service-defaults/')).flush(DATA);
+    expect(fixture.componentInstance.success).toContain('guardada');
+  });
+
+  it('shows the badge of a condition whose catalog color is already subtle', () => {
+    const fixture = create({ conditions: [rule({ condition: 'fracture', name: 'Fractura', abbr: 'FRA', color: 'danger-subtle' })] });
+    const badge = (fixture.nativeElement as HTMLElement).querySelector('th .badge');
+    expect(badge?.className).toBe('badge bg-danger-subtle text-danger-emphasis');
+    expect(badge?.textContent?.trim()).toBe('FRA');
+  });
+
   it('saves only the treatable conditions, without the default among the alternatives (AC-01)', () => {
     const fixture = create();
     const component = fixture.componentInstance;

@@ -18,7 +18,7 @@
         @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
         @if (rows.dirty && !saving) { <p class="alert alert-info" role="status">{{ 'DENTISTRY.PLANS.SIN_GUARDAR' | translate }}</p> }
         @if (!loading && conditions.length) {
-          <form (ngSubmit)="save()" novalidate>
+          <form [formGroup]="form" (ngSubmit)="save()" novalidate>
             <div class="table-responsive">
               <table class="table align-middle">
                 <thead><tr>
@@ -30,21 +30,21 @@
                   @for (rule of conditions; track rule.condition; let i = $index) {
                     <tr [formGroup]="rows.at(i)">
                       <th scope="row">
-                        <span class="badge bg-{{ rule.color }}-subtle text-{{ rule.color }}-emphasis">{{ rule.abbr }}</span>
+                        <span [class]="badgeClass(rule.color)">{{ rule.abbr }}</span>
                         {{ conditionLabel(rule.condition) }}
                       </th>
                       @if (!rule.treatable) {
                         <td colspan="2" class="text-muted">{{ 'DENTISTRY.PLANS.CFG_SIN_SERVICIO' | translate }}</td>
                       } @else {
                         <td>
-                          <ng-select [labelForId]="'cfg-default-' + rule.condition" formControlName="default_service_id" [items]="options(i)"
+                          <ng-select [labelForId]="'cfg-default-' + rule.condition" formControlName="default_service_id" [items]="rowOptions[i]"
                             bindLabel="label" bindValue="id" [placeholder]="'DENTISTRY.PLANS.CFG_NINGUNO' | translate"
                             [attr.aria-label]="'DENTISTRY.PLANS.CFG_PREDETERMINADO_DE' | translate: { name: conditionLabel(rule.condition) }"></ng-select>
                           @if (rowErrors[i]?.['default_service_id']) { <small class="form-text text-danger">{{ rowErrors[i]['default_service_id'] }}</small> }
                           @if (hasInactive(i)) { <small class="form-text text-warning-emphasis d-block">{{ 'DENTISTRY.PLANS.CFG_CAMBIAR_INACTIVO' | translate }}</small> }
                         </td>
                         <td>
-                          <ng-select [labelForId]="'cfg-alt-' + rule.condition" formControlName="alternative_service_ids" [items]="options(i)"
+                          <ng-select [labelForId]="'cfg-alt-' + rule.condition" formControlName="alternative_service_ids" [items]="rowOptions[i]"
                             bindLabel="label" bindValue="id" [multiple]="true" [placeholder]="'DENTISTRY.PLANS.CFG_NINGUNA' | translate"
                             [attr.aria-label]="'DENTISTRY.PLANS.CFG_ALTERNATIVAS_DE' | translate: { name: conditionLabel(rule.condition) }"></ng-select>
                           @if (rowErrors[i]?.['alternative_service_ids']) { <small class="form-text text-danger">{{ rowErrors[i]['alternative_service_ids'] }}</small> }
@@ -56,7 +56,7 @@
               </table>
             </div>
             <div class="d-flex gap-2 mt-3">
-              <button type="submit" class="btn btn-primary" [disabled]="saving">{{ (saving ? 'DENTISTRY.PLANS.GUARDANDO' : 'DENTISTRY.PLANS.GUARDAR') | translate }}</button>
+              <button type="submit" class="btn btn-primary" [disabled]="saving">{{ (saving ? 'DENTISTRY.PLANS.GUARDANDO' : 'COMMON.GUARDAR') | translate }}</button>
               <a class="btn btn-light" routerLink="/pocketbiz/dentistry/treatment-plans">{{ 'DENTISTRY.PLANS.VOLVER' | translate }}</a>
             </div>
           </form>
