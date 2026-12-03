@@ -99,6 +99,18 @@
           "submenu": []
         },
         {
+          "path": "/pocketbiz/dentistry/diagnoses",
+          "title": "MENUITEMS.DENTISTRY.DIAGNOSES",
+          "module": "services",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
           "path": "/pocketbiz/dentistry/appointments",
           "title": "MENUITEMS.DENTISTRY.APPOINTMENTS",
           "module": "agenda",

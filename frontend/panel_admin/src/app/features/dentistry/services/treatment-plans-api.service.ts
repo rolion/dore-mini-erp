@@ -15,7 +15,7 @@ function firstMessage(value: unknown): string {
 
 const FIELD_ERRORS = ['piece', 'surfaces', 'service_id', 'phase', 'quantity', 'planned_sessions', 'professional_id',
   'evaluation_id', 'id', 'observations', 'notes', 'items', 'reason', 'date', 'detail', 'finding_id', 'resolutions',
-  'condition', 'default_service_id', 'alternative_service_ids'];
+  'condition', 'default_service_id', 'alternative_service_ids', 'diagnosis'];
 
 function fieldMessage(field: string, value: unknown): string {
   if (!FIELD_ERRORS.includes(field)) return firstMessage(value);

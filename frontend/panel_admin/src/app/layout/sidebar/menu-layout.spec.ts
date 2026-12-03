@@ -42,10 +42,11 @@ describe('arrangeRoutes (menu por tipo de empresa)', () => {
     expect(ids(arranged)).not.toContain('quotations');
     const dentistry = arranged.find((item) => item.id === 'dentistry');
     expect(dentistry?.submenu.map((item) => item.path)).toEqual([
-      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/diagnoses',
+      '/pocketbiz/dentistry/appointments',
       '/pocketbiz/dentistry/reports/receivable', '/pocketbiz/dentistry/reports/paid', '/pocketbiz/quotations/proformas',
     ]);
-    expect(dentistry?.submenu[5].title).toBe('MENUITEMS.DENTISTRY.BUDGETS');
+    expect(dentistry?.submenu[6].title).toBe('MENUITEMS.DENTISTRY.BUDGETS');
     expect(ids(arranged).slice(0, 4)).toEqual(['dashboard', 'catalog', 'customers', 'dentistry']);
   });
 
@@ -53,7 +54,8 @@ describe('arrangeRoutes (menu por tipo de empresa)', () => {
     const enabled = new Set([...everyModule].filter((module) => module !== 'quotations'));
     const arranged = arrangeRoutes(visibleRoutes(routes, enabled), 'odontologia');
     expect(arranged.find((item) => item.id === 'dentistry')?.submenu.map((item) => item.path)).toEqual([
-      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/diagnoses',
+      '/pocketbiz/dentistry/appointments',
       '/pocketbiz/dentistry/reports/receivable', '/pocketbiz/dentistry/reports/paid',
     ]);
   });

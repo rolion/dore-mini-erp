@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -17,6 +17,7 @@
 | 2026-12-01 | REVIEW → PUBLISH | Quality Gate: PASS con 2 hallazgos Low abiertos (REV-01 visual, REV-02 lint heredado) | delivery-publish |
 | 2026-12-03 | PUBLISH → INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | Ampliación pedida por el usuario dentro del mismo PR: catálogo de diagnósticos, precarga y verificación en el odontograma; 4 decisiones respondidas | delivery-start |
 | 2026-12-03 | PLANNING → ENGINEERING | Plan v2 READY (Specification ampliada con aprobación explícita del usuario) | delivery-start |
+| 2026-12-03 | ENGINEERING → REVIEW | Implementación v2 completa y autoverificaciones propias | delivery-build |
 
 ## Investigación
 
@@ -99,6 +100,15 @@ Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencia
 **Desviaciones respecto al plan.** (1) `accounts/test_guards.py` ya fallaba en `main` por `TreatmentPlanItemModel` (tabla hija de #150 sin declarar): se declaró como hija junto con `ServiceDefaultAlternativeModel`. (2) Las pruebas existentes de planes se ajustaron al nuevo requisito (el ayudante de pruebas crea una evaluación confirmada); es la consecuencia directa de INV-07. (3) DDR §4: sin campo de evaluación en el detalle, el error de «Confirmar» se muestra en una alerta de la página con enlace a «Elegir evaluación» (abre el formulario en ese campo) en lugar de enfocar el campo. (4) Nota nueva en `docs/architecture/ddd.md`.
 **Deuda técnica / límites.** La clave natural trata una condición cambiada como «retirado + nuevo»; el catálogo clínico sigue provisional (`healthy`/`missing` sin servicio); el worktree usa `node_modules` enlazado al repo principal (no versionado).
 **UI.** Pantallas de referencia: «Formulario de configuración» (`settings/module-settings`) para la configuración, «Formulario con líneas» (`treatment-plan-form` existente) para el panel y el patrón `<dialog>` de `treatment-plan-detail`; sin componentes nuevos en `shared/` y sin cambios al sistema de diseño.
+
+### Implementación v2 (catálogo de diagnósticos)
+**Backend.** Dominio puro `domain/diagnoses.py` (clave `pieza|condición|superficies|texto normalizado`, `validate`, lectura del CSV con sus variantes de hallazgo y superficie) y `resolve` en `domain/service_defaults.py` (servicio del diagnóstico primero, regla de la condición como respaldo y alternativa). Modelo `DiagnosisModel` (`dentistry_diagnosis`), migración `0010_diagnoses`, `DjangoDiagnosisRepository`, lector `diagnosis_csv.py` (≤1 MB, ≤5000 filas, `;` o `,`), casos de uso `application/diagnoses.py`, API `diagnoses/`, `diagnoses/<id>/`, `diagnoses/import/`. Fachada `service_catalog.services.active_services_by_names` (solo lectura). Sugerencias, sincronización y `adjusted` usan el servicio resuelto.
+**Frontend.** Sección «Diagnóstico» (`/pocketbiz/dentistry/diagnoses`, menú Odontología): lista con filtros, diálogo compartido `components/diagnosis-dialog` (alta, edición, y desde el odontograma «agregar» o «actualizar» con pieza, condición y superficies fijas), borrado con confirmación e «Importar CSV» con resumen. Odontograma: carga del catálogo de la pieza al seleccionarla, campo diagnóstico como `input` + `datalist`, precarga de la única opción sin pisar lo escrito, y tras agregar el hallazgo los avisos «Diagnóstico no registrado» / «¿Actualizar la tabla?» que abren el diálogo. Renombre a «Servicios por condición». i18n es/en/pt.
+**Cobertura.** INV-10/14 y AC-11/12 → `test_diagnoses_domain.py`, `test_diagnoses_api.py` (CRUD, 400 por campo, duplicado, aislamiento y módulos, importación idempotente, archivos inválidos), specs `diagnosis-list`, `diagnosis-dialog`, `diagnoses-api.service`; INV-11/AC-13 → spec del odontograma (precarga, recálculo al cambiar superficies, lista sin precarga, lo escrito no se pisa); AC-14/15 → spec del odontograma (avisos y apertura del diálogo en modo agregar/actualizar) + spec del diálogo (crear, reemplazar → PUT, errores por campo); INV-13/AC-16 → unit de `resolve`/`suggest`/`compute_sync` y `test_dx_suggestion_prefers_the_diagnosis_service`.
+**Verificación propia (no es el Quality Gate).** Backend `dentistry` + `accounts` + `service_catalog`: 309 OK; `makemigrations --check` limpio; ruff limpio en lo nuevo. Frontend: `ng test` completo 2037 OK (tras ajustar 4 pruebas del menú que fijan los ítems de Odontología), `ng lint` y `ng build` limpios, `i18n:check` 0 faltantes. Migración 0010 aplicada en la base de desarrollo del worktree. **No verificado visualmente en navegador.**
+**Desviaciones respecto al plan v2.** (1) Los errores del campo `file` de la importación muestran el mensaje del servidor (columnas faltantes, tamaño) en lugar de un texto genérico traducido, igual que los motivos de filas omitidas: son más útiles y vienen en español. (2) Las pruebas del menú (`sidebar-menu.spec.ts`, `menu-layout.spec.ts`) se ajustaron al nuevo ítem. (3) Nota nueva en `docs/architecture/ddd.md`.
+**Deuda técnica / límites.** Los motivos de filas omitidas y los errores de archivo vienen del servidor en español (no se traducen); el odontograma carga hasta 100 diagnósticos por pieza; si el catálogo de la pieza no se puede cargar (p. ej. sin módulo de servicios) no se ofrecen opciones ni avisos.
+**UI.** Pantalla de referencia de lista: `treatment-plan-list` (breadcrumb, card, filtros, tabla, paginación); diálogo según `accounting/components/account-dialog` (NgbActiveModal); avisos con el patrón `ng-template` + `NgbModal` del odontograma; botones `btn-tbl-edit/delete`. Sin componentes nuevos en `shared/`.
 
 ## Review
 **Quality Gate (subagente aislado, 2026-12-01): PASS, sin Critical/High.** Backend dentistry+accounts+sales 760 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2021 OK, `ng lint`, `ng build`, `i18n:check` (2882 claves) limpios, bandit sin hallazgos. No ejecutado: cobertura con herramienta, mypy, suite completa de `backend/`; revisión visual no verificada. `npm audit` reporta 9 vulnerabilidades de dependencias de la plantilla (el diff no toca `package.json`).

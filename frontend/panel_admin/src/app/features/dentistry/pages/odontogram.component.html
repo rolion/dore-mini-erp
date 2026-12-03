@@ -274,8 +274,15 @@
                     </fieldset>
                     <div class="mb-2">
                       <label class="form-label" for="odo-diagnosis">{{ 'DENTISTRY.ODONTOGRAM.DIAGNOSTICO' | translate }}</label>
-                      <textarea id="odo-diagnosis" class="form-control" rows="2" formControlName="diagnosis" [attr.maxlength]="diagnosisMax"
-                        [attr.aria-invalid]="findingInvalid.diagnosis ? 'true' : null" [attr.aria-describedby]="findingInvalid.diagnosis ? 'odo-finding-errors' : null"></textarea>
+                      <input id="odo-diagnosis" type="text" class="form-control" formControlName="diagnosis" [attr.maxlength]="diagnosisMax"
+                        list="odo-diagnosis-options" autocomplete="off"
+                        [attr.aria-invalid]="findingInvalid.diagnosis ? 'true' : null" [attr.aria-describedby]="findingInvalid.diagnosis ? 'odo-finding-errors' : null">
+                      <datalist id="odo-diagnosis-options">
+                        @for (option of diagnosisOptions; track option.id) { <option [value]="option.diagnosis"></option> }
+                      </datalist>
+                      @if (diagnosisOptions.length > 1) {
+                        <small class="text-muted">{{ 'DENTISTRY.DIAGNOSES.OPCIONES_AYUDA' | translate: { n: diagnosisOptions.length } }}</small>
+                      }
                     </div>
                     <div class="mb-2">
                       <label class="form-label" for="odo-notes">{{ 'DENTISTRY.ODONTOGRAM.NOTAS' | translate }}@if (selectedCondition?.requires_note) { <span class="text-danger" aria-hidden="true"> *</span> }</label>
@@ -289,6 +296,7 @@
                     </div>
                     <button class="btn btn-sm btn-primary mt-2" type="submit" [disabled]="busy">{{ 'DENTISTRY.ODONTOGRAM.AGREGAR_HALLAZGO' | translate }}</button>
                   </form>
+                  @if (catalogNotice) { <p class="small text-success mt-2 mb-0" role="status">{{ catalogNotice }}</p> }
                 }
               }
             </div>
@@ -331,5 +339,19 @@
   <div class="modal-footer">
     <button type="button" class="btn btn-light" (click)="modal.dismiss()">{{ 'DENTISTRY.ODONTOGRAM.VOLVER' | translate }}</button>
     <button type="button" class="btn btn-danger" data-testid="discard-accept" (click)="modal.close()">{{ 'DENTISTRY.ODONTOGRAM.DESCARTAR' | translate }}</button>
+  </div>
+</ng-template>
+
+<ng-template #diagnosisPrompt let-modal>
+  <div class="modal-header">
+    <h4 class="modal-title h5">{{ (promptUpdate ? 'DENTISTRY.DIAGNOSES.PREGUNTA_ACTUALIZAR_TITULO' : 'DENTISTRY.DIAGNOSES.PREGUNTA_NUEVO_TITULO') | translate }}</h4>
+  </div>
+  <div class="modal-body">
+    <p class="mb-0">{{ (promptUpdate ? 'DENTISTRY.DIAGNOSES.PREGUNTA_ACTUALIZAR_TEXTO' : 'DENTISTRY.DIAGNOSES.PREGUNTA_NUEVO_TEXTO') | translate }}</p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" data-testid="dx-prompt-no" (click)="modal.dismiss()">{{ 'DENTISTRY.DIAGNOSES.NO_GRACIAS' | translate }}</button>
+    <button type="button" class="btn btn-primary" data-testid="dx-prompt-yes" (click)="modal.close()">
+      {{ (promptUpdate ? 'DENTISTRY.DIAGNOSES.SI_ACTUALIZAR' : 'DENTISTRY.DIAGNOSES.SI_AGREGAR') | translate }}</button>
   </div>
 </ng-template>
