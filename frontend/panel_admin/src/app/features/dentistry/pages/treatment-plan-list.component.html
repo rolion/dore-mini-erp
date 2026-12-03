@@ -1,0 +1,72 @@
+<section class="main-content">
+  <ul class="breadcrumb breadcrumb-style">
+    <li class="breadcrumb-item"><h5 class="page-title">{{ 'DENTISTRY.PLANS.TITULO_LISTA' | translate }}</h5></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dashboard/main" [attr.aria-label]="'DENTISTRY.PLANS.IR_INICIO' | translate"><i class="fas fa-home"></i></a></li>
+    <li class="breadcrumb-item">{{ 'DENTISTRY.PLANS.ODONTOLOGIA' | translate }}</li>
+    <li class="breadcrumb-item active">{{ 'DENTISTRY.PLANS.TITULO_LISTA' | translate }}</li>
+  </ul>
+  <div class="section-body">
+    <div class="card">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="mb-0"><strong>{{ 'DENTISTRY.PLANS.TITULO_LISTA' | translate }}</strong></h2>
+        <a class="btn btn-primary" routerLink="/pocketbiz/dentistry/patients">{{ 'DENTISTRY.PLANS.NUEVO_PLAN' | translate }}</a>
+      </div>
+      <div class="card-body">
+        <p class="text-muted"><small>{{ 'DENTISTRY.PLANS.NUEVO_AYUDA' | translate }}</small></p>
+        @if (loading) { <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.PLANS.CARGANDO' | translate }}</p> }
+        @if (error) {
+          <p class="alert alert-danger" role="alert">{{ error }}
+            <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="search(page)">{{ 'DENTISTRY.PLANS.REINTENTAR' | translate }}</button></p>
+        }
+        <form [formGroup]="filters" (ngSubmit)="search()" class="row g-2 mb-3">
+          <div class="col-md-3"><label for="p-status">{{ 'DENTISTRY.PLANS.ESTADO' | translate }}</label>
+            <select id="p-status" class="form-select" formControlName="status">
+              <option value="">{{ 'DENTISTRY.PLANS.TODOS' | translate }}</option>
+              @for (status of statuses; track status) { <option [value]="status">{{ statusLabel(status) }}</option> }
+            </select></div>
+          <div class="col-md-5"><label for="p-q">{{ 'DENTISTRY.PLANS.BUSCAR' | translate }}</label>
+            <input id="p-q" type="search" class="form-control" formControlName="q" [attr.placeholder]="'DENTISTRY.PLANS.BUSCAR_PH' | translate"></div>
+          <div class="col-md-4 d-flex gap-2 align-items-end">
+            <button class="btn btn-primary" type="submit" [disabled]="loading">{{ 'DENTISTRY.PLANS.FILTRAR' | translate }}</button>
+            <button class="btn btn-light" type="button" (click)="clear()" [disabled]="loading">{{ 'DENTISTRY.PLANS.LIMPIAR' | translate }}</button>
+          </div>
+        </form>
+
+        @if (!loading && !error && !rows.length) {
+          <p>{{ (hasFilters ? 'DENTISTRY.PLANS.SIN_RESULTADOS' : 'DENTISTRY.PLANS.SIN_PLANES') | translate }}</p>
+        }
+        @if (rows.length) {
+          <table class="table table-striped align-middle inventory-table">
+            <thead><tr>
+              <th>{{ 'DENTISTRY.PLANS.COL_PLAN' | translate }}</th><th>{{ 'DENTISTRY.PLANS.PACIENTE' | translate }}</th>
+              <th>{{ 'DENTISTRY.PLANS.COL_PROFESIONAL' | translate }}</th><th>{{ 'DENTISTRY.PLANS.COL_FECHA' | translate }}</th>
+              <th>{{ 'DENTISTRY.PLANS.ESTADO' | translate }}</th><th>{{ 'DENTISTRY.PLANS.COL_ITEMS' | translate }}</th>
+              <th>{{ 'DENTISTRY.PLANS.ACCIONES' | translate }}</th>
+            </tr></thead>
+            <tbody>
+              @for (row of rows; track row.id) {
+                <tr>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.COL_PLAN' | translate"><strong>{{ row.number }}</strong> <small class="text-muted">v{{ row.version }}</small></td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.PACIENTE' | translate"><strong>{{ row.patient_name }}</strong></td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.COL_PROFESIONAL' | translate">{{ row.professional?.name }}</td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.COL_FECHA' | translate">{{ row.date }}</td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.ESTADO' | translate"><span class="badge" [class]="tone(row.status)">{{ statusLabel(row.status) }}</span></td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.COL_ITEMS' | translate">{{ 'DENTISTRY.PLANS.ITEMS_ACEPTADOS' | translate: { accepted: row.accepted_count, total: row.items_count } }}</td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.ACCIONES' | translate"><a class="btn btn-sm btn-primary" [routerLink]="['/pocketbiz/dentistry/treatment-plans', row.id]">{{ 'DENTISTRY.PLANS.VER' | translate }}</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">{{ 'DENTISTRY.PLANS.TOTAL' | translate: { count: count } }}</small>
+            <div class="d-flex gap-2 align-items-center">
+              <button class="btn btn-light" type="button" [disabled]="page <= 1 || loading" (click)="search(page - 1)">{{ 'DENTISTRY.PLANS.ANTERIOR' | translate }}</button>
+              <span>{{ 'DENTISTRY.PLANS.PAGINA' | translate: { page: page, pages: pages } }}</span>
+              <button class="btn btn-light" type="button" [disabled]="page >= pages || loading" (click)="search(page + 1)">{{ 'DENTISTRY.PLANS.SIGUIENTE' | translate }}</button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>

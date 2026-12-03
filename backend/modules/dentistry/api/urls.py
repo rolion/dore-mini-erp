@@ -14,6 +14,10 @@ from .encounter_views import (
     AppointmentEncounterView, AppointmentListView, EncounterActionView, EncounterDetailView,
     EncounterOdontogramView, PatientEncounterListView,
 )
+from .treatment_plan_views import (
+    EncounterItemsView, EncounterSessionView, PatientPlanListCreateView, PlanActionView, PlanDetailView,
+    PlanItemActionView, PlanListView,
+)
 from .views import CapabilitiesView, PatientListView, PatientDetailView, PatientStateView, PatientHistoryView
 
 urlpatterns = [
@@ -43,6 +47,18 @@ urlpatterns = [
     path('proformas/<uuid:proforma_id>/decisions/', ProformaDecisionView.as_view()),
     path('proformas/<uuid:proforma_id>/lines/<uuid:line_id>/rectify/', ProformaRectifyView.as_view()),
     path('proformas/<uuid:proforma_id>/printable/', ProformaPrintableView.as_view()),
+    path('treatment-plans/', PlanListView.as_view()),
+    path('patients/<uuid:customer_id>/treatment-plans/', PatientPlanListCreateView.as_view()),
+    path('treatment-plans/<uuid:plan_id>/', PlanDetailView.as_view()),
+    path('treatment-plans/<uuid:plan_id>/confirm/', PlanActionView.as_view(action='confirm')),
+    path('treatment-plans/<uuid:plan_id>/cancel/', PlanActionView.as_view(action='cancel')),
+    path('treatment-plans/<uuid:plan_id>/revision/', PlanActionView.as_view(action='revision')),
+    path('treatment-plans/<uuid:plan_id>/generate-proforma/', PlanActionView.as_view(action='generate_proforma')),
+    path('treatment-plans/<uuid:plan_id>/items/<uuid:item_id>/complete/',
+         PlanItemActionView.as_view(action='complete')),
+    path('treatment-plans/<uuid:plan_id>/items/<uuid:item_id>/cancel/', PlanItemActionView.as_view(action='cancel')),
+    path('encounters/<uuid:encounter_id>/treatment-items/', EncounterItemsView.as_view()),
+    path('encounters/<uuid:encounter_id>/sessions/', EncounterSessionView.as_view()),
     path('reports/proformas/receivable/', ReceivableProformasReportView.as_view()),
     path('reports/proformas/receivable/export/<str:file_format>/', ReceivableProformasReportExportView.as_view()),
     path('reports/proformas/paid/', PaidProformasReportView.as_view()),
