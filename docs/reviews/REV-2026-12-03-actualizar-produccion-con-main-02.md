@@ -1,6 +1,6 @@
 # REV-2026-12-03-actualizar-produccion-con-main-02: AC-01 no se cumple, main avanzó con #150
 
-**Status:** Open
+**Status:** Fixed (pendiente de verificar en ciclo 2)
 **Severity:** High
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-01-actualizar-produccion-con-main.md (v1)

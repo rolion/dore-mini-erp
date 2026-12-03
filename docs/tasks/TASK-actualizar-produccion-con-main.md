@@ -12,6 +12,8 @@
 | 2026-12-01 | (nuevo) → INVESTIGATION | Task creado | delivery-start |
 | 2026-12-01 | INVESTIGATION → ENGINEERING | Estrategia elegida por el usuario: merge y resolver conflictos | delivery-start |
 | 2026-12-03 | ENGINEERING → REVIEW | Merge resuelto, pruebas locales en verde, PR #152 abierto | delivery-build |
+| 2026-12-03 | REVIEW → ENGINEERING | Quality Gate ciclo 1 FAIL (REV-01..03) | delivery-publish |
+| 2026-12-03 | ENGINEERING → REVIEW | Integrado #150, pruebas de fecha corregidas (plan v2) | delivery-build |
 
 ## Investigación
 
@@ -42,7 +44,7 @@ _No aplica_
 _No aplica según veredicto_
 
 ## Plan
-`docs/plans/PLAN-2026-12-01-actualizar-produccion-con-main.md` (v1, COMPACTO).
+`docs/plans/PLAN-2026-12-01-actualizar-produccion-con-main.md` (v2, COMPACTO).
 
 ## Implementación
 Commit de merge eb94a42c (rama `task/TASK-actualizar-produccion-con-main`, padre 1 = `origin/produccion`, padre 2 = `origin/main`). Resolución:
@@ -58,10 +60,12 @@ Commit de merge eb94a42c (rama `task/TASK-actualizar-produccion-con-main`, padre
 | `frontend/.../layout/sidebar/menu-layout.spec.ts` | ambos: cola de servicios con `production` + submenú de odontología con reportes |
 | `frontend/.../layout/sidebar/sidebar-menu.spec.ts` | `main` y conteo de títulos ajustado a 61 (menú combinado) |
 
-Verificación local: backend `manage.py test` 2885 OK (serie); `makemigrations --check` sin cambios; frontend Karma 2086 SUCCESS, `tsc` e `i18n:check` OK; ruff sobre los `.py` en conflicto: 2 E501 preexistentes en `test_guards.py` (presentes en ambas ramas).
+Ciclo 2 (2026-12-03): merge 6477a65c integra d6585a00 (#150); conteo de títulos del menú = 62; `sales/tests/test_api.py` usa entrega prevista relativa (hoy + 30 días) en `EditTests` (REV-01). Karma 2117 SUCCESS; `sales.tests.test_api` 88 OK.
+
+Verificación local del ciclo 1 (2026-12-01, ya no vigente para el backend, ver REV-03): backend `manage.py test` 2885 OK (serie); `makemigrations --check` sin cambios; frontend Karma 2086 SUCCESS, `tsc` e `i18n:check` OK; ruff sobre los `.py` en conflicto: 2 E501 preexistentes en `test_guards.py` (presentes en ambas ramas).
 
 ## Review
-_Pendiente_
+- Ciclo 1 (2026-12-03): **FAIL** — REV-01 (2 pruebas de ventas con fecha vencida, PLAN), REV-02 (faltaba #150 de main, IMPLEMENTATION), REV-03 (resultados registrados no reproducibles, IMPLEMENTATION). Resolución de los 16 conflictos verificada sin pérdidas. Ver `docs/reviews/REV-2026-12-03-actualizar-produccion-con-main-0{1,2,3}.md`.
 
 ## Publicación
 _Pendiente_
