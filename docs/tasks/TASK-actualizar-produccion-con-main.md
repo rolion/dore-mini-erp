@@ -1,6 +1,6 @@
 # TASK-actualizar-produccion-con-main: actualizar la rama produccion con main
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** `task/TASK-actualizar-produccion-con-main`
@@ -16,6 +16,7 @@
 | 2026-12-03 | ENGINEERING → REVIEW | Integrado #150, pruebas de fecha corregidas (plan v2) | delivery-build |
 | 2026-12-03 | REVIEW → ENGINEERING | Quality Gate ciclo 2 FAIL (REV-04, REV-05) | delivery-publish |
 | 2026-12-03 | ENGINEERING → REVIEW | `TreatmentPlanItemModel` declarado en la guarda; backend completo en verde | delivery-build |
+| 2026-12-03 | REVIEW → PUBLISH | Quality Gate ciclo 3 PASS | delivery-publish |
 
 ## Investigación
 
@@ -71,6 +72,7 @@ Verificación local del ciclo 1 (2026-12-01, ya no vigente para el backend, ver 
 ## Review
 - Ciclo 1 (2026-12-03): **FAIL** — REV-01 (2 pruebas de ventas con fecha vencida, PLAN), REV-02 (faltaba #150 de main, IMPLEMENTATION), REV-03 (resultados registrados no reproducibles, IMPLEMENTATION). Resolución de los 16 conflictos verificada sin pérdidas. Ver `docs/reviews/REV-2026-12-03-actualizar-produccion-con-main-0{1,2,3}.md`.
 - Ciclo 2 (2026-12-03): **FAIL** — REV-04 (guarda de aislamiento sin `TreatmentPlanItemModel` tras #150, High) y REV-05 (resultados del backend incompletos, Low). REV-01..03 verificados como corregidos; revisión visual parcial sin regresiones.
+- Ciclo 3 (2026-12-03): **PASS** sobre bca33e0f — backend 2917 OK (serie), Karma 2117 SUCCESS, lint/tsc/build/i18n/migraciones OK, sin pérdidas frente a ambas ramas (claves i18n y rutas comparadas), REV-04/05 verificados. Visual parcial sin regresiones. Notas informativas: `main` probablemente falla su propia guarda por `TreatmentPlanItemModel` (fuera de alcance); el tema oscuro de la plantilla se pierde al navegar (preexistente).
 
 ## Publicación
-_Pendiente_
+PR #152 listo para aprobación humana (base `produccion`); no se mergea desde el flujo. Commit posterior al revisado: solo documentación de este cierre.
