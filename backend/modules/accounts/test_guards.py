@@ -8,7 +8,8 @@ BUSINESS_APPS = ('catalog', 'customers', 'sales', 'expenses', 'purchases', 'cost
 CHILD_MODELS = {'sales.OrderItemModel', 'sales.PaymentModel', 'purchases.PurchaseItemModel',
                 'purchases.ReceiptItemModel', 'dentistry.DentalProformaLineModel',
                 'production.RecipeIngredientModel', 'production.ProductionOrderIngredientModel',
-                'dentistry.EvaluationFindingModel', 'dentistry.EvaluationGeneralFindingModel'}
+                'dentistry.EvaluationFindingModel', 'dentistry.EvaluationGeneralFindingModel',
+                'dentistry.TreatmentPlanItemModel'}
 PUBLIC_PREFIXES = ('api/auth/', 'api/health/')
 
 
@@ -45,7 +46,8 @@ class CompanyColumnTests(SimpleTestCase):
                    'production.RecipeIngredientModel': ('recipe', 'production.RecipeModel'),
                    'production.ProductionOrderIngredientModel': ('order', 'production.ProductionOrderModel'),
                    'dentistry.EvaluationFindingModel': ('evaluation', 'dentistry.EvaluationModel'),
-                   'dentistry.EvaluationGeneralFindingModel': ('evaluation', 'dentistry.EvaluationModel')}
+                   'dentistry.EvaluationGeneralFindingModel': ('evaluation', 'dentistry.EvaluationModel'),
+                   'dentistry.TreatmentPlanItemModel': ('plan', 'dentistry.TreatmentPlanModel')}
         for label in CHILD_MODELS:
             model = apps.get_model(label)
             self.assertEqual([f.name for f in model._meta.get_fields() if f.name == 'company_id'], [], label)

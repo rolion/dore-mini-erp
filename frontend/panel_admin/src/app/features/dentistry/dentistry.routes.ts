@@ -10,6 +10,9 @@ import { DentalProformaDetailComponent } from './pages/dental-proforma-detail.co
 import { DentalProformaFormComponent } from './pages/dental-proforma-form.component';
 import { EncounterListComponent } from './pages/encounter-list.component';
 import { EncounterDetailComponent } from './pages/encounter-detail.component';
+import { TreatmentPlanListComponent } from './pages/treatment-plan-list.component';
+import { TreatmentPlanFormComponent } from './pages/treatment-plan-form.component';
+import { TreatmentPlanDetailComponent } from './pages/treatment-plan-detail.component';
 
 @Component({
   selector: 'app-clinical-denied',
@@ -37,5 +40,9 @@ export const DENTISTRY_ROUTES: Route[] = [
     loadComponent: () => import('../../shared/components/proforma-decisions/proforma-print-page.component').then(m => m.ProformaPrintPageComponent),
   },
   { path: 'proformas/:proformaId/editar', component: DentalProformaFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
+  { path: 'treatment-plans', component: TreatmentPlanListComponent, canActivate: [clinicalGuard] },
+  { path: 'treatment-plans/nuevo', component: TreatmentPlanFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
+  { path: 'treatment-plans/:planId', component: TreatmentPlanDetailComponent, canActivate: [clinicalGuard] },
+  { path: 'treatment-plans/:planId/editar', component: TreatmentPlanFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: '', redirectTo: 'patients', pathMatch: 'full' },
 ];

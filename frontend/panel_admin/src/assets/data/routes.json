@@ -87,9 +87,45 @@
           "submenu": []
         },
         {
+          "path": "/pocketbiz/dentistry/treatment-plans",
+          "title": "MENUITEMS.DENTISTRY.TREATMENT_PLANS",
+          "module": "services",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
           "path": "/pocketbiz/dentistry/appointments",
           "title": "MENUITEMS.DENTISTRY.APPOINTMENTS",
           "module": "agenda",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/dentistry/reports/receivable",
+          "title": "MENUITEMS.DENTISTRY.RECEIVABLE_REPORT",
+          "module": "receivables",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/dentistry/reports/paid",
+          "title": "MENUITEMS.DENTISTRY.PAID_REPORT",
+          "module": "receivables",
           "iconType": "",
           "icon": "",
           "class": "ml-menu",

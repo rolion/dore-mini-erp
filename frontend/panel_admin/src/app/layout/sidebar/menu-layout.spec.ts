@@ -5,7 +5,7 @@ import { visibleRoutes } from './sidebar.component';
 
 const routes = routesFile.routes as RouteInfo[];
 const ids = (items: RouteInfo[]): (string | undefined)[] => items.map((item) => item.id);
-const everyModule = new Set(routes.map((r) => r.module).filter((m): m is string => !!m));
+const everyModule = new Set([...routes.map((r) => r.module).filter((m): m is string => !!m), 'services']);
 
 describe('arrangeRoutes (menu por tipo de empresa)', () => {
   it('every top-level item of routes.json has a unique id', () => {
@@ -42,9 +42,10 @@ describe('arrangeRoutes (menu por tipo de empresa)', () => {
     expect(ids(arranged)).not.toContain('quotations');
     const dentistry = arranged.find((item) => item.id === 'dentistry');
     expect(dentistry?.submenu.map((item) => item.path)).toEqual([
-      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/appointments', '/pocketbiz/quotations/proformas',
+      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/reports/receivable', '/pocketbiz/dentistry/reports/paid', '/pocketbiz/quotations/proformas',
     ]);
-    expect(dentistry?.submenu[2].title).toBe('MENUITEMS.DENTISTRY.BUDGETS');
+    expect(dentistry?.submenu[5].title).toBe('MENUITEMS.DENTISTRY.BUDGETS');
     expect(ids(arranged).slice(0, 4)).toEqual(['dashboard', 'catalog', 'customers', 'dentistry']);
   });
 
@@ -52,7 +53,8 @@ describe('arrangeRoutes (menu por tipo de empresa)', () => {
     const enabled = new Set([...everyModule].filter((module) => module !== 'quotations'));
     const arranged = arrangeRoutes(visibleRoutes(routes, enabled), 'odontologia');
     expect(arranged.find((item) => item.id === 'dentistry')?.submenu.map((item) => item.path)).toEqual([
-      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/reports/receivable', '/pocketbiz/dentistry/reports/paid',
     ]);
   });
 
