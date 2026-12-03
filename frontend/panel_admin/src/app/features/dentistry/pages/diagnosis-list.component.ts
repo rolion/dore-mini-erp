@@ -22,6 +22,7 @@ const MAX_FILE_BYTES = 1024 * 1024;
   selector: 'app-diagnosis-list',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
   templateUrl: './diagnosis-list.component.html',
+  styleUrl: './diagnosis-list.component.scss',
 })
 export class DiagnosisListComponent implements OnInit {
   private api = inject(DiagnosesApiService);
@@ -69,7 +70,8 @@ export class DiagnosisListComponent implements OnInit {
   }
   conditionBadge(code: string): string {
     const color = this.conditions.find(item => item.code === code)?.color ?? DEFAULT_CATALOG_CONDITION_COLOR;
-    return `badge bg-${color.replace(/-subtle$/, '')}`;
+    const base = color.replace(/-subtle$/, '');
+    return `badge bg-${base}-subtle text-${base}-emphasis`;
   }
   surfacesLabel(surfaces: SurfaceCode[]): string {
     return surfaces.length ? surfaces.map(code => `${code} · ${surfaceName(this.catalog, code)}`).join(', ')

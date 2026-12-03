@@ -64,9 +64,9 @@
                     } @else { <span class="text-muted">{{ 'DENTISTRY.DIAGNOSES.SIN_SERVICIO' | translate }}</span> }
                   </td>
                   <td [attr.data-label]="'DENTISTRY.PLANS.ACCIONES' | translate">
-                    <button type="button" class="btn btn-tbl-edit h-auto" [attr.aria-label]="'DENTISTRY.DIAGNOSES.EDITAR_ARIA' | translate: { text: row.diagnosis }"
+                    <button type="button" class="btn btn-tbl-edit btn-tbl-update h-auto" [attr.aria-label]="'DENTISTRY.DIAGNOSES.EDITAR_ARIA' | translate: { text: row.diagnosis }"
                       [disabled]="!catalog" (click)="openDialog(row)"><i class="fas fa-pen" aria-hidden="true"></i></button>
-                    <button type="button" class="btn btn-tbl-delete h-auto" [attr.aria-label]="'DENTISTRY.DIAGNOSES.ELIMINAR_ARIA' | translate: { text: row.diagnosis }"
+                    <button type="button" class="btn btn-tbl-edit btn-tbl-toggle h-auto" [attr.aria-label]="'DENTISTRY.DIAGNOSES.ELIMINAR_ARIA' | translate: { text: row.diagnosis }"
                       [disabled]="deleting === row.id" (click)="confirmDelete(deleteDialog, row)"><i class="far fa-trash-alt" aria-hidden="true"></i></button>
                   </td>
                 </tr>

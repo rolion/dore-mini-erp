@@ -52,7 +52,7 @@ describe('DiagnosisListComponent', () => {
 
   it('deletes an entry after confirming', async () => {
     api.remove.and.returnValue(of(undefined));
-    root().querySelector<HTMLButtonElement>('.btn-tbl-delete')?.click(); fixture.detectChanges();
+    root().querySelector<HTMLButtonElement>('.btn-tbl-toggle')?.click(); fixture.detectChanges();
     button('Eliminar').click(); await fixture.whenStable(); fixture.detectChanges();
     expect(api.remove).toHaveBeenCalledWith('dx-1');
     expect(text()).toContain('Diagnóstico eliminado.');

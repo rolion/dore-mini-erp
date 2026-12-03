@@ -1,6 +1,6 @@
 # REV-2026-12-03-precargar-servicios-desde-hallazgos-06: Insignias de condición distintas entre «Diagnóstico» y «Servicios por condición»
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md (v2)
@@ -19,3 +19,6 @@ Mismo estilo de insignia para una condición en todas las pantallas.
 
 ## Evidence
 Capturas de escritorio de ambas pantallas, tema claro (Quality Gate 2026-12-03, re-ejecución).
+
+## Resolution
+Corregido: `conditionBadge()` usa `bg-<color>-subtle text-<color>-emphasis`, igual que «Servicios por condición».

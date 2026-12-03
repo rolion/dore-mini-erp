@@ -1,6 +1,6 @@
 # REV-2026-12-03-precargar-servicios-desde-hallazgos-05: Lista de «Diagnóstico» no se apila en móvil y sus íconos no se ven en tema oscuro
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Medium
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md (v2)
@@ -19,3 +19,6 @@ A 375 px la página se ensancha a 609 px (tabla 554 px, recortada). En tema oscu
 
 ## Evidence
 Móvil: `{w:609, sw:609}` en `/dentistry/diagnoses` vs `{w:375, sw:375}` en `/treatment-plans` y `/patients`; elemento más ancho `TABLE.inventory-table sw=554`. Oscuro: estilos computados `btnBg = iconColor = rgb(150,162,180)`.
+
+## Resolution
+Corregido: `diagnosis-list.component.scss` carga `inventory-table` (tabla apilada en móvil) y `table-actions`; los botones usan `btn-tbl-edit btn-tbl-update` / `btn-tbl-toggle` como las listas de referencia. Specs 199 OK y lint limpio; no re-verificado en navegador.
