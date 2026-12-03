@@ -1,6 +1,6 @@
 # REV-2026-12-01-precargar-servicios-desde-hallazgos-01: Revisión visual no realizada
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md (v1)
@@ -19,3 +19,6 @@ No verificada. Solo specs de Karma (2021 OK), `ng lint`, `ng build` e `i18n:chec
 
 ## Evidence
 `TOTAL: 2021 SUCCESS`; no se levantó backend ni frontend en el navegador.
+
+## Resolution
+Resuelto: la re-ejecución del Quality Gate del 2026-12-03 hizo la revisión visual en navegador (hallazgos en REV-2026-12-03-05/06).

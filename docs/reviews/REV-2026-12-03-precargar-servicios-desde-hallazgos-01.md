@@ -1,6 +1,6 @@
 # REV-2026-12-03-precargar-servicios-desde-hallazgos-01: Suite del backend en rojo por tests de `sales` con fecha fija
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** High
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md (v2)
@@ -27,3 +27,6 @@ Ran 2731 tests in 540.248s
 FAILED (failures=2)
 ```
 `git diff --stat origin/main...HEAD -- backend/modules/sales` → vacío.
+
+## Resolution
+Resuelto: tras mergear `origin/main` con #153 (fechas relativas) la suite completa pasa (2731 OK).

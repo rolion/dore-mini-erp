@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -19,6 +19,7 @@
 | 2026-12-03 | PLANNING → ENGINEERING | Plan v2 READY (Specification ampliada con aprobación explícita del usuario) | delivery-start |
 | 2026-12-03 | ENGINEERING → REVIEW | Implementación v2 completa y autoverificaciones propias | delivery-build |
 | 2026-12-03 | REVIEW (FAIL) | Quality Gate v2: FAIL solo por 2 tests de `sales` con fecha fija, fuera del diff (REV-2026-12-03-01); 3 hallazgos Low | delivery-publish |
+| 2026-12-03 | REVIEW → PUBLISH | Merge de `origin/main` (#153 arregla las fechas); Quality Gate re-ejecutado: PASS, 1 Medium y 1 Low visuales | delivery-publish |
 
 ## Investigación
 
@@ -119,5 +120,8 @@ Hallazgos Low abiertos: [REV-01](../reviews/REV-2026-12-01-precargar-servicios-d
 Hallazgos Low: [REV-2026-12-03-02](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-02.md) (cobertura de estados de la lista), [REV-2026-12-03-03](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-03.md) (vacío sin botones), [REV-2026-12-03-04](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-04.md) (lecturas de servicios una a una).
 **Pendiente:** decisión del usuario sobre REV-2026-12-03-01 (arreglar aparte o autorizar el merge con esas fallas).
 
+**Quality Gate v2, re-ejecución (subagente aislado, 2026-12-03, tras mergear `origin/main` con #153): PASS, sin Critical/High.** Backend suite completa 2731 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2037 OK (87.56% sentencias), `npm run lint`, `build`, `i18n:check` (2925, 0 faltantes) limpios, bandit sin hallazgos, `npm audit --omit=dev` 0 vulnerabilidades, límites DDD OK. Revisión visual hecha en navegador (1440 y 375 px, claro y oscuro). No realizado: mypy (sin configuración), cobertura backend con herramienta. Resueltos: [REV-2026-12-03-01](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-01.md) y REV-2026-12-01-01. Nuevos: [REV-2026-12-03-05](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-05.md) (Medium, lista no se apila en móvil e íconos invisibles en oscuro), [REV-2026-12-03-06](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-06.md) (Low, insignias). Siguen abiertos Low: REV-2026-12-01-02, [REV-2026-12-03-02](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-02.md), [REV-2026-12-03-03](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-03.md), [REV-2026-12-03-04](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-04.md).
+
 ## Publicación
+PR #151 listo para aprobación humana (2026-12-03). Cambio sensible: base de datos (migraciones aditivas `dentistry/0009` y `0010`) con ADR. Nunca se mergea desde el flujo.
 Estado: PUBLISH. Cambio sensible: migración `dentistry/0009` (aditiva) y cambio de regla de dominio (confirmar un plan exige evaluación de referencia; los planes ya confirmados no se alteran), respaldado por `ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias`. Solo un humano aprueba el merge.
