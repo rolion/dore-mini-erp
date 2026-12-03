@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** ENGINEERING
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -15,6 +15,8 @@
 | 2026-12-01 | PLANNING → ENGINEERING | Plan v1 READY | delivery-start |
 | 2026-12-01 | ENGINEERING → REVIEW | Implementación completa y autoverificaciones propias | delivery-build |
 | 2026-12-01 | REVIEW → PUBLISH | Quality Gate: PASS con 2 hallazgos Low abiertos (REV-01 visual, REV-02 lint heredado) | delivery-publish |
+| 2026-12-03 | PUBLISH → INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | Ampliación pedida por el usuario dentro del mismo PR: catálogo de diagnósticos, precarga y verificación en el odontograma; 4 decisiones respondidas | delivery-start |
+| 2026-12-03 | PLANNING → ENGINEERING | Plan v2 READY (Specification ampliada con aprobación explícita del usuario) | delivery-start |
 
 ## Investigación
 
@@ -32,6 +34,9 @@ Decisiones del usuario en el chat (2026-12-01):
 3. El servicio predeterminado se configura **por condición del catálogo del odontograma, solo administrador** (acceso clínico V1, como el resto de Odontología).
 4. Camino 1 elegido por el usuario: #150 se mergea tal cual y la precarga es un task nuevo (este).
 
+**Ampliación del 2026-12-03 (palabras del usuario, resumidas fielmente).** Nueva sección «Diagnóstico» en Odontología para registrar diagnósticos posibles y el servicio posible asociado. En el odontograma, al seleccionar pieza y superficie se precarga el diagnóstico en el campo «Diagnóstico». Al agregar el hallazgo se verifica que pieza, superficies y diagnóstico existan en la tabla; si no, un popup avisa que no existe y pregunta si agregarlo; si acepta, otro popup muestra pieza, superficies, diagnóstico y servicio asociado. Si la pieza y superficie ya tienen un diagnóstico y el doctor escribe uno nuevo, se pregunta si actualizar la tabla y se muestra el popup con la información para actualizar. Archivo de ejemplo: `diagnosticos_denticion_permanente (1).csv` (columnas «Nombre diente», «Pieza», «Hallazgo», «Superficie», «Diagnóstico», «Servicio posible»; 580 filas, piezas 11-48, 15 servicios como texto y «—», 52 combinaciones pieza + hallazgo + superficie con más de un diagnóstico, filas «S/E · Sin evaluar»).
+Decisiones del usuario (2026-12-03): 5. va **dentro del PR #151**; 6. **«Diagnóstico primero»**: el plan usa el servicio del diagnóstico del hallazgo y, si no tiene, el de la condición; 7. varias opciones por combinación → **lista para elegir** (una sola se precarga); 8. el CSV se **importa desde la sección**, enlazando servicios por nombre y dejando sin servicio los que no existan.
+
 ### Hechos encontrados
 - `backend/modules/dentistry/domain/treatment_plan.py:92-120,134-220` — `TreatmentItem` (sin referencia al hallazgo) y `TreatmentPlan` con `evaluation_id` opcional; `confirm()` (`:187`) solo exige ≥ 1 ítem; `replace_content` (`:158`) bloquea la edición de ítems heredados; `new_revision` (`:205`) copia ítems con `replace(item, id=uuid4())`.
 - `backend/modules/dentistry/application/treatment_plans.py:26-44,166-189,341-392` — `ItemInput`/`PlanInput`, `create`/`update`, `_check_references` (la evaluación, si viene, debe ser confirmada y del paciente) y `_items` (congela nombre y precio de `service_catalog`; `self.services.for_new_use`).
@@ -44,6 +49,11 @@ Decisiones del usuario en el chat (2026-12-01):
 - `frontend/panel_admin/src/app/features/dentistry/pages/treatment-plan-form.component.ts:56,120,151,213` — el formulario ya elige una evaluación confirmada (opcional), pero no precarga ítems; `treatment-plan-list` y `treatment-plan-detail` existentes.
 - `backend/modules/sales/tests/test_boundaries.py:23` — `dentistry` ya depende de `service_catalog` y `personnel`: no hay dependencias nuevas entre módulos.
 - `docs/design/design-system.md` §5 — plantillas «Formulario de configuración con pestañas» (`settings/module-settings`) y «Formulario con líneas y paso de resumen».
+- (v2) `backend/modules/dentistry/infrastructure/evaluation_models.py:45-57` — el hallazgo ya tiene `diagnosis` (texto ≤ 500, `domain/odontogram.py:9,76`); no hay catálogo de diagnósticos.
+- (v2) `frontend/panel_admin/src/app/features/dentistry/pages/odontogram.component.ts:82-87,279-325` y `.html:255-291` — formulario de hallazgo (condición, superficies por checkbox, `textarea` de diagnóstico, notas) y `addFinding()` sin consulta al servidor; diálogos con `NgbModal` (`:390-425`).
+- (v2) `backend/modules/dentistry/domain/odontogram_catalog.py:20-25,92-95` — superficies `M D V O I P L`, `valid_surfaces(piece)` y alcance `whole/surfaces/either` por condición; abreviaturas `SAN CAR OBT COR AUS END IMP FRA OTR` (el CSV trae además `S/E`).
+- (v2) `frontend/panel_admin/src/assets/data/routes.json:70-105` — menú de Odontología (Pacientes, Planes de tratamiento, Citas…).
+- (v2) `backend/modules/data_import/infrastructure/file_parsers.py` — lector CSV con límites, pero es infraestructura de otro módulo (no se importa); `service_catalog/services.py:21,31` solo busca por id.
 
 ### Hipótesis / supuestos no confirmados
 - «Diagnóstico/subtipo» = la **condición** del catálogo del odontograma (no existen subtipos hoy). El vínculo del diagnóstico al hallazgo se guarda en el ítem del plan (id del hallazgo + clave natural).
@@ -73,13 +83,13 @@ Cambio de comportamiento de «confirmar» (plan sin evaluación ya no se confirm
 **SI** — pantalla de configuración, panel de precarga en el formulario y diálogo de revisión de cambios.
 
 ## Diseño
-Ver [DDR-precargar-servicios-desde-hallazgos-configuracion-y-precarga](../design/DDR-precargar-servicios-desde-hallazgos-configuracion-y-precarga.md).
+Ver [DDR-precargar-servicios-desde-hallazgos-configuracion-y-precarga](../design/DDR-precargar-servicios-desde-hallazgos-configuracion-y-precarga.md) y (v2) [DDR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos](../design/DDR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos.md).
 
 ## Arquitectura
-Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias](../adr/ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias.md).
+Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias](../adr/ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias.md) y (v2) [ADR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos](../adr/ADR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos.md).
 
 ## Plan
-[PLAN-2026-12-01-precargar-servicios-desde-hallazgos](../plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md) v1 · COMPLETO · Specification readiness: READY.
+[PLAN-2026-12-01-precargar-servicios-desde-hallazgos](../plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md) v2 · COMPLETO · Specification readiness: READY (v2: catálogo de diagnósticos, INV-10..14, AC-11..16).
 
 ## Implementación
 **Backend (`backend/modules/dentistry/`).** Dominio `domain/service_defaults.py` (reglas, `suggest`, `compute_sync`, clave natural de hallazgo) y ampliación de `domain/treatment_plan.py` (ítem con `finding_id/finding_key/source/adjusted`, plan con `dismissed_finding_keys`, `confirm()` exige evaluación, `apply_sync`). Modelos `service_default_models.py` y columnas aditivas, migración `0009_service_defaults_and_suggestions`, repositorios (`service_default_repository.py`, hallazgos y cadena de enmiendas en `treatment_plan_repository.py`), casos de uso `application/service_defaults.py` y ampliación de `treatment_plans.py` (sugerencias, sincronización, validación del vínculo al guardar), API `service-defaults/`, `patients/<id>/treatment-plans/suggestions/` y `treatment-plans/<id>/evaluation-sync/`.
