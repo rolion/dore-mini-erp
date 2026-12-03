@@ -1,16 +1,17 @@
 # TASK-arreglar-pruebas-rotas-main: arreglar 3 pruebas del backend rotas en main
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** TRIVIAL_FIX
 **Diseño requerido:** NO
 **Rama:** task/TASK-arreglar-pruebas-rotas-main
-**Pull Request:** _lo abre delivery-build_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/153
 
 ## Historial de transiciones
 | Fecha (UTC) | Transición | Motivo | Origen |
 |---|---|---|---|
 | 2026-12-03 | (nuevo) → INVESTIGATION | Task creado | delivery-start |
 | 2026-12-03 | INVESTIGATION → ENGINEERING | TRIVIAL_FIX: solo pruebas | delivery-start |
+| 2026-12-03 | ENGINEERING → REVIEW | Pruebas ajustadas, PR #153 abierto | delivery-build |
 
 ## Investigación
 
@@ -55,7 +56,11 @@ TRIVIAL_FIX, sin PLAN:
 3. Verificación: suite completa del backend en serie en verde; ruff/flake8 sin avisos nuevos en lo cambiado.
 
 ## Implementación
-_Pendiente_
+- Paso 1: `backend/modules/sales/tests/test_api.py` — en `EditTests.test_patch_changes_details` y `test_customer_and_delivery_date_can_be_cleared`, `delivery = (timezone.localdate() + timedelta(days=30)).isoformat()` en el PATCH, la aserción y el `create`.
+- Paso 2: `backend/modules/accounts/test_guards.py` — `dentistry.TreatmentPlanItemModel` en `CHILD_MODELS` y `('plan', 'dentistry.TreatmentPlanModel')` en `parents`.
+- Sin desviaciones del plan. Sin cambios de producto, migraciones ni dependencias. CRLF respetado.
+- Lint en lo cambiado: los 4 E501 que reportan ruff/flake8 en estos archivos ya existían en `main` (líneas no tocadas); ninguno nuevo.
+- Deuda observada (fuera de alcance): otras pruebas con fechas fijas podrían caducar igual; no se revisaron.
 
 ## Review
 _Pendiente_
