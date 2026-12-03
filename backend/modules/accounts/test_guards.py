@@ -7,7 +7,8 @@ BUSINESS_APPS = ('catalog', 'customers', 'sales', 'expenses', 'purchases', 'cost
 # Tablas hijas: heredan la empresa de su pedido por la FK interna de Sales y se consultan siempre a través de él.
 CHILD_MODELS = {'sales.OrderItemModel', 'sales.PaymentModel', 'purchases.PurchaseItemModel',
                 'purchases.ReceiptItemModel', 'dentistry.DentalProformaLineModel',
-                'dentistry.EvaluationFindingModel', 'dentistry.EvaluationGeneralFindingModel'}
+                'dentistry.EvaluationFindingModel', 'dentistry.EvaluationGeneralFindingModel',
+                'dentistry.TreatmentPlanItemModel'}
 PUBLIC_PREFIXES = ('api/auth/', 'api/health/')
 
 
@@ -42,7 +43,8 @@ class CompanyColumnTests(SimpleTestCase):
                    'purchases.ReceiptItemModel': ('receipt', 'purchases.ReceiptModel'),
                    'dentistry.DentalProformaLineModel': ('proforma', 'dentistry.DentalProformaModel'),
                    'dentistry.EvaluationFindingModel': ('evaluation', 'dentistry.EvaluationModel'),
-                   'dentistry.EvaluationGeneralFindingModel': ('evaluation', 'dentistry.EvaluationModel')}
+                   'dentistry.EvaluationGeneralFindingModel': ('evaluation', 'dentistry.EvaluationModel'),
+                   'dentistry.TreatmentPlanItemModel': ('plan', 'dentistry.TreatmentPlanModel')}
         for label in CHILD_MODELS:
             model = apps.get_model(label)
             self.assertEqual([f.name for f in model._meta.get_fields() if f.name == 'company_id'], [], label)
