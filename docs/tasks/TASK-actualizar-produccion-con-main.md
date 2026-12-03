@@ -76,3 +76,5 @@ Verificación local del ciclo 1 (2026-12-01, ya no vigente para el backend, ver 
 
 ## Publicación
 PR #152 listo para aprobación humana (base `produccion`); no se mergea desde el flujo. Commit posterior al revisado: solo documentación de este cierre.
+
+Actualización (2026-12-03): merge de `main` hasta dfdbb4b6 (#153, arreglo de pruebas rotas en `main`). Único conflicto en `backend/modules/accounts/test_guards.py`, resuelto conservando los modelos de producción; el código queda idéntico al revisado (solo entran los docs de #153). `accounts.test_guards` + `sales.tests.test_api`: 93 OK.
