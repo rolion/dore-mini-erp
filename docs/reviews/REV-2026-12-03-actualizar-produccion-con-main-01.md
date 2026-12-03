@@ -1,6 +1,6 @@
 # REV-2026-12-03-actualizar-produccion-con-main-01: suite backend no está en verde (2 pruebas de ventas con fecha fija)
 
-**Status:** Fixed (pendiente de verificar en ciclo 2)
+**Status:** Fixed (verificado en ciclo 2)
 **Severity:** High
 **Category:** PLAN
 **Related plan:** docs/plans/PLAN-2026-12-01-actualizar-produccion-con-main.md (v1)
