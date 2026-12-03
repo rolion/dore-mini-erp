@@ -508,15 +508,17 @@ class EditTests(SalesApiTestCase):
     def test_patch_changes_details(self):  # AC-10, AC-24
         customer = self.customer('Luis')
         order = self.create(notes='a')
+        delivery = (timezone.localdate() + timedelta(days=30)).isoformat()
         response = self.client.patch(url(order['id']), {'customer_id': str(customer.id), 'sales_channel': 'FAIR',
-                                                        'expected_delivery_date': '2026-12-01'}, format='json')
+                                                        'expected_delivery_date': delivery}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         body = response.json()
         self.assertEqual((body['customer']['name'], body['sales_channel'], body['expected_delivery_date'],
-                          body['notes']), ('Luis', 'FAIR', '2026-12-01', 'a'))
+                          body['notes']), ('Luis', 'FAIR', delivery, 'a'))
 
     def test_customer_and_delivery_date_can_be_cleared(self):  # AC-18
-        order = self.create(customer_id=str(self.customer().id), expected_delivery_date='2026-12-01')
+        delivery = (timezone.localdate() + timedelta(days=30)).isoformat()
+        order = self.create(customer_id=str(self.customer().id), expected_delivery_date=delivery)
         body = self.client.patch(url(order['id']), {'customer_id': None, 'expected_delivery_date': None},
                                  format='json').json()
         self.assertEqual((body['customer'], body['expected_delivery_date']), (None, None))
