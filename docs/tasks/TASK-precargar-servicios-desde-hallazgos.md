@@ -18,6 +18,7 @@
 | 2026-12-03 | PUBLISH → INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | Ampliación pedida por el usuario dentro del mismo PR: catálogo de diagnósticos, precarga y verificación en el odontograma; 4 decisiones respondidas | delivery-start |
 | 2026-12-03 | PLANNING → ENGINEERING | Plan v2 READY (Specification ampliada con aprobación explícita del usuario) | delivery-start |
 | 2026-12-03 | ENGINEERING → REVIEW | Implementación v2 completa y autoverificaciones propias | delivery-build |
+| 2026-12-03 | REVIEW (FAIL) | Quality Gate v2: FAIL solo por 2 tests de `sales` con fecha fija, fuera del diff (REV-2026-12-03-01); 3 hallazgos Low | delivery-publish |
 
 ## Investigación
 
@@ -113,6 +114,10 @@ Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencia
 ## Review
 **Quality Gate (subagente aislado, 2026-12-01): PASS, sin Critical/High.** Backend dentistry+accounts+sales 760 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2021 OK, `ng lint`, `ng build`, `i18n:check` (2882 claves) limpios, bandit sin hallazgos. No ejecutado: cobertura con herramienta, mypy, suite completa de `backend/`; revisión visual no verificada. `npm audit` reporta 9 vulnerabilidades de dependencias de la plantilla (el diff no toca `package.json`).
 Hallazgos Low abiertos: [REV-01](../reviews/REV-2026-12-01-precargar-servicios-desde-hallazgos-01.md) (revisión visual no realizada), [REV-02](../reviews/REV-2026-12-01-precargar-servicios-desde-hallazgos-02.md) (E501 heredados en `test_guards.py`).
+
+**Quality Gate v2 (subagente aislado, 2026-12-03): FAIL.** Solo por [REV-2026-12-03-01](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-01.md) (High): 2 tests de `sales` con fecha fija `2026-12-01` fallan en la suite completa (2731 tests); el diff no toca `sales`. Todo lo del task pasa: dentistry/accounts/service_catalog dentro de la suite, `makemigrations --check` limpio, frontend 2037 OK (cobertura 87.6% sentencias), `npm run lint`, `build`, `i18n:check` (2925, 0 faltantes), bandit sin hallazgos, límites DDD OK, CSV real 580 filas → 548 válidas / 32 «S/E» omitidas. No realizado: mypy (sin configuración), cobertura backend con herramienta, revisión visual (REV-01 sigue abierto; sin credenciales de prueba).
+Hallazgos Low: [REV-2026-12-03-02](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-02.md) (cobertura de estados de la lista), [REV-2026-12-03-03](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-03.md) (vacío sin botones), [REV-2026-12-03-04](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-04.md) (lecturas de servicios una a una).
+**Pendiente:** decisión del usuario sobre REV-2026-12-03-01 (arreglar aparte o autorizar el merge con esas fallas).
 
 ## Publicación
 Estado: PUBLISH. Cambio sensible: migración `dentistry/0009` (aditiva) y cambio de regla de dominio (confirmar un plan exige evaluación de referencia; los planes ya confirmados no se alteran), respaldado por `ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias`. Solo un humano aprueba el merge.
