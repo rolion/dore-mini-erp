@@ -1,6 +1,6 @@
 # TASK-arreglar-pruebas-rotas-main: arreglar 3 pruebas del backend rotas en main
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** TRIVIAL_FIX
 **Diseño requerido:** NO
 **Rama:** task/TASK-arreglar-pruebas-rotas-main
@@ -12,6 +12,7 @@
 | 2026-12-03 | (nuevo) → INVESTIGATION | Task creado | delivery-start |
 | 2026-12-03 | INVESTIGATION → ENGINEERING | TRIVIAL_FIX: solo pruebas | delivery-start |
 | 2026-12-03 | ENGINEERING → REVIEW | Pruebas ajustadas, PR #153 abierto | delivery-build |
+| 2026-12-03 | REVIEW → PUBLISH | Quality Gate PASS (qa-gate) | delivery-publish |
 
 ## Investigación
 
@@ -63,7 +64,8 @@ TRIVIAL_FIX, sin PLAN:
 - Deuda observada (fuera de alcance): otras pruebas con fechas fijas podrían caducar igual; no se revisaron.
 
 ## Review
-_Pendiente_
+**PASS** (subagente `qa-gate`). Suite backend completa en serie: `Ran 2690 tests` / `OK`. ruff/flake8: 0 avisos nuevos (los 4 E501 existen igual en `origin/main`, en líneas no tocadas). bandit: exit 0. Alcance: 2 pruebas + TASK, CRLF conservado. Frontend, build y npm audit no aplican (sin cambios).
+- Hallazgo Low, no bloqueante: [REV-2026-12-03-arreglar-pruebas-rotas-main-01](../reviews/REV-2026-12-03-arreglar-pruebas-rotas-main-01.md) — otras fechas fijas en `test_api.py`.
 
 ## Publicación
-_Pendiente_
+PR #153 listo para aprobación humana (base `main`). No se mergea: cada merge a `main` despliega a producción. Sin cambios sensibles (solo pruebas).
