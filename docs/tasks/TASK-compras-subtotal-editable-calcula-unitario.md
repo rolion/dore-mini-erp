@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
@@ -17,6 +17,7 @@
 | 2026-12-01 | PUBLISH → ENGINEERING → REVIEW | Merge con `main`; corrección de REV-01 por petición del usuario; se repite el Quality Gate | delivery-build |
 | 2026-12-01 | REVIEW → PUBLISH | Quality Gate ciclo 2: PASS (REV-01 cerrado; REV-02 Low y REV-03 Low abiertos) | delivery-publish |
 | 2026-12-03 | PUBLISH → ENGINEERING → REVIEW | Merge con `main`; corrección de REV-02 y REV-03 por petición del usuario; se repite el Quality Gate | delivery-build |
+| 2026-12-03 | REVIEW → PUBLISH | Quality Gate ciclo 3: PASS (REV-01..03 cerrados; REV-04 Low SPECIFICATION abierto) | delivery-publish |
 
 ## Investigación
 
@@ -92,6 +93,10 @@ Ninguno es Critical/High; quedan abiertos como limitaciones conocidas.
 - REV-01 cerrado.
 - REV-02 (Low) sigue abierto a propósito.
 - REV-2026-12-01-compras-subtotal-editable-calcula-unitario-03 (Low, nuevo): tras un overflow, si la entrada pasa a inválida se muestra un mensaje de overflow obsoleto; cosmético, el guardado sigue bloqueado.
+
+**Ciclo 3 (2026-12-03): PASS.** Con `main` fusionada y la corrección de REV-02/REV-03: backend `modules.purchases` 434 OK y **suite completa 2692 OK** (PostgreSQL, en serie, tras `worktree.sh setup`); `makemigrations --check`, ruff/flake8 (sin avisos nuevos) y bandit OK. Frontend purchases 269 OK; lint, `i18n:check` y build OK. `npm audit`: 9 vulnerabilidades preexistentes (el diff no toca dependencias). **No verificado:** revisión visual en navegador (móvil y tema oscuro; requiere sesión en la app local) y suite completa de frontend.
+- REV-01, REV-02 y REV-03 cerrados.
+- REV-2026-12-03-compras-subtotal-editable-calcula-unitario-04 (Low, SPECIFICATION, nuevo): con la cantidad inválida, el campo calculado conserva el importe anterior; decidir si se vacía o se documenta (requiere aprobación del usuario).
 
 ## Publicación
 PR #146 listo para aprobación humana (no se mergea). Tarea con migración de base de datos (ampliar `unit_price` a 4 decimales); no hay ADR.
