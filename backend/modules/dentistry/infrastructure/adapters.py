@@ -7,7 +7,9 @@ from modules.dentistry.domain.patient import PatientArchived, PatientNotFound
 from modules.dentistry.domain.proforma import DentalProformaValidationError
 from modules.personnel.services import professional_exists, professional_names
 from modules.receivables.services import paid_totals
-from modules.service_catalog.services import ServiceSnapshot, get_service, get_service_for_new_use
+from modules.service_catalog.services import (
+    ServiceSnapshot, active_services_by_names, get_service, get_service_for_new_use,
+)
 from shared import module_gate
 
 from .encounter_models import EncounterModel
@@ -62,6 +64,10 @@ class ServiceLookup:
     def get(self, service_id) -> ServiceSnapshot | None:
         """El servicio aunque esté inactivo (para marcarlo en la configuración)."""
         return get_service(self.company_id, service_id)
+
+    def active_by_names(self, names) -> dict[str, ServiceSnapshot]:
+        """Servicios activos por nombre (clave en minúsculas), para importar el catálogo de diagnósticos."""
+        return active_services_by_names(self.company_id, names)
 
 
 class PatientGate:

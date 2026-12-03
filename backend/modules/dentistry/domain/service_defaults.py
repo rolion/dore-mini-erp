@@ -44,10 +44,16 @@ class FindingRef:
     piece: int
     condition: str
     surfaces: str = ''
+    diagnosis: str = ''
 
     @property
     def key(self) -> str:
         return finding_key(self.piece, self.condition, self.surfaces)
+
+    @property
+    def diagnosis_key(self) -> str:
+        """Clave en el catálogo de diagnósticos (misma forma que `domain.diagnoses.diagnosis_key`)."""
+        return f'{self.key}|{" ".join(self.diagnosis.split()).lower()}'
 
 
 @dataclass(frozen=True)
@@ -109,24 +115,53 @@ def _usable(service: ServiceRef | None) -> bool:
     return service is not None and service.active
 
 
-def suggest(findings, rules: dict[str, Rule], services: dict[UUID, ServiceRef]):
-    """Un ítem por hallazgo con servicio predeterminado activo; el resto se informa como «sin servicio»."""
+def _rule_alternatives(rule: Rule | None, services: dict[UUID, ServiceRef], exclude: UUID) -> tuple[ServiceRef, ...]:
+    if rule is None:
+        return ()
+    ids = ((rule.default_service_id,) if rule.default_service_id else ()) + rule.alternative_ids
+    seen: set[UUID] = set()
+    result = []
+    for service_id in ids:
+        service = services.get(service_id)
+        if _usable(service) and service_id != exclude and service_id not in seen:
+            seen.add(service_id)
+            result.append(service)
+    return tuple(result)
+
+
+def resolve(finding, rules: dict[str, Rule], services: dict[UUID, ServiceRef], diagnoses=None):
+    """Servicio resuelto del hallazgo (INV-13): `(servicio, alternativas, motivo si no hay)`.
+
+    Primero el servicio del diagnóstico del catálogo (`diagnoses`: clave de diagnóstico → id), si está activo, aun para
+    condiciones de estado; si no, la regla de la condición.
+    """
+    rule = rules.get(finding.condition)
+    diagnosis_service = None
+    if getattr(finding, 'diagnosis', '') and diagnoses:
+        service_id = diagnoses.get(finding.diagnosis_key)
+        diagnosis_service = services.get(service_id) if service_id else None
+    if _usable(diagnosis_service):
+        return diagnosis_service, _rule_alternatives(rule, services, diagnosis_service.id), None
+    if finding.condition in UNTREATABLE:
+        return None, (), STATE_ONLY
+    if rule is None or rule.default_service_id is None:
+        return None, (), NO_DEFAULT
+    service = services.get(rule.default_service_id)
+    if not _usable(service):
+        return None, (), SERVICE_INACTIVE
+    return service, tuple(s for s in (services.get(i) for i in rule.alternative_ids) if _usable(s)), None
+
+
+def suggest(findings, rules: dict[str, Rule], services: dict[UUID, ServiceRef], diagnoses=None):
+    """Un ítem por hallazgo con servicio resuelto activo; el resto se informa como «sin servicio»."""
     suggestions: list[Suggestion] = []
     unplanned: list[Unplanned] = []
     for finding in findings:
-        if finding.condition in UNTREATABLE:
-            unplanned.append(Unplanned(finding, STATE_ONLY))
-            continue
-        rule = rules.get(finding.condition)
-        if rule is None or rule.default_service_id is None:
-            unplanned.append(Unplanned(finding, NO_DEFAULT))
-            continue
-        service = services.get(rule.default_service_id)
-        if not _usable(service):
-            unplanned.append(Unplanned(finding, SERVICE_INACTIVE))
-            continue
-        alternatives = tuple(s for s in (services.get(i) for i in rule.alternative_ids) if _usable(s))
-        suggestions.append(Suggestion(finding, service, alternatives))
+        service, alternatives, reason = resolve(finding, rules, services, diagnoses)
+        if service is None:
+            unplanned.append(Unplanned(finding, reason))
+        else:
+            suggestions.append(Suggestion(finding, service, alternatives))
     return suggestions, unplanned
 
 
@@ -143,14 +178,14 @@ class SyncPlan:
 
 
 def compute_sync(items, findings, rules: dict[str, Rule], services: dict[UUID, ServiceRef],
-                 dismissed) -> SyncPlan:
+                 dismissed, diagnoses=None) -> SyncPlan:
     """Diferencia entre los ítems sugeridos del plan y los hallazgos vigentes (por clave natural).
 
     Los ítems heredados de una versión anterior nunca se tocan. Un ítem sugerido cuyo hallazgo desapareció se retira
     si no tuvo ajuste manual; si lo tuvo, pasa a revisión.
     """
     findings = list(findings)
-    suggestions, unplanned = suggest(findings, rules, services)
+    suggestions, unplanned = suggest(findings, rules, services, diagnoses)
     current = {f.key for f in findings}
     present = {i.finding_key for i in items if i.finding_key}
     dismissed = set(dismissed)

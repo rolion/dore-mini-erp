@@ -12,3 +12,4 @@ from .infrastructure.treatment_plan_models import (  # noqa: F401
     TreatmentSessionModel,
 )
 from .infrastructure.service_default_models import ServiceDefaultAlternativeModel, ServiceDefaultModel  # noqa: F401
+from .infrastructure.diagnosis_models import DiagnosisModel  # noqa: F401

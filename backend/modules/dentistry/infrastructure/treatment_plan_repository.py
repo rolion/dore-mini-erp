@@ -106,7 +106,11 @@ class DjangoTreatmentPlanRepository:
     def findings_of(self, evaluation_id: UUID) -> list[FindingRef]:
         rows = EvaluationFindingModel.objects.filter(
             evaluation_id=evaluation_id, evaluation__company_id=self.company_id).order_by('position')
-        return [FindingRef(r.id, r.piece, r.condition, clean_surfaces(r.surfaces)) for r in rows]
+        return [FindingRef(r.id, r.piece, r.condition, clean_surfaces(r.surfaces), r.diagnosis) for r in rows]
+
+    def findings_by_ids(self, ids) -> dict[UUID, FindingRef]:
+        rows = EvaluationFindingModel.objects.filter(pk__in=list(ids), evaluation__company_id=self.company_id)
+        return {r.id: FindingRef(r.id, r.piece, r.condition, clean_surfaces(r.surfaces), r.diagnosis) for r in rows}
 
     def evaluation_head(self, reference_id: UUID) -> tuple[UUID, int] | None:
         """Última evaluación confirmada de la cadena de enmiendas que empieza en la de referencia."""

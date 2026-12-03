@@ -10,9 +10,10 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from modules.dentistry.application.proformas import DentalProformaInput, LineInput
+from modules.dentistry.domain.diagnoses import diagnosis_key
 from modules.dentistry.domain.proforma import PRESENTED as PROFORMA_PRESENTED
 from modules.dentistry.domain.service_defaults import (
-    KEEP, REMOVE, SOURCE_MANUAL, SOURCE_SUGGESTED, ServiceRef, Suggestion, Unplanned, compute_sync, suggest,
+    KEEP, REMOVE, SOURCE_MANUAL, SOURCE_SUGGESTED, ServiceRef, Suggestion, Unplanned, compute_sync, resolve, suggest,
 )
 from modules.dentistry.domain.treatment_plan import (
     CLOSURE_CANCELLED, CLOSURE_COMPLETED, CONFIRMED, DRAFT, IN_PROGRESS, PLANNED, TreatmentItem, TreatmentPlan,
@@ -72,9 +73,10 @@ def _line_collected(item: TreatmentItem, snapshot) -> bool:
 
 class TreatmentPlanService:
     def __init__(self, repository, services, patients, professionals, proformas, encounters, *, user_id=None,
-                 user_name='', clock=None, defaults=None):
+                 user_name='', clock=None, defaults=None, diagnoses=None):
         self.repository, self.services, self.patients = repository, services, patients
         self.defaults = defaults
+        self.diagnoses = diagnoses  # catálogo de diagnósticos (PB-ODO-003 v2); None = solo reglas por condición
         self.professionals, self.proformas, self.encounters = professionals, proformas, encounters
         self.user_id, self.user_name = user_id, user_name
         self.clock = clock or (lambda: datetime.now(ZONE))
@@ -361,15 +363,31 @@ class TreatmentPlanService:
         if errors:
             raise TreatmentPlanValidationError(errors)
 
-    def _refs(self, rules) -> dict[UUID, ServiceRef]:
+    def _refs(self, rules, extra=()) -> dict[UUID, ServiceRef]:
         ids = {r.default_service_id for r in rules.values() if r.default_service_id}
         ids |= {a for r in rules.values() for a in r.alternative_ids}
+        ids |= {i for i in extra if i}
         refs = {}
         for service_id in ids:
             snapshot = self.services.get(service_id)
             if snapshot is not None:
                 refs[service_id] = ServiceRef(snapshot.id, snapshot.name, snapshot.base_price, snapshot.active)
         return refs
+
+    def _diagnosis_map(self, findings) -> dict[str, UUID]:
+        """Clave de diagnóstico → servicio, solo para las piezas de los hallazgos con diagnóstico escrito."""
+        pieces = {f.piece for f in findings if f.diagnosis}
+        if self.diagnoses is None or not pieces:
+            return {}
+        return {diagnosis_key(r.piece, r.condition, r.surfaces, r.diagnosis_key): r.service_id
+                for r in self.diagnoses.for_pieces(pieces) if r.service_id}
+
+    def _resolution(self, findings):
+        """Reglas, servicios y catálogo de diagnósticos para resolver el servicio de estos hallazgos (INV-13)."""
+        findings = list(findings)
+        rules = self.defaults.rules() if self.defaults is not None else {}
+        diagnoses = self._diagnosis_map(findings)
+        return findings, rules, self._refs(rules, diagnoses.values()), diagnoses
 
     def _latest_evaluation(self, plan: TreatmentPlan) -> dict | None:
         if plan.status != DRAFT or plan.evaluation_id is None:
@@ -390,14 +408,17 @@ class TreatmentPlanService:
                                        if evaluation_id else {})
             return context['findings']
 
-        def rules() -> dict:
-            if 'rules' not in context:
-                context['rules'] = self.defaults.rules() if self.defaults is not None else {}
-            return context['rules']
-
-        def adjusted(condition: str, service_id: UUID) -> bool:
-            rule = rules().get(condition)
-            return rule is None or rule.default_service_id != service_id
+        def adjusted(finding_id, service_id: UUID) -> bool:
+            """Ajuste manual: el servicio difiere del resuelto para el hallazgo (INV-04 con INV-13). Un solo lote."""
+            if 'resolved' not in context:
+                base_ids = [existing[d.id].finding_id for d in inputs
+                            if d.id in existing and existing[d.id].finding_id]
+                pool = list(findings().values())
+                pool += list(self.repository.findings_by_ids(base_ids).values()) if base_ids else []
+                pool, rules, refs, diagnoses = self._resolution(pool)
+                context['resolved'] = {f.id: resolve(f, rules, refs, diagnoses)[0] for f in pool}
+            resolved = context['resolved'].get(finding_id)
+            return resolved is None or resolved.id != service_id
 
         for data in inputs:
             problems: dict = {}
@@ -435,7 +456,7 @@ class TreatmentPlanService:
             if base is not None and service is None:
                 result.append(replace(base, **fields))
             elif base is not None:
-                flag = (adjusted(base.finding_key.split('|')[1], service.id)
+                flag = (adjusted(base.finding_id, service.id)
                         if base.source == SOURCE_SUGGESTED and not base.inherited and base.finding_key
                         else base.adjusted)
                 result.append(replace(base, service_id=service.id, description=service.name,
@@ -443,7 +464,7 @@ class TreatmentPlanService:
                                       **fields))
             else:
                 flag = bool(link) and link['source'] == SOURCE_SUGGESTED and adjusted(
-                    link['finding_key'].split('|')[1], service.id)
+                    link['finding_id'], service.id)
                 result.append(TreatmentItem.new(service_id=service.id, description=service.name,
                                                 unit_price=service.base_price, adjusted=flag, **link, **fields))
             errors.append({})
@@ -473,8 +494,7 @@ class TreatmentPlanService:
 
     def suggestions(self, customer_id: UUID, evaluation_id: UUID) -> dict:
         self._require_usable_evaluation(customer_id, evaluation_id)
-        rules = self.defaults.rules()
-        found, unplanned = suggest(self.repository.findings_of(evaluation_id), rules, self._refs(rules))
+        found, unplanned = suggest(*self._resolution(self.repository.findings_of(evaluation_id)))
         return {'evaluation': {'id': str(evaluation_id),
                                'sequence': self.repository.evaluation_sequence(evaluation_id)},
                 'items': [self._suggestion_dict(s) for s in found],
@@ -496,9 +516,8 @@ class TreatmentPlanService:
 
     def _sync(self, plan: TreatmentPlan, evaluation_id: UUID | None):
         target = self._sync_target(plan, evaluation_id)
-        rules = self.defaults.rules()
-        outcome = compute_sync(plan.items, self.repository.findings_of(target), rules, self._refs(rules),
-                               plan.dismissed_finding_keys)
+        findings, rules, refs, diagnoses = self._resolution(self.repository.findings_of(target))
+        outcome = compute_sync(plan.items, findings, rules, refs, plan.dismissed_finding_keys, diagnoses)
         return target, outcome
 
     @staticmethod

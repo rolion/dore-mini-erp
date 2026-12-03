@@ -18,7 +18,9 @@ from modules.service_catalog.infrastructure.django.models import ServiceModel
 ROOT = '/api/dentistry/'
 
 
-class ServiceDefaultsApiTests(TransactionTestCase):
+class SuggestionFixture:
+    """Empresa con módulos, paciente, profesional, servicios y una evaluación confirmada (reutilizado por v2)."""
+
     def setUp(self):
         self.admin = make_admin(username='defaults-admin')
         self.other = make_admin(username='defaults-other')
@@ -93,6 +95,8 @@ class ServiceDefaultsApiTests(TransactionTestCase):
                  'surfaces': i['surfaces'], 'phase': i['phase'], 'planned_sessions': i['planned_sessions'],
                  'observations': i['observations']} for i in items]
 
+
+class ServiceDefaultsApiTests(SuggestionFixture, TransactionTestCase):
     # --- AC-01 configuración -------------------------------------------------------------------------------
     def test_save_and_read_configuration_is_idempotent(self):  # AC-01
         first = self.configure(caries=self.resina, crown=self.corona, alternatives=[self.endo])
