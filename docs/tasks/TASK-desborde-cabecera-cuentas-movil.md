@@ -4,7 +4,7 @@
 **Veredicto de complejidad:** TRIVIAL_FIX
 **Diseño requerido:** NO
 **Rama:** `task/TASK-desborde-cabecera-cuentas-movil`
-**Pull Request:** _lo abre delivery-build_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/155
 
 ## Historial de transiciones
 | Fecha (UTC) | Transición | Motivo | Origen |
