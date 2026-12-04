@@ -1,6 +1,6 @@
 # ADR-crear-planes-tratamiento-por-pieza-dental-agregado-versionado-y-sesiones: Plan de tratamiento versionado, vínculo con proforma y sesiones
 
-**Estado:** Propuesto
+**Estado:** Propuesto · **Punto 6 (sesiones) reemplazado por** `ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-enmiendas` (2026-12-04)
 **Task relacionado:** TASK-crear-planes-tratamiento-por-pieza-dental
 **Fecha:** 2026-12-01
 
