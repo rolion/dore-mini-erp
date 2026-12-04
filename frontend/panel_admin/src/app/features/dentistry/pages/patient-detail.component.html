@@ -194,6 +194,10 @@
       </div>
 
       <div class="col-12">
+        <app-patient-evolution [patientId]="p.id" [standalone]="true" />
+      </div>
+
+      <div class="col-12">
         <app-patient-proformas [patientId]="p.id" [active]="p.active" />
       </div>
 

@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { provideTestTranslations } from '../../../core/i18n/testing';
 import { EncounterDetail } from '../models/encounter';
 import { encounterDetail, inProgress } from '../testing/encounter-fixtures';
+import { ClinicalSessionsApiService } from '../services/clinical-sessions-api.service';
 import { TreatmentPlansApiService } from '../services/treatment-plans-api.service';
 import { EncounterDetailComponent } from './encounter-detail.component';
 
@@ -17,6 +18,10 @@ describe('EncounterDetailComponent', () => {
       providers: [
         ...provideTestTranslations(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
         { provide: TreatmentPlansApiService, useValue: { encounterItems: () => of({ items: [] }) } },
+        { provide: ClinicalSessionsApiService, useValue: {
+          get: () => of({ session: null, can_write: true, write_block_reason: null, practitioner: null, encounter_status: 'in_progress' }),
+          evolution: () => of({ count: 0, next: null, previous: null, can_write: true, results: [] }),
+        } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['appointmentId', 'a1']]) } } },
       ],
     });
@@ -167,6 +172,21 @@ describe('EncounterDetailComponent', () => {
     http.expectOne(req => req.url.endsWith('/appointments/a1/encounter/')).flush(inProgress());
     fixture.detectChanges();
     expect(text(fixture)).toContain('Confirma o descarta el odontograma en borrador antes de finalizar.');
+  });
+
+  it('explains a draft clinical session blocking the finish (AC-09, UI-07)', () => {
+    const fixture = create(inProgress());
+    fixture.componentInstance.run('finish');
+    http.expectOne(req => req.url.endsWith('/encounter/finish/')).flush({ detail: 'x', code: 'session_draft_pending' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(req => req.url.endsWith('/appointments/a1/encounter/')).flush(inProgress());
+    fixture.detectChanges();
+    const warning = (fixture.nativeElement as HTMLElement).querySelector('.alert-warning[role="alert"]') as HTMLElement;
+    expect(warning.textContent).toContain('Confirma o descarta la sesión clínica en borrador antes de finalizar.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.alert-danger')).toBeNull();
+    const panel = fixture.componentInstance.sessionPanel!;
+    spyOn(panel, 'showToday');
+    (Array.from(warning.querySelectorAll('button')).find(b => b.textContent?.includes('Sesión de hoy')) as HTMLButtonElement).click();
+    expect(panel.showToday).toHaveBeenCalled();
   });
 
   it('offers to continue a draft odontogram and only to view a confirmed one', () => {

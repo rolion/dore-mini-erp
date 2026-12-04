@@ -38,8 +38,6 @@ describe('TreatmentPlansApiService', () => {
   it('uses the item and encounter routes', () => {
     service.actOnItem('p1', 'i1', 'complete').subscribe();
     http.expectOne(r => r.url.endsWith('/treatment-plans/p1/items/i1/complete/')).flush({});
-    service.registerSession('e1', 'i1', 'nota').subscribe();
-    expect(http.expectOne(r => r.url.endsWith('/encounters/e1/sessions/')).request.body).toEqual({ item_id: 'i1', notes: 'nota' });
     service.encounterItems('e1').subscribe();
     http.expectOne(r => r.url.endsWith('/encounters/e1/treatment-items/')).flush({ items: [] });
   });

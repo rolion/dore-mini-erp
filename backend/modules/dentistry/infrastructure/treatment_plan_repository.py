@@ -65,6 +65,15 @@ class DjangoTreatmentPlanRepository:
         plan = self.get(item.plan_id)
         return plan, next(i for i in plan.items if i.id == item_id)
 
+    def confirmed_item_by_lineage(self, number: str, lineage_id: UUID) -> tuple[TreatmentPlan, TreatmentItem] | None:
+        """Ítem del linaje en la versión confirmada vigente de un número de plan (si la hay)."""
+        row = self._qs().filter(number=number, status='confirmed').first()
+        if row is None:
+            return None
+        plan = to_domain(row)
+        item = next((i for i in plan.items if i.lineage_id == lineage_id), None)
+        return (plan, item) if item else None
+
     def next_number(self) -> str:
         """Consecutivo por empresa; el bloqueo de la fila del contador serializa creaciones concurrentes."""
         TreatmentPlanCounterModel.objects.get_or_create(company_id=self.company_id)
@@ -139,17 +148,24 @@ class DjangoTreatmentPlanRepository:
         return EvaluationModel.objects.filter(company_id=self.company_id, pk=evaluation_id).values_list(
             'sequence', flat=True).first()
 
-    # --- sesiones y cierres (por linaje) ------------------------------------------------------------------
+    # --- intervenciones y cierres (por linaje) -------------------------------------------------------------
     def sessions(self, lineage_ids):
+        """Intervenciones de sesiones clínicas confirmadas (los borradores no cuentan como avance)."""
         return list(TreatmentSessionModel.objects.filter(
-            company_id=self.company_id, lineage_id__in=list(lineage_ids)).select_related('encounter'))
+            company_id=self.company_id, lineage_id__in=list(lineage_ids), session__status='confirmed',
+        ).select_related('encounter', 'session').order_by('session__attended_at', 'created_at', 'id'))
 
-    def session_of(self, encounter_id: UUID, lineage_id: UUID) -> TreatmentSessionModel | None:
-        return TreatmentSessionModel.objects.filter(
-            company_id=self.company_id, encounter_id=encounter_id, lineage_id=lineage_id).first()
+    def draft_lineages(self, encounter_id: UUID) -> set[UUID]:
+        return set(TreatmentSessionModel.objects.filter(
+            company_id=self.company_id, encounter_id=encounter_id, session__status='draft',
+        ).values_list('lineage_id', flat=True))
 
-    def add_session(self, **fields) -> TreatmentSessionModel:
-        return TreatmentSessionModel.objects.create(company_id=self.company_id, **fields)
+    def items_by_lineage(self, lineage_ids) -> dict[UUID, TreatmentPlanItemModel]:
+        """Ítem más reciente de cada linaje (con su plan), para describir intervenciones."""
+        rows = TreatmentPlanItemModel.objects.filter(
+            plan__company_id=self.company_id, lineage_id__in=list(lineage_ids)).select_related('plan').order_by(
+            'lineage_id', 'plan__version')
+        return {row.lineage_id: row for row in rows}
 
     def closures(self, lineage_ids) -> dict[UUID, TreatmentItemClosureModel]:
         rows = TreatmentItemClosureModel.objects.filter(company_id=self.company_id, lineage_id__in=list(lineage_ids))

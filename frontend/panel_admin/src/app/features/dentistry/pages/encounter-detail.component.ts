@@ -12,12 +12,12 @@ import {
   appointmentTone, encounterStatusLabel, encounterTone,
 } from '../models/encounter';
 import { EncountersApiService, encounterFailure } from '../services/encounters-api.service';
-import { EncounterTreatmentSessionsComponent } from '../components/encounter-treatment-sessions.component';
+import { EncounterClinicalSessionComponent } from '../components/encounter-clinical-session.component';
 
 /** Atención odontológica de una cita: resumen del paciente, estado clínico, odontograma opcional y observaciones. */
 @Component({
   selector: 'app-encounter-detail',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, EncounterTreatmentSessionsComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, EncounterClinicalSessionComponent],
   templateUrl: './encounter-detail.component.html',
   styleUrl: './encounter-detail.component.scss',
 })
@@ -30,6 +30,7 @@ export class EncounterDetailComponent implements OnInit {
 
   @ViewChild('cancelDialog') cancelDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('finishDialog') finishDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild(EncounterClinicalSessionComponent) sessionPanel?: EncounterClinicalSessionComponent;
 
   readonly statusLabel = statusLabel;
   readonly encounterLabel = encounterStatusLabel;
@@ -44,6 +45,8 @@ export class EncounterDetailComponent implements OnInit {
   saving = false;
   error = '';
   dialogError = '';
+  /** El 409 `session_draft_pending` se muestra como aviso con acceso a «Sesión de hoy», no como error (UI-07). */
+  sessionDraftPending = false;
   success = '';
 
   ngOnInit(): void {
@@ -124,11 +127,21 @@ export class EncounterDetailComponent implements OnInit {
     this.saving = true;
     this.error = '';
     this.success = '';
+    this.sessionDraftPending = false;
     this.api.act(this.appointmentId, action).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false))
       .subscribe({
         next: detail => { this.apply(detail); this.success = tr(`DENTISTRY.ENCOUNTER.OK_${action.toUpperCase()}`); },
-        error: failure => { this.error = encounterFailure(failure).message; this.refresh(); },
+        error: failure => {
+          const result = encounterFailure(failure);
+          if (result.code === 'session_draft_pending') this.sessionDraftPending = true;
+          else this.error = result.message;
+          this.refresh();
+        },
       });
+  }
+
+  goToSession(): void {
+    this.sessionPanel?.showToday();
   }
 
   openFinish(): void {

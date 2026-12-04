@@ -9,6 +9,7 @@ import { PatientDetailComponent } from './patient-detail.component';
 import { makePatient, EMPTY_HISTORY } from '../testing/patient-fixtures';
 import { Patient } from '../models/patient';
 import { EncountersApiService } from '../services/encounters-api.service';
+import { ClinicalSessionsApiService } from '../services/clinical-sessions-api.service';
 
 function yearsAgo(years: number): string {
   const date = new Date(); date.setFullYear(date.getFullYear() - years);
@@ -25,6 +26,7 @@ describe('PatientDetailComponent', () => {
       { provide: DentistryApiService, useValue: api },
       { provide: TreatmentPlansApiService, useValue: { forPatient: () => of({ count: 0, next: null, previous: null, results: [] }) } },
       { provide: EncountersApiService, useValue: { forPatient: () => of({ count: 0, next: null, previous: null, results: [] }) } },
+      { provide: ClinicalSessionsApiService, useValue: { evolution: () => of({ count: 0, next: null, previous: null, can_write: false, results: [] }) } },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c-1' }), queryParamMap: convertToParamMap(query) } } },
     ] }).compileComponents();
     fixture = TestBed.createComponent(PatientDetailComponent); fixture.detectChanges();

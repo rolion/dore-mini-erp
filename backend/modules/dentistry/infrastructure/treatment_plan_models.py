@@ -2,6 +2,7 @@ import uuid
 
 from django.db import models
 
+from .clinical_session_models import ClinicalSessionModel
 from .encounter_models import EncounterModel
 
 
@@ -78,14 +79,26 @@ class TreatmentPlanCounterModel(models.Model):
 
 
 class TreatmentSessionModel(models.Model):
-    """Sesión realizada de un ítem (por linaje) dentro de una atención; nunca se borra."""
+    """Intervención sobre un ítem (por linaje) dentro de la sesión clínica de una atención (PB-ODO-004).
+
+    Nació en PB-ODO-003 como «sesión realizada»; conserva tabla y nombre. Solo las filas de una sesión confirmada
+    cuentan como avance; las de un borrador se reemplazan al guardarlo. Una confirmada nunca se modifica.
+    """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company_id = models.UUIDField(db_index=True)
     lineage_id = models.UUIDField()
     customer_id = models.UUIDField()
     encounter = models.ForeignKey(EncounterModel, on_delete=models.PROTECT, related_name='treatment_sessions')
+    session = models.ForeignKey(ClinicalSessionModel, on_delete=models.CASCADE, related_name='interventions')
+    item_id = models.UUIDField(null=True, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)
+    piece = models.PositiveSmallIntegerField(null=True, blank=True)
+    surfaces = models.CharField(max_length=10, blank=True, default='')
+    procedure = models.CharField(max_length=150, blank=True, default='')
+    result = models.CharField(max_length=500, blank=True, default='')
+    progress = models.CharField(max_length=10, default='continues')
     performed_on = models.DateField()
-    notes = models.CharField(max_length=500, blank=True, default='')
+    notes = models.TextField(blank=True, default='')
     created_by = models.BigIntegerField()
     created_by_name = models.CharField(max_length=150)
     created_at = models.DateTimeField(auto_now_add=True)

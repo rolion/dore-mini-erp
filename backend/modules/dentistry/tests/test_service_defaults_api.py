@@ -15,6 +15,7 @@ from modules.customers.infrastructure.django.models import CustomerModel
 from modules.dentistry.domain.service_defaults import clean_surfaces
 from modules.dentistry.infrastructure.diagnosis_models import DiagnosisModel
 from modules.dentistry.infrastructure.encounter_models import EncounterModel
+from modules.dentistry.tests.clinical_helpers import intervention, link_practitioner, register_session, save_draft
 from modules.dentistry.infrastructure.evaluation_models import EvaluationFindingModel, EvaluationModel
 from modules.dentistry.infrastructure.models import PatientModel
 from modules.modularity.infrastructure.django.repositories import DjangoCompanyModuleRepository
@@ -287,12 +288,14 @@ class PlanSuggestionsApiTests(SuggestionFixture, TransactionTestCase):
             company_id=self.company, appointment_id=uuid4(), customer_id=self.customer.pk,
             professional_id=self.doctor.pk, status='in_progress', started_at=timezone.now(), started_by=1,
             started_by_name='x')
-        ok = self.client.post(f'{ROOT}encounters/{encounter.pk}/sessions/', {'item_id': detail['items'][0]['id']},
-                              format='json')
-        self.assertEqual(ok.status_code, 201, ok.content)
-        blocked = self.client.post(f'{ROOT}encounters/{encounter.pk}/sessions/',
-                                   {'item_id': detail['items'][1]['id']}, format='json')
-        self.assertEqual((blocked.status_code, blocked.json()['code']), (409, 'item_not_accepted'))
+        link_practitioner(self.admin, self.doctor)
+        ok = register_session(self.client, encounter, detail['items'][0]['id'])
+        self.assertEqual(ok.status_code, 200, ok.content)
+        blocked = save_draft(self.client, EncounterModel.objects.create(
+            company_id=self.company, appointment_id=uuid4(), customer_id=self.customer.pk,
+            professional_id=self.doctor.pk, status='in_progress', started_at=timezone.now(), started_by=1,
+            started_by_name='x'), [intervention(detail['items'][1]['id'])])
+        self.assertEqual((blocked.status_code, blocked.json()['code']), (409, 'item_not_eligible'))
 
     # --- AC-09 aislamiento y permisos ----------------------------------------------------------------------
     def test_isolation_permissions_and_modules(self):  # AC-09
