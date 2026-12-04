@@ -57,3 +57,14 @@ def professional_names(company_id: UUID, ids: set[UUID]) -> dict[UUID, str]:
 
 def professional_exists(company_id: UUID, professional_id: UUID) -> bool:
     return ProfessionalModel.objects.filter(company_id=company_id, id=professional_id).exists()
+
+
+def practitioner_for_user(company_id: UUID, user_id: int | None) -> dict | None:
+    """Profesional vinculado a un usuario de la empresa (o None), con su estado y si tiene especialidad activa."""
+    if user_id is None:
+        return None
+    row = ProfessionalModel.objects.filter(company_id=company_id, user_id=user_id).first()
+    if row is None:
+        return None
+    return {'id': row.id, 'name': row.name, 'active': row.active,
+            'has_specialty': row.specialties.filter(company_id=company_id, active=True).exists()}

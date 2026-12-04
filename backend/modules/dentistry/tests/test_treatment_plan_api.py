@@ -15,6 +15,7 @@ from modules.dentistry.infrastructure.evaluation_models import EvaluationModel
 from modules.dentistry.infrastructure.models import PatientModel
 from modules.dentistry.infrastructure.proforma_models import DentalProformaLineModel, DentalProformaModel
 from modules.dentistry.infrastructure.treatment_plan_models import TreatmentSessionModel
+from modules.dentistry.tests.clinical_helpers import link_practitioner, register_session
 from modules.modularity.infrastructure.django.repositories import DjangoCompanyModuleRepository
 from modules.personnel.infrastructure.django.models import ProfessionalModel
 from modules.service_catalog.infrastructure.django.models import ServiceModel
@@ -37,6 +38,7 @@ class TreatmentPlanApiTests(TransactionTestCase):
         self.patient = PatientModel.objects.create(
             company_id=company, customer_id=self.customer.pk, created_by=self.admin.pk, updated_by=self.admin.pk)
         self.doctor = ProfessionalModel.objects.create(company_id=company, name='Dra. Paz', created_by=1, updated_by=1)
+        link_practitioner(self.admin, self.doctor)
         self.resina = ServiceModel.objects.create(company_id=company, name='Resina', base_price=Decimal('120.00'),
                                                   duration_minutes=30)
         self.endo = ServiceModel.objects.create(company_id=company, name='Endodoncia', base_price=Decimal('500.00'),
@@ -91,8 +93,7 @@ class TreatmentPlanApiTests(TransactionTestCase):
             started_by_name='x')
 
     def session(self, encounter, item, **extra):
-        return self.client.post(f'{ROOT}encounters/{encounter.pk}/sessions/',
-                                {'item_id': item['id'], **extra}, format='json')
+        return register_session(self.client, encounter, item['id'], **extra)
 
     @staticmethod
     def as_input(items):
@@ -205,12 +206,11 @@ class TreatmentPlanApiTests(TransactionTestCase):
     def test_only_the_accepted_item_can_be_executed(self):  # AC-05
         plan = self.with_proforma(accept=(0,))
         accepted, pending = plan['items']
-        encounter = self.encounter()
-        self.assertEqual(self.session(encounter, accepted).status_code, 201)
-        blocked = self.session(encounter, pending)
-        self.assertEqual((blocked.status_code, blocked.json()['code'], blocked.json()['reason']),
-                         (409, 'item_not_accepted', 'pending'))
-        self.assertEqual(blocked.json()['proforma_id'], plan['proforma']['id'])
+        self.assertEqual(self.session(self.encounter(), accepted).status_code, 200)
+        blocked = self.session(self.encounter(), pending)
+        self.assertEqual((blocked.status_code, blocked.json()['code'], blocked.json()['items'][0]['reason']),
+                         (409, 'item_not_eligible', 'pending'))
+        self.assertEqual(blocked.json()['items'][0]['proforma_id'], plan['proforma']['id'])
         self.assertEqual(TreatmentSessionModel.objects.count(), 1)
 
     def test_rejected_and_unlinked_items_are_blocked_with_reason(self):  # AC-05
@@ -218,10 +218,11 @@ class TreatmentPlanApiTests(TransactionTestCase):
         self.decide(plan['proforma']['id'], [1], 'rejected')
         rejected = self.client.get(self.plan_url(plan)).json()['items'][1]
         self.assertEqual(rejected['acceptance']['reason'], 'rejected')
-        self.assertEqual(self.session(self.encounter(), rejected).json()['reason'], 'rejected')
+        self.assertEqual(self.session(self.encounter(), rejected).json()['items'][0]['reason'], 'rejected')
         unlinked = self.confirmed()['items'][0]
         blocked = self.session(self.encounter(), unlinked)
-        self.assertEqual((blocked.json()['code'], blocked.json()['reason']), ('item_not_accepted', 'no_proforma'))
+        self.assertEqual((blocked.json()['code'], blocked.json()['items'][0]['reason']),
+                         ('item_not_eligible', 'no_proforma'))
 
     def test_three_sessions_keep_a_single_item_until_explicit_completion(self):  # AC-06
         plan = self.with_proforma(accept=(0, 1))
@@ -229,7 +230,7 @@ class TreatmentPlanApiTests(TransactionTestCase):
         self.assertEqual(item['planned_sessions'], 3)
         for index in range(3):
             response = self.session(self.encounter(), item, notes=f'Sesión {index}')
-            self.assertEqual(response.status_code, 201, response.content)
+            self.assertEqual(response.status_code, 200, response.content)
             detail = self.client.get(self.plan_url(plan)).json()
             self.assertEqual(len(detail['items']), 2)
             self.assertEqual((detail['items'][1]['sessions_done'], detail['items'][1]['clinical_status']),
@@ -238,15 +239,7 @@ class TreatmentPlanApiTests(TransactionTestCase):
         done = self.client.post(self.plan_url(plan, f'items/{item["id"]}/complete/')).json()
         self.assertEqual((done['items'][1]['clinical_status'], done['items'][1]['sessions_done']), ('completed', 3))
         self.assertEqual(self.client.post(self.plan_url(plan, f'items/{item["id"]}/complete/')).status_code, 409)
-        self.assertEqual(self.session(self.encounter(), item).json()['code'], 'item_closed')
-
-    def test_repeating_a_session_in_the_same_encounter_is_idempotent(self):  # AC-06
-        item = self.with_proforma()['items'][0]
-        encounter = self.encounter()
-        first, second = self.session(encounter, item), self.session(encounter, item, notes='otra')
-        self.assertEqual((first.status_code, second.status_code), (201, 200))
-        self.assertEqual(first.json()['id'], second.json()['id'])
-        self.assertEqual(TreatmentSessionModel.objects.count(), 1)
+        self.assertEqual(self.session(self.encounter(), item).json()['items'][0]['reason'], 'item_closed')
 
     def test_cannot_complete_without_sessions_and_session_rules(self):  # INV-07/08
         plan = self.with_proforma(accept=(0,))
@@ -256,10 +249,13 @@ class TreatmentPlanApiTests(TransactionTestCase):
         finished = self.encounter(status='finished')
         self.assertEqual(self.session(finished, item).json()['code'], 'encounter_finished')
         stranger = CustomerModel.objects.create(company_id=self.admin.company_id, name='Otro')
-        self.assertEqual(self.session(self.encounter(customer=stranger), item).status_code, 404)
-        self.assertEqual(self.client.post(f'{ROOT}encounters/{uuid4()}/sessions/', {'item_id': item['id']},
-                                          format='json').status_code, 404)
-        self.assertEqual(self.client.post(f'{ROOT}encounters/{finished.pk}/sessions/', {}, format='json')
+        PatientModel.objects.create(company_id=self.admin.company_id, customer_id=stranger.pk,
+                                    created_by=self.admin.pk, updated_by=self.admin.pk)
+        other = self.session(self.encounter(customer=stranger), item)
+        self.assertEqual((other.status_code, other.json()['items'][0]['reason']), (409, 'not_found'))
+        self.assertEqual(self.client.put(f'{ROOT}encounters/{uuid4()}/clinical-session/', {
+            'attended_at': timezone.now().isoformat(), 'interventions': []}, format='json').status_code, 404)
+        self.assertEqual(self.client.put(f'{ROOT}encounters/{finished.pk}/clinical-session/', {}, format='json')
                          .status_code, 400)
 
     def test_encounter_lists_open_items_with_their_acceptance(self):  # UI-04
@@ -296,7 +292,8 @@ class TreatmentPlanApiTests(TransactionTestCase):
         self.assertEqual([v['status'] for v in confirmed['versions']], ['superseded', 'confirmed'])
         old = self.client.get(self.plan_url(plan)).json()
         self.assertEqual((old['status'], len(old['items'])), ('superseded', 2))
-        self.assertEqual(self.session(self.encounter(), original_item).json()['code'], 'plan_not_confirmed')
+        # el ítem de la versión reemplazada se resuelve por linaje en la confirmada vigente (PB-ODO-004)
+        self.assertEqual(self.session(self.encounter(), original_item).status_code, 200)
         carried = confirmed['items'][0]  # el avance sigue el linaje, no la versión
         self.assertEqual((carried['sessions_done'], carried['acceptance']['state']), (1, 'accepted'))
         regenerated = self.client.post(self.plan_url(confirmed, 'generate-proforma/'))
@@ -384,14 +381,6 @@ class TreatmentPlanApiTests(TransactionTestCase):
         self.assertEqual(codes, [201] * 4)
         rows = self.client.get(f'{ROOT}treatment-plans/').json()['results']
         self.assertEqual(sorted(r['number'] for r in rows), [f'PT-00000{i}' for i in range(1, 5)])
-
-    def test_concurrent_sessions_in_one_encounter_create_one(self):
-        item = self.with_proforma()['items'][0]
-        encounter = self.encounter()
-        codes = self._parallel(lambda c: c.post(f'{ROOT}encounters/{encounter.pk}/sessions/',
-                                                {'item_id': item['id']}, format='json'), 3)
-        self.assertEqual(sorted(codes), [200, 200, 201])
-        self.assertEqual(TreatmentSessionModel.objects.count(), 1)
 
     def test_concurrent_revisions_create_one_draft(self):
         plan = self.confirmed()
