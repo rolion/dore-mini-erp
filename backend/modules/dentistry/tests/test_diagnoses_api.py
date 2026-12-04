@@ -180,6 +180,8 @@ class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
         by_piece = {s['piece']: s for s in data['items']}
         self.assertEqual({p: s['service']['name'] for p, s in by_piece.items()},
                          {16: 'Endodoncia', 26: 'Corona', 17: 'Resina'})
+        self.assertEqual({p: s['basis'] for p, s in by_piece.items()},
+                         {16: 'diagnosis', 26: 'diagnosis', 17: 'condition'})
         self.assertEqual([a['name'] for a in by_piece[16]['alternatives']], ['Resina'])
         self.assertEqual(data['without_service'], [])
         plan = self.create_plan(self.from_suggestions(evaluation), evaluation=evaluation)

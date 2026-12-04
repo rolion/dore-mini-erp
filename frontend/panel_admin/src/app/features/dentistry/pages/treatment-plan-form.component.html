@@ -71,7 +71,8 @@
                             <tr>
                               <td>{{ findingLabel(suggestion.piece, suggestion.surfaces) }}</td>
                               <td>{{ conditionLabel(suggestion.condition) }}</td>
-                              <td>{{ suggestion.service.name }}</td>
+                              <td>{{ suggestion.service.name }}
+                                <small class="d-block text-body-secondary">{{ (suggestion.basis === 'diagnosis' ? 'DENTISTRY.PLANS.ORIGEN_DIAGNOSTICO' : 'DENTISTRY.PLANS.ORIGEN_CONDICION') | translate }}</small></td>
                               <td>{{ suggestion.unit_price }}</td>
                             </tr>
                           }

@@ -478,7 +478,7 @@ class TreatmentPlanService:
         f = s.finding
         return {'finding_id': str(f.id), 'finding_key': f.key, 'piece': f.piece, 'surfaces': list(f.surfaces),
                 'condition': f.condition, 'service': {'id': str(s.service.id), 'name': s.service.name},
-                'unit_price': f'{s.service.price:.2f}',
+                'unit_price': f'{s.service.price:.2f}', 'basis': s.basis,
                 'alternatives': [{'id': str(a.id), 'name': a.name, 'price': f'{a.price:.2f}'}
                                  for a in s.alternatives]}
 

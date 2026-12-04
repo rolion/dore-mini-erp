@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,7 +17,7 @@ type DialogKind = 'confirm' | 'cancel-plan' | 'complete-item' | 'cancel-item';
 /** Detalle del plan: ítems agrupados por fase con aceptación, avance clínico y cobro en columnas separadas. */
 @Component({
   selector: 'app-treatment-plan-detail',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, TranslatePipe],
   templateUrl: './treatment-plan-detail.component.html',
   styleUrl: './treatment-plan-detail.component.scss',
 })

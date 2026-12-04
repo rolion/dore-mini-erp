@@ -122,6 +122,12 @@ Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencia
 **Verificación propia (no es el Quality Gate).** Backend dentistry + service_catalog + personnel + accounts: 330 OK; ruff/flake8 limpios en lo cambiado. Frontend: `ng test` 2037 OK, lint, build e `i18n:check` (2927, 0 faltantes) limpios. Sin migraciones. No verificado en navegador.
 **Desviaciones.** Ninguna respecto al plan v3.
 
+### Ajustes de UX tras pruebas del usuario (2026-12-03)
+- Importación CSV: al terminar se vacía el campo de archivo y el resumen indica cómo importar otro (UI-07).
+- Odontograma: con varios diagnósticos registrados, se muestran como botones para elegir con un clic (UI-08, AC-13; INV-11 sin cambios: no se precarga ninguno).
+- Origen de la sugerencia: `suggest` devuelve `basis` (`diagnosis`/`condition`) y el panel de sugerencias lo muestra (INV-13 sin cambios; campo aditivo en la respuesta de sugerencias). No se persiste en el ítem: el detalle del plan sigue mostrando «Del hallazgo».
+- Detalle del plan (crítica de diseño): alertas tenues, metadatos con etiquetas y fecha dd/MM/yyyy, versión «· vN», evaluación de referencia enlazada al odontograma, acciones por ítem como botones de icono `btn-tbl-*` con `aria-label`, y texto secundario `text-body-secondary`.
+
 ## Review
 **Quality Gate (subagente aislado, 2026-12-01): PASS, sin Critical/High.** Backend dentistry+accounts+sales 760 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2021 OK, `ng lint`, `ng build`, `i18n:check` (2882 claves) limpios, bandit sin hallazgos. No ejecutado: cobertura con herramienta, mypy, suite completa de `backend/`; revisión visual no verificada. `npm audit` reporta 9 vulnerabilidades de dependencias de la plantilla (el diff no toca `package.json`).
 Hallazgos Low abiertos: [REV-01](../reviews/REV-2026-12-01-precargar-servicios-desde-hallazgos-01.md) (revisión visual no realizada), [REV-02](../reviews/REV-2026-12-01-precargar-servicios-desde-hallazgos-02.md) (E501 heredados en `test_guards.py`).

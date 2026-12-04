@@ -20,6 +20,8 @@ NO_DEFAULT, SERVICE_INACTIVE, STATE_ONLY = 'no_default', 'service_inactive', 'st
 FINDING_REMOVED = 'finding_removed'
 SOURCE_MANUAL, SOURCE_SUGGESTED = 'manual', 'suggested'
 KEEP, REMOVE = 'keep', 'remove'
+# Origen del servicio sugerido (UI: «por diagnóstico» / «por condición»)
+BASIS_DIAGNOSIS, BASIS_CONDITION = 'diagnosis', 'condition'
 
 
 class ServiceDefaultsValidationError(Exception):
@@ -76,6 +78,7 @@ class Suggestion:
     finding: FindingRef
     service: ServiceRef
     alternatives: tuple[ServiceRef, ...] = ()
+    basis: str = BASIS_CONDITION  # de dónde salió el servicio: el diagnóstico del catálogo o la regla de la condición
 
 
 @dataclass(frozen=True)
@@ -129,6 +132,15 @@ def _rule_alternatives(rule: Rule | None, services: dict[UUID, ServiceRef], excl
     return tuple(result)
 
 
+def _diagnosis_service(finding, services: dict[UUID, ServiceRef], diagnoses) -> ServiceRef | None:
+    """Servicio activo del diagnóstico del catálogo que coincide con el hallazgo, si lo hay."""
+    if not getattr(finding, 'diagnosis', '') or not diagnoses:
+        return None
+    service_id = diagnoses.get(finding.diagnosis_key)
+    service = services.get(service_id) if service_id else None
+    return service if _usable(service) else None
+
+
 def resolve(finding, rules: dict[str, Rule], services: dict[UUID, ServiceRef], diagnoses=None):
     """Servicio resuelto del hallazgo (INV-13): `(servicio, alternativas, motivo si no hay)`.
 
@@ -136,11 +148,8 @@ def resolve(finding, rules: dict[str, Rule], services: dict[UUID, ServiceRef], d
     condiciones de estado; si no, la regla de la condición.
     """
     rule = rules.get(finding.condition)
-    diagnosis_service = None
-    if getattr(finding, 'diagnosis', '') and diagnoses:
-        service_id = diagnoses.get(finding.diagnosis_key)
-        diagnosis_service = services.get(service_id) if service_id else None
-    if _usable(diagnosis_service):
+    diagnosis_service = _diagnosis_service(finding, services, diagnoses)
+    if diagnosis_service is not None:
         return diagnosis_service, _rule_alternatives(rule, services, diagnosis_service.id), None
     if finding.condition in UNTREATABLE:
         return None, (), STATE_ONLY
@@ -161,7 +170,9 @@ def suggest(findings, rules: dict[str, Rule], services: dict[UUID, ServiceRef], 
         if service is None:
             unplanned.append(Unplanned(finding, reason))
         else:
-            suggestions.append(Suggestion(finding, service, alternatives))
+            from_diagnosis = _diagnosis_service(finding, services, diagnoses) is service
+            suggestions.append(Suggestion(finding, service, alternatives,
+                                          BASIS_DIAGNOSIS if from_diagnosis else BASIS_CONDITION))
     return suggestions, unplanned
 
 

@@ -8,12 +8,12 @@
   <div class="section-body">
     @if (loading) { <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.PLANS.CARGANDO' | translate }}</p> }
     @if (error) {
-      <p class="alert alert-danger" role="alert">{{ error }}
+      <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle" role="alert">{{ error }}
         <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">{{ 'DENTISTRY.PLANS.REINTENTAR' | translate }}</button></p>
     }
-    @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+    @if (success) { <p class="alert alert-success bg-success-subtle text-success-emphasis border-success-subtle" role="status">{{ success }}</p> }
     @if (evaluationError) {
-      <p class="alert alert-danger" role="alert">{{ evaluationError }}
+      <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle" role="alert">{{ evaluationError }}
         @if (plan) { <a class="alert-link ms-2" [routerLink]="['/pocketbiz/dentistry/treatment-plans', plan.id, 'editar']" fragment="t-evaluation">{{ 'DENTISTRY.PLANS.ELEGIR_EVALUACION' | translate }}</a> }</p>
     }
 
@@ -21,10 +21,12 @@
       <div class="card">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-start gap-2">
           <div>
-            <h2 class="mb-1"><strong>{{ p.number }}</strong> <small class="text-muted">v{{ p.version }}</small>
+            <h2 class="mb-1"><strong>{{ p.number }}</strong> <small class="text-body-secondary fw-normal">· v{{ p.version }}</small>
               <span class="badge fs-6 ms-2" [class]="tone(p.status)">{{ statusLabel(p.status) }}</span></h2>
-            <p class="mb-0"><a [routerLink]="['/pocketbiz/dentistry/patients', p.customer_id]">{{ p.patient_name }}</a>
-              · {{ p.professional?.name }} · {{ p.date }}</p>
+            <p class="mb-0"><span class="text-body-secondary">{{ 'DENTISTRY.PLANS.PACIENTE' | translate }}:</span>
+              <a [routerLink]="['/pocketbiz/dentistry/patients', p.customer_id]">{{ p.patient_name }}</a>
+              @if (p.professional) { · <span class="text-body-secondary">{{ 'DENTISTRY.PLANS.PROFESIONAL' | translate }}:</span> {{ p.professional.name }} }
+              · <span class="text-body-secondary">{{ 'DENTISTRY.PLANS.FECHA' | translate }}:</span> {{ p.date | date: 'dd/MM/yyyy' }}</p>
           </div>
           <div class="d-flex flex-wrap gap-2">
             @if (can('edit')) { <a class="btn btn-outline-primary btn-touch" [routerLink]="['/pocketbiz/dentistry/treatment-plans', p.id, 'editar']">{{ 'DENTISTRY.PLANS.EDITAR' | translate }}</a> }
@@ -37,18 +39,21 @@
         </div>
         <div class="card-body">
           @if (p.status === 'cancelled') {
-            <p class="alert alert-warning" role="note">{{ 'DENTISTRY.PLANS.CANCELADO_AVISO' | translate: { reason: p.cancellation_reason } }}</p>
+            <p class="alert alert-warning bg-warning-subtle text-warning-emphasis border-warning-subtle" role="note">{{ 'DENTISTRY.PLANS.CANCELADO_AVISO' | translate: { reason: p.cancellation_reason } }}</p>
           }
           @if (p.status === 'superseded') {
-            <p class="alert alert-info" role="note">{{ 'DENTISTRY.PLANS.REEMPLAZADO_AVISO' | translate }}
+            <p class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle" role="note">{{ 'DENTISTRY.PLANS.REEMPLAZADO_AVISO' | translate }}
               @for (version of p.versions; track version.id) {
                 @if (version.status === 'confirmed' || version.status === 'draft') { <a [routerLink]="['/pocketbiz/dentistry/treatment-plans', version.id]">{{ 'DENTISTRY.PLANS.IR_VERSION' | translate: { n: version.version } }}</a> }
               }
             </p>
           }
-          @if (p.evaluation_sequence) { <p class="small"><strong>{{ 'DENTISTRY.PLANS.EVALUACION_REF' | translate }}:</strong> {{ 'DENTISTRY.PLANS.ODONTOGRAMA_N' | translate: { n: p.evaluation_sequence } }}</p> }
+          @if (p.evaluation_sequence) {
+            <p class="small"><strong>{{ 'DENTISTRY.PLANS.EVALUACION_REF' | translate }}:</strong>
+              <a [routerLink]="['/pocketbiz/dentistry/patients', p.customer_id, 'odontogram']" [queryParams]="{ evaluation: p.evaluation_id }">{{ 'DENTISTRY.PLANS.ODONTOGRAMA_N' | translate: { n: p.evaluation_sequence } }}</a></p>
+          }
           @if (staleEvaluation) {
-            <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+            <div class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
               <span>{{ 'DENTISTRY.PLANS.SYNC_AVISO' | translate: { n: p.latest_evaluation?.sequence } }}</span>
               <button type="button" class="btn btn-sm btn-primary" [disabled]="saving || syncLoading" (click)="openSync()">{{ 'DENTISTRY.PLANS.SYNC_REVISAR' | translate }}</button>
             </div>
@@ -62,7 +67,7 @@
             </p>
           }
 
-          @if (!p.items.length) { <p class="text-muted">{{ 'DENTISTRY.PLANS.SIN_ITEMS' | translate }}</p> }
+          @if (!p.items.length) { <p class="text-body-secondary">{{ 'DENTISTRY.PLANS.SIN_ITEMS' | translate }}</p> }
           @if (p.items.length) {
             <table class="table align-middle inventory-table">
               <thead><tr>
@@ -83,9 +88,9 @@
                           <span class="badge bg-info-subtle text-info-emphasis ms-1">{{ 'DENTISTRY.PLANS.SUGERIDO' | translate }}</span>
                           @if (item.adjusted) { <span class="badge bg-warning-subtle text-warning-emphasis ms-1">{{ 'DENTISTRY.PLANS.AJUSTADO' | translate }}</span> }
                         }
-                        @if (item.finding) { <small class="d-block text-muted">{{ 'DENTISTRY.PLANS.ORIGEN_HALLAZGO' | translate: { name: conditionOf(item) } }}</small> }
-                        @if (item.observations) { <small class="d-block text-muted">{{ item.observations }}</small> }
-                        @if (item.closure_reason) { <small class="d-block text-muted">{{ 'DENTISTRY.PLANS.MOTIVO_CIERRE' | translate: { reason: item.closure_reason } }}</small> }
+                        @if (item.finding) { <small class="d-block text-body-secondary">{{ 'DENTISTRY.PLANS.ORIGEN_HALLAZGO' | translate: { name: conditionOf(item) } }}</small> }
+                        @if (item.observations) { <small class="d-block text-body-secondary">{{ item.observations }}</small> }
+                        @if (item.closure_reason) { <small class="d-block text-body-secondary">{{ 'DENTISTRY.PLANS.MOTIVO_CIERRE' | translate: { reason: item.closure_reason } }}</small> }
                       </td>
                       <td [attr.data-label]="'DENTISTRY.PLANS.SESIONES' | translate">
                         {{ 'DENTISTRY.PLANS.SESIONES_DE' | translate: { done: item.sessions_done, planned: item.planned_sessions } }}
@@ -101,7 +106,7 @@
                       <td [attr.data-label]="'DENTISTRY.PLANS.ACEPTACION' | translate">
                         <span class="badge" [class]="acceptanceTone(item.acceptance.state)">{{ acceptanceLabel(item.acceptance.state) }}</span>
                         @if (isBlocked(item)) {
-                          <small class="d-block text-muted">{{ reasonLabel(item.acceptance.reason) }}</small>
+                          <small class="d-block text-body-secondary">{{ reasonLabel(item.acceptance.reason) }}</small>
                           @if (item.acceptance.proforma_id) {
                             <a class="small" [routerLink]="['/pocketbiz/dentistry/proformas', item.acceptance.proforma_id]">{{ 'DENTISTRY.PLANS.RESOLVER_ACEPTACION' | translate }}</a>
                           } @else if (can('generate-proforma')) {
@@ -118,8 +123,14 @@
                       </td>
                       <td [attr.data-label]="'DENTISTRY.PLANS.ACCIONES' | translate">
                         <div class="d-flex flex-wrap gap-1">
-                          @if (item.allowed_actions.includes('complete')) { <button type="button" class="btn btn-sm btn-outline-success" [disabled]="saving" (click)="openDialog('complete-item', item)">{{ 'DENTISTRY.PLANS.COMPLETAR' | translate }}</button> }
-                          @if (item.allowed_actions.includes('cancel')) { <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="saving" (click)="openDialog('cancel-item', item)">{{ 'DENTISTRY.PLANS.CANCELAR_ITEM' | translate }}</button> }
+                          @if (item.allowed_actions.includes('complete')) {
+                            <button type="button" class="btn btn-tbl-edit btn-tbl-update h-auto" [disabled]="saving" (click)="openDialog('complete-item', item)"
+                              [attr.aria-label]="'DENTISTRY.PLANS.COMPLETAR_ARIA' | translate: { text: item.description }" [title]="'DENTISTRY.PLANS.COMPLETAR' | translate"><i class="fas fa-check" aria-hidden="true"></i></button>
+                          }
+                          @if (item.allowed_actions.includes('cancel')) {
+                            <button type="button" class="btn btn-tbl-edit btn-tbl-toggle h-auto" [disabled]="saving" (click)="openDialog('cancel-item', item)"
+                              [attr.aria-label]="'DENTISTRY.PLANS.CANCELAR_ITEM_ARIA' | translate: { text: item.description }" [title]="'DENTISTRY.PLANS.CANCELAR_ITEM' | translate"><i class="fas fa-times" aria-hidden="true"></i></button>
+                          }
                         </div>
                       </td>
                     </tr>
@@ -136,15 +147,15 @@
   <dialog #dialog class="appointment-dialog" aria-labelledby="plan-dialog-title">
     <form class="p-3" (submit)="$event.preventDefault(); submitDialog()" novalidate>
       <h4 id="plan-dialog-title">{{ ('DENTISTRY.PLANS.DLG_TITULO_' + dialogKind.replace('-', '_').toUpperCase()) | translate }}</h4>
-      <p class="alert alert-info" role="status">{{ ('DENTISTRY.PLANS.DLG_AVISO_' + dialogKind.replace('-', '_').toUpperCase()) | translate }}</p>
+      <p class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle" role="status">{{ ('DENTISTRY.PLANS.DLG_AVISO_' + dialogKind.replace('-', '_').toUpperCase()) | translate }}</p>
       @if (needsReason) {
         <div class="form-group mb-2">
           <label for="plan-reason">{{ 'DENTISTRY.PLANS.MOTIVO' | translate }} <span class="text-danger">*</span></label>
           <textarea id="plan-reason" class="form-control" rows="3" [maxlength]="reasonMax" [formControl]="reason"></textarea>
-          <small class="text-muted">{{ reason.value.length }}/{{ reasonMax }}</small>
+          <small class="text-body-secondary">{{ reason.value.length }}/{{ reasonMax }}</small>
         </div>
       }
-      @if (dialogError) { <p class="alert alert-danger" role="alert">{{ dialogError }}</p> }
+      @if (dialogError) { <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle" role="alert">{{ dialogError }}</p> }
       <div class="d-flex gap-2 justify-content-end">
         <button type="button" class="btn btn-light" [disabled]="saving" (click)="closeDialog()">{{ 'DENTISTRY.PLANS.VOLVER' | translate }}</button>
         <button type="submit" class="btn" [class.btn-danger]="needsReason" [class.btn-primary]="!needsReason" [disabled]="!canSubmitDialog">{{ (saving ? 'DENTISTRY.PLANS.PROCESANDO' : 'DENTISTRY.PLANS.ACEPTAR') | translate }}</button>
@@ -156,9 +167,9 @@
     <form class="p-3" (submit)="$event.preventDefault(); applySync()" novalidate>
       <h4 id="sync-dialog-title">{{ 'DENTISTRY.PLANS.SYNC_TITULO' | translate }}</h4>
       @if (syncLoading) { <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.PLANS.CARGANDO' | translate }}</p> }
-      @if (syncError) { <p class="alert alert-danger" role="alert">{{ syncError }}</p> }
+      @if (syncError) { <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle" role="alert">{{ syncError }}</p> }
       @if (preview; as pv) {
-        <p class="text-muted small">{{ 'DENTISTRY.PLANS.SYNC_AYUDA' | translate: { n: pv.evaluation.sequence } }}</p>
+        <p class="text-body-secondary small">{{ 'DENTISTRY.PLANS.SYNC_AYUDA' | translate: { n: pv.evaluation.sequence } }}</p>
         @if (!pv.add.length && !pv.remove.length && !pv.review.length) { <p>{{ 'DENTISTRY.PLANS.SYNC_SIN_CAMBIOS' | translate }}</p> }
         @if (pv.add.length) {
           <h6>{{ 'DENTISTRY.PLANS.SYNC_AGREGAR' | translate }}</h6>
@@ -170,7 +181,7 @@
         }
         @if (pv.review.length) {
           <h6>{{ 'DENTISTRY.PLANS.SYNC_DECIDIR' | translate }}</h6>
-          <p class="small text-muted">{{ 'DENTISTRY.PLANS.SYNC_DECIDIR_AYUDA' | translate }}</p>
+          <p class="small text-body-secondary">{{ 'DENTISTRY.PLANS.SYNC_DECIDIR_AYUDA' | translate }}</p>
           @for (item of pv.review; track item.item_id) {
             <fieldset class="mb-2">
               <legend class="fs-6"><strong>{{ item.piece_label }}</strong> · {{ item.description }}</legend>

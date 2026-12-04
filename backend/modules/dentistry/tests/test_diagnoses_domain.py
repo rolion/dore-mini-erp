@@ -7,7 +7,8 @@ from modules.dentistry.domain.diagnoses import (
     diagnosis_key, parse_duration, parse_price, parse_rows, parse_surfaces, validate,
 )
 from modules.dentistry.domain.service_defaults import (
-    NO_DEFAULT, SERVICE_INACTIVE, STATE_ONLY, FindingRef, Rule, ServiceRef, compute_sync, suggest,
+    BASIS_CONDITION, BASIS_DIAGNOSIS, NO_DEFAULT, SERVICE_INACTIVE, STATE_ONLY, FindingRef, Rule, ServiceRef,
+    compute_sync, suggest,
 )
 
 
@@ -102,6 +103,7 @@ class ResolvedServiceTests(TestCase):  # INV-13
         found, unplanned = suggest([caries, missing], self.rules, self.services, diagnoses)
         self.assertEqual([(s.finding, s.service) for s in found], [(caries, self.sellado), (missing, self.protesis)])
         self.assertEqual(found[0].alternatives, (self.resina,))  # la regla de la condición queda como alternativa
+        self.assertEqual([s.basis for s in found], [BASIS_DIAGNOSIS, BASIS_DIAGNOSIS])
         self.assertEqual(unplanned, [])
 
     def test_falls_back_to_condition_rule(self):
@@ -112,6 +114,7 @@ class ResolvedServiceTests(TestCase):  # INV-13
         diagnoses = {diagnosis_key(17, 'caries', 'O', 'con servicio inactivo'): self.inactive.id}
         found, unplanned = suggest([unknown, inactive, missing, filling], self.rules, self.services, diagnoses)
         self.assertEqual([s.service for s in found], [self.resina, self.resina])
+        self.assertEqual([s.basis for s in found], [BASIS_CONDITION, BASIS_CONDITION])
         self.assertEqual([u.reason for u in unplanned], [STATE_ONLY, NO_DEFAULT])
         self.assertNotEqual(SERVICE_INACTIVE, NO_DEFAULT)
 

@@ -211,6 +211,8 @@ export interface SuggestedItem {
   service: { id: string; name: string };
   unit_price: string;
   alternatives: { id: string; name: string; price: string }[];
+  /** De dónde salió el servicio: el diagnóstico del catálogo o la regla de la condición. */
+  basis: 'diagnosis' | 'condition';
 }
 
 export interface UnplannedFinding {

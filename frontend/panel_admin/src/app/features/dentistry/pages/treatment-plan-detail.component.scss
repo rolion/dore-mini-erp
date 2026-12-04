@@ -1,4 +1,5 @@
 @use '../../inventory/components/inventory-table';
+@use '../../../shared/styles/table-actions';
 @use '../../../../assets/scss/dark-tokens' as dark;
 
 $dark-surface: dark.$color-dark-primary;

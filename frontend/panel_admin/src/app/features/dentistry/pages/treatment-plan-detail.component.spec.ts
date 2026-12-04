@@ -79,7 +79,7 @@ describe('TreatmentPlanDetailComponent', () => {
     expect(text).toContain('Cancelar plan');
     expect(text).not.toContain('Confirmar plan');
     expect(text).not.toContain('Generar proforma');
-    expect(text).toContain('Completar');
+    expect(element.querySelector('button[aria-label^="Completar "]')?.getAttribute('title')).toBe('Completar');
   });
 
   it('completes an item when the dialog form is submitted from the DOM, without a native page submit', () => {
@@ -174,11 +174,15 @@ describe('TreatmentPlanDetailComponent', () => {
   }
 
   it('shows where a suggested item comes from and flags the manual adjustment (UI-05)', () => {
-    const text = (create(DRAFT()).nativeElement as HTMLElement).textContent ?? '';
+    const element = create(DRAFT()).nativeElement as HTMLElement;
+    const text = element.textContent ?? '';
     expect(text).toContain('Sugerido');
     expect(text).toContain('Ajustado');
     expect(text).toContain('Del hallazgo: Caries');
     expect(text).toContain('Odontograma 1');
+    expect(text).toContain('Paciente:');
+    expect(text).toContain('01/12/2026');
+    expect(element.querySelector('a[href*="/odontogram?evaluation="]')?.textContent).toContain('Odontograma 1');
   });
 
   it('offers to review changes only when a newer evaluation exists and only in a draft (UI-03)', () => {
