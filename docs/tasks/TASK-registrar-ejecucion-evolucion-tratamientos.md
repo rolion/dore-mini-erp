@@ -1,6 +1,6 @@
 # TASK-registrar-ejecucion-evolucion-tratamientos: Registrar ejecución y evolución de tratamientos (PB-ODO-004)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
@@ -15,6 +15,7 @@
 | 2026-12-04 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE, diseño requerido; 3 decisiones de negocio respondidas | delivery-start |
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v1 READY y PR abierto | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | Implementación y pruebas completas | delivery-build |
+| 2026-12-04 | REVIEW → PUBLISH | Quality Gate PASS (6 hallazgos Low, no bloqueantes) | delivery-publish |
 
 ## Investigación
 
@@ -126,7 +127,15 @@ Ver `docs/adr/ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-en
 **Deuda técnica.** Ninguna nueva relevante; el nombre `TreatmentSessionModel` para la fila de intervención queda como nombre histórico.
 
 ## Review
-_Pendiente_
+**Quality Gate (subagente `qa-gate`, 2026-12-04): PASS.** Backend 2753 pruebas OK; `makemigrations --check` sin cambios; ruff/flake8 OK; bandit sin hallazgos. Frontend Karma 2057 OK (cobertura líneas 89.37 %); lint, build, `i18n:check` (0 faltantes) y `npm audit` (0 vulnerabilidades) OK. AC-01..AC-12 cubiertos. Revisión visual en navegador (1440/390 px, claro/oscuro): OK con hallazgos Low. mypy no realizado (sin configuración en el repo).
+
+Hallazgos (no bloqueantes, abiertos):
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-01 (Low): Aviso de borrador al finalizar sin enlace ni tono del DDR
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-02 (Low): Alertas de éxito ilegibles en tema oscuro
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-03 (Low): Error del servidor en `attended_at` no se muestra bajo el campo
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-04 (Low): Casos borde de la Specification sin prueba dedicada
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-05 (Low): Resumen de confirmación sin paciente ni cita
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-06 (Low): Detalles menores de consistencia visual y accesibilidad
 
 ## Publicación
-_Pendiente_
+PR #156 listo para aprobación humana (no se mergea). Cambio sensible: base de datos (migraciones 0012-0014 con backfill) y autorización (permiso de escritura por profesional con especialidad), respaldado por ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-enmiendas. Hallazgos Low abiertos en `docs/reviews/`.
