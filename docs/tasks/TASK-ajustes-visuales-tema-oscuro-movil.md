@@ -1,6 +1,6 @@
 # TASK-ajustes-visuales-tema-oscuro-movil: borde de error y btn-link en tema oscuro, desborde horizontal en móvil
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** `task/TASK-ajustes-visuales-tema-oscuro-movil`
@@ -13,6 +13,7 @@
 | 2026-12-04 | INVESTIGATION → PLANNING | Causas reproducidas en el navegador | delivery-start |
 | 2026-12-04 | PLANNING → ENGINEERING | Specification READY, PR abierto | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | Pasos 1-3 del plan implementados | delivery-build |
+| 2026-12-04 | REVIEW → PUBLISH | QA Gate PASS | delivery-publish |
 
 ## Investigación
 
@@ -74,7 +75,7 @@ _No aplica según veredicto_
 - Deuda técnica observada (fuera de alcance): `.invalid-feedback` en oscuro ≈3,9:1; `btn-link` en claro con el primario de la plantilla da ≈4,1:1 sobre blanco (preexistente, no cambia).
 
 ## Review
-_Pendiente_
+**PASS** (QA Gate aislado, 2026-12-04). Tests frontend `TOTAL: 2001 SUCCESS`; `npm run lint` sin avisos; `npm run build` exit 0 (solo avisos previos); `npm run i18n:check` 0 faltantes; `npm audit --omit=dev` 0 vulnerabilidades. AC-01…AC-04 medidos en el navegador a 390 y 1440 px, claro y oscuro. Backend no aplica. Hallazgo informativo Low, fuera de alcance: [REV-2026-12-04-ajustes-visuales-tema-oscuro-movil-01](../reviews/REV-2026-12-04-ajustes-visuales-tema-oscuro-movil-01.md). No verificado en pantalla: estado `.is-valid`/`.was-validated` (solo en el CSS compilado), pantallas de odontología e importación.
 
 ## Publicación
-_Pendiente_
+PR #154 listo para aprobación humana. Sin cambios sensibles (sin ADR, auth, base de datos ni infraestructura).
