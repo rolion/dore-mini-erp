@@ -34,7 +34,17 @@ import {
 } from '../../models/purchase';
 import { Supplier } from '../../models/supplier';
 import { PurchasesApiService } from '../../services/purchases-api.service';
-import { isValidPrice, isValidQuantity, lineSubtotal, purchaseTotal } from '../../services/purchase-amounts';
+import {
+  MONEY_MAX,
+  exceedsMoneyMax,
+  isValidPrice,
+  isValidQuantity,
+  isValidSubtotal,
+  lineSubtotal,
+  purchaseTotal,
+  subtotalExceedsMax,
+  unitPriceFromSubtotal,
+} from '../../services/purchase-amounts';
 import { SupplierQuickCreateService } from '../../services/supplier-quick-create.service';
 import { SuppliersApiService } from '../../services/suppliers-api.service';
 
@@ -73,11 +83,21 @@ function priceRule(control: AbstractControl<string>): ValidationErrors | null {
   return isValidPrice(control.value) ? null : { price: true };
 }
 
+/** El subtotal escrito es opcional (solo ayuda a calcular el precio unitario); si se escribe, debe ser un importe. */
+function subtotalRule(control: AbstractControl<string>): ValidationErrors | null {
+  if (!control.value.trim() || isValidSubtotal(control.value)) return null;
+  return exceedsMoneyMax(control.value) ? { subtotalMax: true } : { subtotal: true };
+}
+
 export type LineGroup = FormGroup<{
   product: FormControl<LineProduct | null>;
   quantity: FormControl<string>;
   unitPrice: FormControl<string>;
+  subtotal: FormControl<string>;
 }>;
+
+/** Cuál de precio unitario o subtotal escribió la persona por última vez; el otro se recalcula al cambiar la cantidad. */
+type Anchor = 'price' | 'subtotal';
 
 /** Formulario único de la compra en borrador: cabecera y líneas. Los importes mostrados son solo informativos. */
 @Component({
@@ -132,6 +152,7 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
   private saved = false;
+  private anchors = new WeakMap<LineGroup, Anchor>();
 
   get items(): FormArray<LineGroup> {
     return this.form.controls.items;
@@ -184,7 +205,9 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
       product: [product, Validators.required],
       quantity: [quantity, [notBlank, quantityRule]],
       unitPrice: [unitPrice, [notBlank, priceRule]],
+      subtotal: [unitPrice ? (lineSubtotal(quantity, unitPrice) ?? '') : '', subtotalRule],
     });
+    this.watchLine(line);
     this.items.push(line);
     // Al construirse la línea aún no tiene padre: la cantidad se revalida para que vea la unidad del producto.
     line.controls.quantity.updateValueAndValidity();
@@ -209,12 +232,6 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
     return line.controls.product.value?.unit || '—';
   }
 
-  /** Subtotal informativo; una línea con cantidad o precio inválidos no aporta importe. */
-  subtotal(line: LineGroup): string | null {
-    if (line.controls.quantity.invalid || line.controls.unitPrice.invalid) return null;
-    return lineSubtotal(line.controls.quantity.value, line.controls.unitPrice.value);
-  }
-
   total(): string {
     return purchaseTotal(
       this.items.controls.map((line) => ({
@@ -225,10 +242,16 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   }
 
   /** Mensaje de un campo de la línea: el del servidor, o el de la validación local una vez tocado. */
-  lineError(index: number, field: 'productId' | 'quantity' | 'unitPrice'): string {
-    const server = this.serverItems[index]?.[field];
+  lineError(index: number, field: 'productId' | 'quantity' | 'unitPrice' | 'subtotal'): string {
+    const server = field === 'subtotal' ? undefined : this.serverItems[index]?.[field];
     if (server) return server;
     const line = this.items.at(index);
+    if (field === 'unitPrice' && line.controls.unitPrice.errors?.['overflow']) {
+      return tr('PURCHASES.PURCHASE_FORM.EL_PRECIO_CALCULADO_EXCEDE_EL');
+    }
+    if (field === 'subtotal' && line.controls.subtotal.errors?.['overflow']) {
+      return tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_CALCULADO_EXCEDE_EL');
+    }
     const control = line.controls[field === 'productId' ? 'product' : field];
     if (!(control.invalid && (control.touched || control.dirty))) return '';
     switch (field) {
@@ -242,6 +265,10 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
       }
       case 'unitPrice':
         return tr('PURCHASES.PURCHASE_FORM.EL_PRECIO_DEBE_SER_CERO');
+      case 'subtotal':
+        return line.controls.subtotal.errors?.['subtotalMax']
+          ? tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_NO_PUEDE_SUPERAR', { p0: MONEY_MAX })
+          : tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_DEBE_SER_CERO');
     }
   }
 
@@ -313,6 +340,66 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
   }
 
   // --- internos -------------------------------------------------------------------------------------------------
+
+  /**
+   * Mantiene coherentes precio unitario y subtotal: lo que se escribe fija el ancla y recalcula el otro campo; al
+   * cambiar la cantidad se recalcula el campo que no es el ancla. Si el campo calculado no se puede calcular (cantidad
+   * vacía, 0 o inválida para la unidad, o campo escrito vacío o inválido), queda vacío: nunca conserva un importe
+   * anterior (AC-05). La validez de la cantidad es la del control, que ya considera si la unidad admite fracciones.
+   * Los valores calculados se escriben sin emitir eventos, para no disparar el cálculo inverso.
+   */
+  private watchLine(line: LineGroup): void {
+    const { quantity, unitPrice, subtotal } = line.controls;
+    unitPrice.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((price) => {
+      this.anchors.set(line, 'price');
+      this.deriveSubtotal(line, price);
+    });
+    subtotal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+      this.anchors.set(line, 'subtotal');
+      this.deriveUnitPrice(line, value);
+    });
+    quantity.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.anchors.get(line) === 'subtotal') {
+        this.deriveUnitPrice(line, subtotal.value);
+      } else if (unitPrice.value.trim() || subtotal.value.trim()) {
+        this.deriveSubtotal(line, unitPrice.value);
+      }
+    });
+  }
+
+  /**
+   * Subtotal = cantidad × precio; vacío si la cantidad o el precio no son válidos. Si cantidad × precio supera el
+   * máximo, el subtotal queda vacío y marcado inválido con su propio aviso (REV-05); el `setValue` de cualquier otro
+   * caso lo revalida y retira ese aviso.
+   */
+  private deriveSubtotal(line: LineGroup, price: string): void {
+    const { quantity, subtotal } = line.controls;
+    const canCompute = quantity.valid && isValidPrice(price);
+    subtotal.setValue((canCompute ? lineSubtotal(quantity.value, price) : null) ?? '', { emitEvent: false });
+    if (canCompute && subtotalExceedsMax(quantity.value, price)) {
+      subtotal.setErrors({ ...subtotal.errors, overflow: true });
+      subtotal.markAsTouched();
+    }
+  }
+
+  /**
+   * Precio unitario = subtotal ÷ cantidad; vacío si la cantidad o el subtotal no son válidos. Con datos válidos pero
+   * un resultado que excede el máximo, el precio queda vacío y marcado inválido con su propio aviso (REV-01). También
+   * si el precio, ya redondeado a 4 decimales, hace que el servidor recalcule un subtotal mayor que el máximo
+   * (subtotal escrito en el límite con cantidades grandes, REV-06). El `setValue` de cualquier otro caso revalida el
+   * campo y retira ese aviso (REV-03).
+   */
+  private deriveUnitPrice(line: LineGroup, subtotal: string): void {
+    const { quantity, unitPrice } = line.controls;
+    const canCompute = quantity.valid && !!subtotal.trim() && isValidSubtotal(subtotal);
+    const derived = canCompute ? unitPriceFromSubtotal(quantity.value, subtotal) : null;
+    const price = derived !== null && subtotalExceedsMax(quantity.value, derived) ? null : derived;
+    unitPrice.setValue(price ?? '', { emitEvent: false });
+    if (canCompute && price === null) {
+      unitPrice.setErrors({ ...unitPrice.errors, overflow: true });
+      unitPrice.markAsTouched();
+    }
+  }
 
   private fill(purchase: Purchase): void {
     if (!purchase.editable) {

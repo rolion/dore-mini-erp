@@ -75,7 +75,7 @@ class PurchaseItemModel(models.Model):
     product_name = models.CharField(max_length=150)
     unit_abbreviation = models.CharField(max_length=10, blank=True, default='')
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
-    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=4)
     # Derivado: solo lo escribe el repositorio.
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
 

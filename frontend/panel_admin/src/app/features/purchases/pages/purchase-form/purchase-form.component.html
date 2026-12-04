@@ -137,7 +137,16 @@
                         </small>
                         }
                       </td>
-                      <td class="text-end text-nowrap" data-testid="line-subtotal">{{ subtotal(line) | money }}</td>
+                      <td>
+                        <input type="text" inputmode="decimal" class="form-control text-end" formControlName="subtotal"
+                          [attr.aria-label]="('PURCHASES.PURCHASE_FORM.SUBTOTAL_DE_LA_LINEA_N' | translate: { n: (i + 1) })" data-testid="line-subtotal"
+                          [class.is-invalid]="lineError(i, 'subtotal')">
+                        @if (lineError(i, 'subtotal')) {
+                        <small class="form-text text-danger d-block" data-testid="line-subtotal-error">
+                          {{ lineError(i, 'subtotal') }}
+                        </small>
+                        }
+                      </td>
                       <td class="text-center">
                         <button type="button" class="btn btn-sm btn-outline-danger" data-testid="remove-line"
                           [attr.aria-label]="('INVENTORY.STOCK_OPENING.QUITAR_LA_LINEA_N' | translate: { n: (i + 1) })" (click)="removeLine(i)">

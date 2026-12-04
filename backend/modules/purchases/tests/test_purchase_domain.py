@@ -69,10 +69,16 @@ class CreatePurchaseTests(TestCase):
             self.assertIn('quantity', lines[1], repr(quantity))
 
     def test_invalid_prices_are_reported_per_line(self):  # AC-03, AC-04, INV-04
-        for price in ('-0.01', '1.001', '10000000000.00', 'x', 2.5, None, False):
+        for price in ('-0.01', '1.00001', '10000000000.00', 'x', 2.5, None, False):
             with self.assertRaises(PurchaseValidationError, msg=repr(price)) as ctx:
                 make([draft(unit_price=price)])
             self.assertIn('unit_price', ctx.exception.errors['items'][0], repr(price))
+
+    def test_unit_price_admits_four_decimals_and_keeps_the_typed_subtotal(self):  # AC-01, AC-06, INV-01, INV-02
+        purchase = make([draft('3', '33.3333')])
+        self.assertEqual(purchase.items[0].unit_price, Decimal('33.3333'))
+        self.assertEqual(purchase.items[0].subtotal, Decimal('100.00'))
+        self.assertEqual(make([draft('5', '16')]).items[0].unit_price, Decimal('16.0000'))
 
     def test_huge_numbers_are_a_line_error_not_a_crash(self):  # AC-03, AC-04, EDGE-06 (REV-02)
         for quantity, price in (('1' * 40, '1'), (10 ** 40, '1'), ('1', '1' * 40), ('1', 10 ** 40)):

@@ -10,6 +10,7 @@ import {
   NETWORK_ERROR_MESSAGE,
   NOT_EDITABLE_MESSAGE,
   NOT_FOUND_MESSAGE,
+  trimUnitPrice,
   PurchasesApiService,
   VALIDATION_ERROR_MESSAGE,
   toFieldErrors,
@@ -256,5 +257,15 @@ describe('PurchasesApiService', () => {
     expect(errors[0].message).toBe('La compra necesita al menos un producto. Selecciona un proveedor activo.');
     expect(errors[1].status).toBe(409);
     expect(errors[1].message).toContain('recepciones o pagos');
+  });
+});
+
+describe('trimUnitPrice (API-02)', () => {
+  it('shows two decimals unless the price needs more', () => {
+    expect(trimUnitPrice('10.0000')).toBe('10.00');
+    expect(trimUnitPrice('16.5000')).toBe('16.50');
+    expect(trimUnitPrice('33.3333')).toBe('33.3333');
+    expect(trimUnitPrice('1.4280')).toBe('1.428');
+    expect(trimUnitPrice('10.00')).toBe('10.00');
   });
 });
