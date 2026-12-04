@@ -50,7 +50,10 @@ export class CustomerDetailComponent implements OnInit {
         next: (customer) => {
           this.customer = customer;
           this.loading = false;
-          this.loadOrders(customer.id);
+          // Sin el módulo Ventas, su API responde 403 y el interceptor redirige a «Módulo no habilitado».
+          if (this.ordersEnabled) {
+            this.loadOrders(customer.id);
+          }
         },
         error: (err: CustomerApiError) => {
           this.loading = false;
