@@ -64,12 +64,14 @@ describe('DiagnosisListComponent', () => {
     component.fileChosen({ item: () => new File(['x'], 'datos.txt') } as unknown as FileList);
     expect(component.importError).toBe('Elige un archivo .csv.');
     component.fileChosen({ item: () => new File(['x'], 'diagnosticos.csv') } as unknown as FileList);
-    api.importCsv.and.returnValue(of({ created: 5, existing: 1, skipped: [{ row: 7, reason: 'Hallazgo «S/E» no existe.' }], services_not_found: ['Infiltración'] }));
+    api.importCsv.and.returnValue(of({ created: 5, existing: 1, skipped: [{ row: 7, reason: 'Hallazgo «S/E» no existe.' }], services_not_found: ['Infiltración'], services_created: ['Sellado'], specialties_created: ['Odontología general'] }));
     component.runImport(); fixture.detectChanges(); await fixture.whenStable();
     expect(api.importCsv).toHaveBeenCalled();
     const modalText = document.querySelector('.modal')?.textContent ?? '';
     expect(modalText).toContain('Diagnósticos nuevos: 5');
     expect(modalText).toContain('Infiltración');
+    expect(modalText).toContain('Servicios creados en el catálogo');
+    expect(modalText).toContain('Odontología general');
     expect(api.list).toHaveBeenCalledTimes(2);
   });
 });

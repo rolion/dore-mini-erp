@@ -1,9 +1,13 @@
 """PB-ODO-003 v2: catálogo de diagnósticos (AC-11, AC-12) y servicio del diagnóstico en la sugerencia (AC-16)."""
+from decimal import Decimal
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TransactionTestCase
 
 from modules.dentistry.infrastructure.diagnosis_models import DiagnosisModel
 from modules.dentistry.infrastructure.evaluation_models import EvaluationFindingModel
+from modules.personnel.infrastructure.django.models import SpecialtyModel
+from modules.service_catalog.infrastructure.django.models import ServiceModel
 
 from .test_service_defaults_api import ROOT, SuggestionFixture
 
@@ -21,6 +25,18 @@ ROWS = [
      'Resina'),
 ]
 CSV = '﻿' + ''.join(','.join(f'"{cell}"' for cell in row) + '\n' for row in ROWS)
+HEAD_V3 = ROWS[0] + ('Especialidad odontológica', 'precio_servicio', 'duracion')
+ROWS_V3 = [
+    HEAD_V3,
+    (TOOTH_16, '16', 'CAR · Caries', 'O · Oclusal', 'Caries de fosas', 'Sellado de fosas', 'Odontología general',
+     '80,50', '20'),
+    (TOOTH_16, '16', 'CAR · Caries', 'M · Mesial', 'Caries mesial', 'Sellado de fosas', 'Otra', '999', '99'),
+    (TOOTH_16, '16', 'CAR · Caries', 'D · Distal', 'Caries distal', 'Resina', 'Operatoria dental', '1', '5'),
+    (TOOTH_16, '16', 'CAR · Caries', 'V · Vestibular', 'Caries vestibular', 'Viejo', 'Operatoria dental', '1', '5'),
+    (TOOTH_16, '16', 'OBT · Obturación', 'O · Oclusal', 'Obturación desadaptada', 'Sin precio', 'Operatoria dental',
+     '', '30'),
+]
+CSV_V3 = ''.join(';'.join(row) + '\r\n' for row in ROWS_V3)  # como lo guarda Excel: «;» y Windows-1252
 
 
 class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
@@ -31,9 +47,9 @@ class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
                 'service_id': str(self.resina.pk), **overrides}
         return self.client.post(f'{ROOT}diagnoses/', body, format='json')
 
-    def upload(self, text=CSV, name='diagnosticos.csv'):
+    def upload(self, text=CSV, name='diagnosticos.csv', encoding='utf-8'):
         return self.client.post(f'{ROOT}diagnoses/import/',
-                                {'file': SimpleUploadedFile(name, text.encode('utf-8'), content_type='text/csv')},
+                                {'file': SimpleUploadedFile(name, text.encode(encoding), content_type='text/csv')},
                                 format='multipart')
 
     # --- AC-11 ---------------------------------------------------------------------------------------------
@@ -101,6 +117,38 @@ class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
         self.assertIn('file', self.upload(text='"Pieza","Hallazgo"\n"11","CAR"\n').json())
         self.assertIn('file', self.client.post(f'{ROOT}diagnoses/import/', {}, format='multipart').json())
         self.assertFalse(DiagnosisModel.objects.exists())
+
+    # --- AC-17 (v3) ---------------------------------------------------------------------------------------
+    def test_dx_import_creates_missing_services_and_specialties_without_touching_existing(self):
+        self.modules.enable('personnel')
+        self.service('Viejo', '10.00', active=False)
+        result = self.upload(CSV_V3, encoding='cp1252')
+        self.assertEqual(result.status_code, 200, result.content)
+        data = result.json()
+        self.assertEqual((data['created'], data['services_created'], data['specialties_created']),
+                         (5, ['Sellado de fosas'], ['Odontología general']))
+        self.assertEqual(data['services_not_found'], ['Sin precio', 'Viejo'])
+        sellado = ServiceModel.objects.get(company_id=self.company, name='Sellado de fosas')
+        specialty = SpecialtyModel.objects.get(company_id=self.company, name='Odontología general')
+        # primera fila del servicio: «80,50» y 20 minutos; la especialidad recién creada
+        self.assertEqual((sellado.base_price, sellado.duration_minutes, sellado.specialty_id, sellado.active),
+                         (Decimal('80.50'), 20, specialty.id, True))
+        self.resina.refresh_from_db()
+        self.assertEqual((self.resina.base_price, self.resina.duration_minutes), (Decimal('120.00'), 30))
+        rows = {r.diagnosis: r.service_id for r in DiagnosisModel.objects.filter(company_id=self.company)}
+        self.assertEqual((rows['Caries de fosas'], rows['Caries mesial'], rows['Caries distal']),
+                         (sellado.pk, sellado.pk, self.resina.pk))
+        self.assertIsNone(rows['Caries vestibular'])  # el inactivo no se duplica ni se enlaza
+        again = self.upload(CSV_V3, encoding='cp1252').json()
+        self.assertEqual((again['created'], again['services_created'], again['specialties_created']), (0, [], []))
+        self.assertEqual(ServiceModel.objects.filter(company_id=self.company, name='Sellado de fosas').count(), 1)
+        self.assertEqual(SpecialtyModel.objects.filter(company_id=self.company).count(), 1)
+
+    def test_dx_import_creates_services_without_specialty_when_personnel_is_off(self):
+        data = self.upload(CSV_V3, encoding='cp1252').json()
+        self.assertEqual((data['services_created'], data['specialties_created']), (['Sellado de fosas', 'Viejo'], []))
+        self.assertIsNone(ServiceModel.objects.get(company_id=self.company, name='Sellado de fosas').specialty_id)
+        self.assertFalse(SpecialtyModel.objects.exists())
 
     # --- AC-16 ---------------------------------------------------------------------------------------------
     def test_dx_suggestion_prefers_the_diagnosis_service(self):

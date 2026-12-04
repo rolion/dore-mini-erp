@@ -1,4 +1,4 @@
-# PLAN-2026-12-01-precargar-servicios-desde-hallazgos (v2)
+# PLAN-2026-12-01-precargar-servicios-desde-hallazgos (v3)
 
 **Task:** TASK-precargar-servicios-desde-hallazgos · **Modo:** COMPLETO · **Specification readiness:** READY
 **DDRs / ADRs:** `docs/design/DDR-precargar-servicios-desde-hallazgos-configuracion-y-precarga.md` · `docs/design/DDR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos.md` · `docs/adr/ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias.md` · `docs/adr/ADR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos.md`
@@ -49,6 +49,7 @@ Existe la configuración por condición; al crear/editar un plan en borrador con
 - **INV-12** (v2) Verificación al agregar hallazgo con diagnóstico escrito: si su clave no está en el catálogo, se pregunta agregar (no hay entradas para la combinación) o actualizar (hay entradas con otro texto). La respuesta nunca bloquea el hallazgo; sin diagnóstico no se verifica. Actualizar = agregar como otra opción (por defecto) o reemplazar una opción existente de esa combinación.
 - **INV-13** (v2) Servicio resuelto de un hallazgo (sugerencia, `adjusted` y sincronización): el del diagnóstico del catálogo si existe y está activo (aunque la condición sea de estado); si no, la regla por condición de INV-01/02.
 - **INV-14** (v2) Importación CSV idempotente: crea solo claves nuevas; condición por abreviatura de «Hallazgo»; superficies por códigos de «Superficie» («Toda la pieza», «No aplica», «No registrada» → sin superficies; texto tras coma ignorado); «—» o vacío → sin servicio; servicio por nombre exacto sin distinguir mayúsculas entre los activos de la empresa, los no encontrados quedan sin servicio y se informan; filas inválidas (p. ej. «S/E») se omiten con motivo. Límites: `.csv`, ≤ 1 MB, ≤ 5000 filas.
+- **INV-15** (v3) Columnas opcionales «Especialidad odontológica», «precio_servicio» y «duracion». Si un servicio nombrado no existe en el catálogo (ni activo ni inactivo) y su fila trae precio (decimal ≥ 0, hasta 2 decimales) y duración (minutos enteros > 0) válidos, se **crea** con esos valores (los de la primera fila del servicio) y el diagnóstico queda enlazado; un servicio que ya existe **no se modifica**; uno inactivo con ese nombre no se duplica (queda sin enlazar y se informa); sin precio/duración válidos no se crea (se informa como no encontrado). La especialidad se busca por nombre sin distinguir mayúsculas entre las activas; si no existe se **crea** en Personal; si el módulo Personal no está habilitado, el servicio se crea sin especialidad. El archivo se acepta en UTF-8 (con o sin BOM) o, si no lo es, en Windows-1252 (exportación de Excel). Todo en una transacción.
 
 ## Acceptance criteria
 - **AC-01** Un administrador guarda el servicio predeterminado y alternativas de una condición; una condición inválida, `healthy`/`missing` con servicio, o un servicio inactivo/ajeno responde 400 por campo. Guardar dos veces lo mismo no cambia nada.
@@ -63,6 +64,7 @@ Existe la configuración por condición; al crear/editar un plan en borrador con
 - **AC-10** La UI cubre cargando/vacío/error/éxito, evita doble envío, conserva el formulario ante fallos y todo texto está en es/en/pt.
 - **AC-11** (v2) En «Diagnóstico» se crea, edita, filtra y elimina una entrada; una entrada inválida (pieza, condición, superficies incoherentes, servicio inactivo/ajeno) o duplicada responde 400 por campo.
 - **AC-12** (v2) Importar el CSV de ejemplo crea las entradas válidas, enlaza los servicios existentes por nombre, informa los no encontrados y omite «S/E» con motivo; importarlo otra vez no crea nada.
+- **AC-17** (v3) Importar el CSV con especialidad, precio y duración (en Windows-1252) crea los servicios que faltan con esos valores y las especialidades que faltan, enlaza los diagnósticos e informa lo creado; los servicios ya existentes conservan su precio y duración; repetirlo no crea nada nuevo.
 - **AC-13** (v2) En el odontograma, con pieza 11 + caries + M y dos diagnósticos registrados, el campo ofrece ambos sin precargar; con uno solo, se precarga; al cambiar superficies se recalcula.
 - **AC-14** (v2) Agregar un hallazgo con un diagnóstico nuevo para una combinación sin entradas pregunta si agregarlo; aceptar abre el diálogo con pieza, condición, superficies, diagnóstico y servicio, guarda la entrada y agrega el hallazgo; rechazar solo agrega el hallazgo.
 - **AC-15** (v2) Con entradas existentes para la combinación y otro texto, se pregunta si actualizar la tabla; el diálogo permite agregar como otra opción o reemplazar una existente.
@@ -91,7 +93,7 @@ Base `/api/dentistry/`; errores 400 (por campo), 403, 404, 409 con `code`.
 - **API-04** `GET treatment-plans/<id>/evaluation-sync/` → `{changed, evaluation:{id, sequence}, add[], remove[], review:[{item_id, reason}]}`; `POST` mismo recurso `{evaluation_id?, resolutions:{item_id:'keep'|'remove'}}` aplica (409 `review_required`, `plan_not_draft`).
 - **API-05** `POST treatment-plans/<id>/confirm/` (existente) falla con 400 `evaluation_id` si falta la evaluación.
 - **API-06** (v2) `GET diagnoses/?piece=&condition=&q=&page=` → paginado `{count, results:[{id, piece, condition, surfaces[], diagnosis, service:{id,name,price,active}|null}]}`; `POST diagnoses/` crea; `PUT diagnoses/<id>/` reemplaza; `DELETE diagnoses/<id>/` borra (204). 400 por campo (`piece`, `condition`, `surfaces`, `diagnosis`, `service_id`).
-- **API-07** (v2) `POST diagnoses/import/` (multipart `file`) → `{created, existing, skipped:[{row, reason}], services_not_found:[nombre]}`; 400 `file` si el archivo no es válido.
+- **API-07** (v2) `POST diagnoses/import/` (multipart `file`) → `{created, existing, skipped:[{row, reason}], services_not_found:[nombre]}`; 400 `file` si el archivo no es válido. (v3) Suma `services_created:[nombre]` y `specialties_created:[nombre]`.
 - **API-08** (v2) `GET patients/<id>/treatment-plans/suggestions/` y la sincronización aplican INV-13 sin cambiar su forma.
 
 ## UI behavior
@@ -101,7 +103,7 @@ Base `/api/dentistry/`; errores 400 (por campo), 403, 404, 409 con `code`.
 - **UI-04** Error de «Confirmar» junto a «Evaluación de referencia» con foco (DDR §4).
 - **UI-05** Detalle del plan: en cada ítem sugerido, referencia al hallazgo/odontograma de origen.
 - **UI-06** (v2) Sección «Diagnóstico» (menú Odontología): lista con filtros, diálogo de alta/edición y borrado con confirmación (DDR catálogo §1).
-- **UI-07** (v2) Diálogo «Importar CSV» con resumen de resultado (DDR catálogo §1).
+- **UI-07** (v2) Diálogo «Importar CSV» con resumen de resultado (DDR catálogo §1). (v3) El resumen lista también servicios y especialidades creados; la ayuda menciona las columnas opcionales.
 - **UI-08** (v2) Odontograma: opciones/precarga del diagnóstico y diálogos «Diagnóstico no registrado» / «¿Actualizar la tabla?» → diálogo de diagnóstico (DDR catálogo §2).
 - **UI-09** (v2) «Servicios por diagnóstico» pasa a llamarse «Servicios por condición» (DDR catálogo §3).
 
@@ -145,6 +147,7 @@ Suites de `dentistry`, `test_boundaries`, specs de plan, formulario, detalle y m
 | AC-10 | Specs de estados, doble envío y conservación; `i18n:check` |
 | AC-11 | Unit INV-10 + API diagnoses CRUD + spec de la sección |
 | AC-12 | Unit `parse_rows` + API import (repetida) + spec del diálogo de importación |
+| AC-17 | Unit `parse_rows` (columnas opcionales) + API import en Windows-1252 (crea, no modifica existente, inactivo, repetición) + spec del resumen |
 | AC-13 | Spec del odontograma (opciones, precarga, recálculo) |
 | AC-14 | Spec del odontograma (diálogo agregar → POST → hallazgo agregado; rechazar) |
 | AC-15 | Spec del odontograma (actualizar: otra opción / reemplazar → PUT) |
@@ -181,6 +184,8 @@ Tablas nuevas de configuración, cuatro columnas aditivas en el ítem y una en e
 14. (v2) Frontend: modelos, servicio API, sección «Diagnóstico» con diálogo e importación, ruta y menú (UI-06/07).
 15. (v2) Frontend: odontograma — opciones, precarga, verificación y diálogos (UI-08; AC-13..15); renombre UI-09; i18n.
 16. (v2) Regresión completa, lint, build, `i18n:check`, `makemigrations --check`, nota en `ddd.md`.
+17. (v3) Fachadas `service_catalog.create_service` y `personnel.ensure_specialties`; `services_by_names` con inactivos; adaptadores; lectura Windows-1252; `parse_rows` e `import_rows` con creación (INV-15, AC-17) + tests.
+18. (v3) Frontend: resumen con creados, ayuda e i18n; regresión, lint, build.
 
 ## Database / migrations
 `0009_service_defaults_and_suggestions` aditiva: tablas `dentistry_service_default` y `dentistry_service_default_alternative`; en ítem `finding_id` (UUID null), `finding_key` (varchar), `source` (default `manual`), `adjusted` (default false), restricción única condicional `(plan, finding_key)` cuando `source='suggested'`; en plan `dismissed_finding_keys` (JSON, default `[]`). Nunca editar `0008`.
@@ -194,3 +199,4 @@ Ninguna (CSV con la librería estándar).
 
 ## Changelog
 - **v2** (2026-12-03): [Specification] Catálogo de diagnósticos por pieza + condición + superficies con servicio opcional, sección «Diagnóstico» con importación CSV, precarga y verificación del diagnóstico en el odontograma y servicio del diagnóstico como primera fuente de la sugerencia (INV-10..14, AC-11..16, API-06..08, UI-06..09). Pedido y aprobado explícitamente por el usuario en el chat, con sus decisiones: dentro del PR #151, «Diagnóstico primero», «Lista para elegir», «Importar desde la sección». [Implementation Plan] Pasos 10-16 y migración `0010`.
+- **v3** (2026-12-03): [Specification] La importación crea servicios y especialidades faltantes con precio, duración y especialidad del CSV, sin modificar servicios existentes, y acepta Windows-1252 (INV-15, AC-17, API-07 y UI-07 ampliados). Pedido y aprobado por el usuario en el chat: «Crearlo», «No tocarlo», «Crearla (especialidad)», «Dentro del PR #151». [Implementation Plan] Pasos 17-18; sin migraciones.

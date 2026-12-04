@@ -32,6 +32,8 @@ export interface DiagnosisImportResult {
   existing: number;
   skipped: { row: number; reason: string }[];
   services_not_found: string[];
+  services_created: string[];
+  specialties_created: string[];
 }
 
 /** Datos fijos de un hallazgo cuando el diálogo se abre desde el odontograma. */

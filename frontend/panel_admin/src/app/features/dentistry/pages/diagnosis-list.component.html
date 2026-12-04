@@ -117,6 +117,16 @@
         <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_EXISTENTES' | translate: { n: result.existing } }}</p>
         <p class="mb-0">{{ 'DENTISTRY.DIAGNOSES.RES_OMITIDOS' | translate: { n: result.skipped.length } }}</p>
       </div>
+      @if (result.services_created.length) {
+        <div class="alert alert-info mt-2 mb-0" role="status">
+          <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SERVICIOS_CREADOS' | translate }}</p>
+          <ul class="mb-0">@for (name of result.services_created; track name) { <li>{{ name }}</li> }</ul>
+          @if (result.specialties_created.length) {
+            <p class="mb-1 mt-2">{{ 'DENTISTRY.DIAGNOSES.RES_ESPECIALIDADES_CREADAS' | translate }}</p>
+            <ul class="mb-0">@for (name of result.specialties_created; track name) { <li>{{ name }}</li> }</ul>
+          }
+        </div>
+      }
       @if (result.services_not_found.length) {
         <div class="alert alert-warning mt-2 mb-0" role="alert">
           <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SIN_SERVICIO' | translate }}</p>

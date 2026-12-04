@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -20,6 +20,8 @@
 | 2026-12-03 | ENGINEERING → REVIEW | Implementación v2 completa y autoverificaciones propias | delivery-build |
 | 2026-12-03 | REVIEW (FAIL) | Quality Gate v2: FAIL solo por 2 tests de `sales` con fecha fija, fuera del diff (REV-2026-12-03-01); 3 hallazgos Low | delivery-publish |
 | 2026-12-03 | REVIEW → PUBLISH | Merge de `origin/main` (#153 arregla las fechas); Quality Gate re-ejecutado: PASS, 1 Medium y 1 Low visuales | delivery-publish |
+| 2026-12-03 | PUBLISH → PLANNING → ENGINEERING | Plan v3: la importación crea servicios y especialidades faltantes (columnas nuevas del CSV) y acepta Windows-1252; 4 decisiones del usuario | delivery-start |
+| 2026-12-03 | ENGINEERING → REVIEW | Implementación v3 completa y autoverificaciones propias | delivery-build |
 
 ## Investigación
 
@@ -111,6 +113,13 @@ Ver [ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencia
 **Desviaciones respecto al plan v2.** (1) Los errores del campo `file` de la importación muestran el mensaje del servidor (columnas faltantes, tamaño) en lugar de un texto genérico traducido, igual que los motivos de filas omitidas: son más útiles y vienen en español. (2) Las pruebas del menú (`sidebar-menu.spec.ts`, `menu-layout.spec.ts`) se ajustaron al nuevo ítem. (3) Nota nueva en `docs/architecture/ddd.md`.
 **Deuda técnica / límites.** Los motivos de filas omitidas y los errores de archivo vienen del servidor en español (no se traducen); el odontograma carga hasta 100 diagnósticos por pieza; si el catálogo de la pieza no se puede cargar (p. ej. sin módulo de servicios) no se ofrecen opciones ni avisos.
 **UI.** Pantalla de referencia de lista: `treatment-plan-list` (breadcrumb, card, filtros, tabla, paginación); diálogo según `accounting/components/account-dialog` (NgbActiveModal); avisos con el patrón `ng-template` + `NgbModal` del odontograma; botones `btn-tbl-edit/delete`. Sin componentes nuevos en `shared/`.
+
+### Implementación v3 (servicios y especialidades desde el CSV)
+**Backend.** Fachadas nuevas `service_catalog.services.create_service` (pasa por `ServiceCatalog.create`; None si los datos no pasan las reglas o Servicios está apagado) y `personnel.services.ensure_specialties` (activas por nombre, crea las faltantes con `SaveProfile`; vacío si Personal está apagado); `active_services_by_names(..., include_inactive=True)`. Adaptadores `ServiceLookup.create` y `SpecialtyLookup`. Dominio: columnas opcionales «Especialidad odontológica», «precio_servicio» (acepta coma decimal) y «duracion» (`parse_price`, `parse_duration`, `CsvRow` ampliado). Lector: UTF-8 o, si falla, Windows-1252. `import_rows` crea los servicios faltantes (valores de la primera fila de cada uno) y las especialidades, no modifica existentes, no duplica inactivos y devuelve `services_created`/`specialties_created`; todo en la transacción de la importación.
+**Frontend.** Resumen con servicios y especialidades creados, ayuda con las columnas opcionales e i18n es/en/pt.
+**Cobertura.** INV-15/AC-17 → `OptionalServiceColumnsTests`, `test_dx_import_creates_missing_services_and_specialties_without_touching_existing` (CSV en Windows-1252 con «;», existente intacto, inactivo no duplicado, sin precio no se crea, repetición idempotente), `test_dx_import_creates_services_without_specialty_when_personnel_is_off`, spec del resumen. Lectura del CSV real (2): 548 válidas, 32 «S/E» omitidas, 14 servicios con especialidad, precio y duración.
+**Verificación propia (no es el Quality Gate).** Backend dentistry + service_catalog + personnel + accounts: 330 OK; ruff/flake8 limpios en lo cambiado. Frontend: `ng test` 2037 OK, lint, build e `i18n:check` (2927, 0 faltantes) limpios. Sin migraciones. No verificado en navegador.
+**Desviaciones.** Ninguna respecto al plan v3.
 
 ## Review
 **Quality Gate (subagente aislado, 2026-12-01): PASS, sin Critical/High.** Backend dentistry+accounts+sales 760 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2021 OK, `ng lint`, `ng build`, `i18n:check` (2882 claves) limpios, bandit sin hallazgos. No ejecutado: cobertura con herramienta, mypy, suite completa de `backend/`; revisión visual no verificada. `npm audit` reporta 9 vulnerabilidades de dependencias de la plantilla (el diff no toca `package.json`).

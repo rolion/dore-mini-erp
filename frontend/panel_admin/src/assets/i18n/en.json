@@ -1210,7 +1210,7 @@
       "ACTUALIZAR_TITULO": "Update the diagnosis table",
       "IMPORTAR": "Import CSV",
       "IMPORTAR_BOTON": "Import",
-      "IMPORTAR_AYUDA": "CSV file (up to 1 MB) with the columns Pieza, Hallazgo, Superficie, Diagnóstico and Servicio posible. Only new diagnoses are added; services are linked by name to the active catalog.",
+      "IMPORTAR_AYUDA": "CSV file (up to 1 MB, UTF-8 or Excel CSV) with the columns Pieza, Hallazgo, Superficie, Diagnóstico and Servicio posible. Optional: Especialidad odontológica, precio_servicio and duracion; with them, missing services are created (existing ones do not change). Only new diagnoses are added.",
       "ARCHIVO": "File",
       "IMPORTANDO": "Importing…",
       "CARGANDO": "Loading diagnoses…",
@@ -1243,7 +1243,7 @@
       "RES_CREADOS": "New diagnoses: {{n}}",
       "RES_EXISTENTES": "Already existed: {{n}}",
       "RES_OMITIDOS": "Skipped rows: {{n}}",
-      "RES_SIN_SERVICIO": "These services are not in the active catalog; their diagnoses have no service:",
+      "RES_SIN_SERVICIO": "These services could not be linked (they do not exist and the file has no valid price and duration, or they are inactive); their diagnoses have no service:",
       "RES_VER_OMITIDOS": "See skipped rows",
       "RES_FILA": "Row {{row}}: {{reason}}",
       "COMO_ACTUALIZAR": "How should the table be updated?",
@@ -1256,7 +1256,9 @@
       "PREGUNTA_ACTUALIZAR_TEXTO": "The finding was added. This tooth and surfaces already have diagnoses on file, but you entered a different one. Do you want to update the diagnosis table?",
       "NO_GRACIAS": "No, thanks",
       "SI_AGREGAR": "Yes, add it",
-      "SI_ACTUALIZAR": "Yes, update"
+      "SI_ACTUALIZAR": "Yes, update",
+      "RES_SERVICIOS_CREADOS": "Services created in the catalog:",
+      "RES_ESPECIALIDADES_CREADAS": "Specialties created in Personnel:"
     }
   },
   "EXPENSES": {

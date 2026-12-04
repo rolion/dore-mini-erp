@@ -9,7 +9,7 @@ from config.permissions import CompanyClinicalPermission
 from modules.dentistry.application.diagnoses import DiagnosisInput, DiagnosisService
 from modules.dentistry.domain.diagnoses import MAX_DIAGNOSIS, DiagnosisValidationError
 from modules.dentistry.domain.odontogram_catalog import BY_CODE
-from modules.dentistry.infrastructure.adapters import ServiceLookup
+from modules.dentistry.infrastructure.adapters import ServiceLookup, SpecialtyLookup
 from modules.dentistry.infrastructure.diagnosis_csv import read_rows
 from modules.dentistry.infrastructure.diagnosis_repository import DjangoDiagnosisRepository
 from shared.tenancy import company_id_from
@@ -33,7 +33,8 @@ class DiagnosisSerializer(serializers.Serializer):
 
 def _service(request) -> DiagnosisService:
     company_id = company_id_from(request)
-    return DiagnosisService(DjangoDiagnosisRepository(company_id), ServiceLookup(company_id), user_id=request.user.pk)
+    return DiagnosisService(DjangoDiagnosisRepository(company_id), ServiceLookup(company_id), user_id=request.user.pk,
+                            specialties=SpecialtyLookup(company_id, request.user.pk))
 
 
 def _run(callback):

@@ -3,7 +3,9 @@ from decimal import Decimal
 from unittest import TestCase
 from uuid import uuid4
 
-from modules.dentistry.domain.diagnoses import diagnosis_key, parse_rows, parse_surfaces, validate
+from modules.dentistry.domain.diagnoses import (
+    diagnosis_key, parse_duration, parse_price, parse_rows, parse_surfaces, validate,
+)
 from modules.dentistry.domain.service_defaults import (
     NO_DEFAULT, SERVICE_INACTIVE, STATE_ONLY, FindingRef, Rule, ServiceRef, compute_sync, suggest,
 )
@@ -58,6 +60,21 @@ class ParseRowsTests(TestCase):  # INV-14
             (2, 11, 'caries', 'M', 'Resina'), (3, 16, 'caries', 'DO', ''), (4, 11, 'missing', '', 'Evaluación')])
         self.assertEqual([s['row'] for s in skipped], [5, 6, 7])
         self.assertIn('S/E', skipped[0]['reason'])
+
+
+class OptionalServiceColumnsTests(TestCase):  # INV-15
+    def test_price_and_duration(self):
+        self.assertEqual([parse_price(t) for t in ('100', '80,5', '12.34', '', 'abc', '-1', '1.234')],
+                         [Decimal('100.00'), Decimal('80.50'), Decimal('12.34'), None, None, None, None])
+        self.assertEqual([parse_duration(t) for t in ('30', '0', '', '1.5')], [30, None, None, None])
+
+    def test_rows_carry_service_data_only_when_there_is_a_service(self):
+        extra = {'Especialidad odontológica': ' Operatoria  dental ', 'precio_servicio': '100', 'duracion': '30'}
+        with_service = dict(row(), **extra)
+        without = dict(row(servicio='—'), **{'precio_servicio': '100', 'duracion': '30'})
+        valid, _ = parse_rows([with_service, without, row(diagnostico='Otra')])
+        self.assertEqual([(r.specialty, r.price, r.duration) for r in valid],
+                         [('Operatoria dental', Decimal('100.00'), 30), ('', None, None), ('', None, None)])
 
 
 class ResolvedServiceTests(TestCase):  # INV-13

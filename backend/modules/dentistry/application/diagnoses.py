@@ -24,8 +24,9 @@ def _ref_dict(ref: ServiceRef | None) -> dict | None:
 
 
 class DiagnosisService:
-    def __init__(self, repository, services, *, user_id: int | None = None):
+    def __init__(self, repository, services, *, user_id: int | None = None, specialties=None):
         self.repository, self.services, self.user_id = repository, services, user_id
+        self.specialties = specialties
 
     def _refs(self, ids) -> dict[UUID, ServiceRef]:
         refs = {}
@@ -71,10 +72,35 @@ class DiagnosisService:
         self.repository.delete(row)
         return True
 
+    def _create_missing_services(self, valid, known: dict) -> tuple[list[str], list[str]]:
+        """Crea los servicios nombrados que no existen (ni inactivos) con precio y duración del CSV (INV-15)."""
+        first: dict[str, object] = {}
+        for row in valid:
+            key = row.service_name.lower()
+            if row.service_name and key not in known and key not in first and row.price is not None and row.duration:
+                first[key] = row
+        if not first:
+            return [], []
+        specialty_ids, specialties_created = {}, []
+        if self.specialties is not None:
+            specialty_ids, specialties_created = self.specialties.ensure({row.specialty for row in first.values()})
+        created = []
+        for key, row in first.items():
+            snapshot = self.services.create(row.service_name, row.price, row.duration,
+                                            specialty_ids.get(row.specialty.lower()) if row.specialty else None)
+            if snapshot is not None:
+                known[key] = snapshot
+                created.append(snapshot.name)
+        return sorted(created, key=str.lower), sorted(specialties_created, key=str.lower)
+
     def import_rows(self, raw_rows: list[dict]) -> dict:
-        """Crea solo claves nuevas y enlaza servicios activos por nombre; informa omitidas y no encontrados (INV-14)."""
+        """Crea solo claves nuevas y enlaza servicios activos por nombre; crea los servicios faltantes si el archivo
+        trae precio y duración, sin tocar los existentes; informa omitidas y no encontrados (INV-14, INV-15)."""
         valid, skipped = parse_rows(raw_rows)
-        services = self.services.active_by_names({row.service_name for row in valid if row.service_name})
+        known = self.services.active_by_names({row.service_name for row in valid if row.service_name},
+                                              include_inactive=True)
+        services_created, specialties_created = self._create_missing_services(valid, known)
+        services = {key: snapshot for key, snapshot in known.items() if snapshot.active}
         existing = self.repository.keys()
         seen: set[tuple] = set()
         new: list[DiagnosisData] = []
@@ -93,4 +119,5 @@ class DiagnosisService:
             new.append(replace(data, service_id=service.id if service else None))
         self.repository.bulk_create(new, self.user_id)
         return {'created': len(new), 'existing': duplicates, 'skipped': skipped,
-                'services_not_found': sorted(not_found, key=str.lower)}
+                'services_not_found': sorted(not_found, key=str.lower),
+                'services_created': services_created, 'specialties_created': specialties_created}

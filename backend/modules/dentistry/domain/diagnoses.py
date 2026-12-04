@@ -4,6 +4,7 @@ La clave de un diagnóstico es `pieza|condición|superficies|texto normalizado`;
 el texto, así que la correspondencia se calcula con esta misma clave (sin vínculo por id).
 """
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from modules.dentistry.domain.odontogram_catalog import (
@@ -14,6 +15,9 @@ from modules.dentistry.domain.service_defaults import clean_surfaces
 MAX_DIAGNOSIS = 500
 VALID_TEETH = frozenset(PERMANENT_TEETH + TEMPORARY_TEETH)
 CSV_COLUMNS = ('Pieza', 'Hallazgo', 'Superficie', 'Diagnóstico', 'Servicio posible')
+# v3, opcionales: con ellas la importación puede crear el servicio que falte (INV-15).
+SPECIALTY_COLUMN, PRICE_COLUMN, DURATION_COLUMN = 'Especialidad odontológica', 'precio_servicio', 'duracion'
+MAX_PRICE = Decimal('9999999999.99')
 NO_SERVICE = frozenset({'', '—', '-', '–'})
 WHOLE_PIECE_TEXTS = frozenset({'toda la pieza', 'no aplica', 'no registrada'})
 BY_ABBR = {condition.abbr.upper(): condition.code for condition in CONDITIONS}
@@ -83,6 +87,28 @@ class CsvRow:
     row: int
     data: DiagnosisData
     service_name: str
+    specialty: str = ''
+    price: Decimal | None = None
+    duration: int | None = None
+
+
+def parse_price(text) -> Decimal | None:
+    """`100`, `100.5` o `100,50` → Decimal con 2 decimales; None si está vacío o no es válido."""
+    raw = str(text or '').strip()
+    if ',' in raw and '.' not in raw:
+        raw = raw.replace(',', '.')
+    try:
+        price = Decimal(raw)
+    except InvalidOperation:
+        return None
+    if not price.is_finite() or not Decimal('0') <= price <= MAX_PRICE or price != price.quantize(Decimal('0.01')):
+        return None
+    return price.quantize(Decimal('0.01'))
+
+
+def parse_duration(text) -> int | None:
+    raw = str(text or '').strip()
+    return int(raw) if raw.isdigit() and int(raw) > 0 else None
 
 
 def _code(text: str) -> str:
@@ -129,5 +155,9 @@ def parse_rows(rows: list[dict]) -> tuple[list[CsvRow], list[dict]]:
             skipped.append({'row': index, 'reason': reason})
             continue
         service = normalize_text(raw.get('Servicio posible'))
-        valid.append(CsvRow(index, data, '' if service in NO_SERVICE else service))
+        if service in NO_SERVICE:
+            valid.append(CsvRow(index, data, ''))
+            continue
+        valid.append(CsvRow(index, data, service, normalize_text(raw.get(SPECIALTY_COLUMN)),
+                            parse_price(raw.get(PRICE_COLUMN)), parse_duration(raw.get(DURATION_COLUMN))))
     return valid, skipped

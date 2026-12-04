@@ -21,8 +21,12 @@ def read_rows(filename: str, content: bytes) -> list[dict]:
         raise _fail('El archivo supera el máximo de 1 MB.')
     try:
         text = content.decode('utf-8-sig')
-    except UnicodeDecodeError as exc:
-        raise _fail('El archivo debe estar en UTF-8.') from exc
+    except UnicodeDecodeError:
+        # Excel en Windows guarda «CSV» en Windows-1252; cualquier byte que no lo sea se rechaza.
+        try:
+            text = content.decode('cp1252')
+        except UnicodeDecodeError as exc:
+            raise _fail('El archivo debe estar en UTF-8 o Windows-1252.') from exc
     sample = text[:2048]
     delimiter = ';' if sample.count(';') > sample.count(',') else ','
     reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)

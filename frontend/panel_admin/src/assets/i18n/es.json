@@ -1210,7 +1210,7 @@
       "ACTUALIZAR_TITULO": "Actualizar la tabla de diagnósticos",
       "IMPORTAR": "Importar CSV",
       "IMPORTAR_BOTON": "Importar",
-      "IMPORTAR_AYUDA": "Archivo CSV (máximo 1 MB) con las columnas Pieza, Hallazgo, Superficie, Diagnóstico y Servicio posible. Solo se agregan diagnósticos nuevos; los servicios se enlazan por nombre con el catálogo activo.",
+      "IMPORTAR_AYUDA": "Archivo CSV (máximo 1 MB, UTF-8 o el CSV de Excel) con las columnas Pieza, Hallazgo, Superficie, Diagnóstico y Servicio posible. Opcionales: Especialidad odontológica, precio_servicio y duracion; con ellas se crean los servicios que falten (los existentes no cambian). Solo se agregan diagnósticos nuevos.",
       "ARCHIVO": "Archivo",
       "IMPORTANDO": "Importando…",
       "CARGANDO": "Cargando diagnósticos…",
@@ -1243,7 +1243,7 @@
       "RES_CREADOS": "Diagnósticos nuevos: {{n}}",
       "RES_EXISTENTES": "Ya existían: {{n}}",
       "RES_OMITIDOS": "Filas omitidas: {{n}}",
-      "RES_SIN_SERVICIO": "Estos servicios no están en el catálogo activo; sus diagnósticos quedaron sin servicio:",
+      "RES_SIN_SERVICIO": "Estos servicios no se pudieron enlazar (no existen y el archivo no trae precio y duración válidos, o están inactivos); sus diagnósticos quedaron sin servicio:",
       "RES_VER_OMITIDOS": "Ver filas omitidas",
       "RES_FILA": "Fila {{row}}: {{reason}}",
       "COMO_ACTUALIZAR": "¿Cómo actualizar la tabla?",
@@ -1256,7 +1256,9 @@
       "PREGUNTA_ACTUALIZAR_TEXTO": "El hallazgo se agregó. Esta pieza y superficies ya tienen diagnósticos registrados, pero escribiste uno distinto. ¿Deseas actualizar la tabla de diagnósticos?",
       "NO_GRACIAS": "No, gracias",
       "SI_AGREGAR": "Sí, agregar",
-      "SI_ACTUALIZAR": "Sí, actualizar"
+      "SI_ACTUALIZAR": "Sí, actualizar",
+      "RES_SERVICIOS_CREADOS": "Servicios creados en el catálogo:",
+      "RES_ESPECIALIDADES_CREADAS": "Especialidades creadas en Personal:"
     }
   },
   "EXPENSES": {
