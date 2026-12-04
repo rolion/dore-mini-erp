@@ -1242,6 +1242,10 @@
     "SESSION": {
       "TITULO": "Clinical session",
       "TAB_HOY": "Today's session",
+      "IR_SESION_HOY": "Go to «Today's session»",
+      "PACIENTE": "Patient",
+      "CITA": "Appointment",
+      "BADGE_BORRADOR": "Draft",
       "TAB_EVOLUCION": "Progress notes",
       "TIT_EVOLUCION": "Clinical progress notes",
       "CARGANDO": "Loading…",

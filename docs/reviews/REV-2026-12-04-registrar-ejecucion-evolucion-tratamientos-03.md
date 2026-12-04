@@ -1,6 +1,6 @@
 # REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-03: Error del servidor en `attended_at` no se muestra bajo el campo
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-registrar-ejecucion-evolucion-tratamientos.md (v1)
@@ -19,3 +19,6 @@ Mensaje del servidor bajo el `datetime-local` (p. ej. fecha futura); idealmente 
 
 ## Evidence
 `encounter-clinical-session.component.ts:216-221`.
+
+## Resolution
+`onSaveError` guarda `failure.fields['attended_at']` y lo muestra bajo el campo (`#attended-at-error`, `aria-invalid`, `aria-describedby`); el input tiene `max` = ahora en La Paz. Spec: «shows the server error for the date under the field».

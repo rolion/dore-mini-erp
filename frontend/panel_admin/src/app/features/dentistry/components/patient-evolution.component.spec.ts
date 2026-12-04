@@ -73,6 +73,31 @@ describe('PatientEvolutionComponent', () => {
     expect(element(fixture).textContent).toContain('Enmienda registrada');
   });
 
+  it('pages, retries after an error and expands long notes', () => {
+    TestBed.configureTestingModule({ providers: [...provideTestTranslations(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(PatientEvolutionComponent);
+    fixture.componentRef.setInput('patientId', 'c1');
+    fixture.componentRef.setInput('standalone', true);
+    fixture.detectChanges();
+    http.expectOne(r => r.url.endsWith('/patients/c1/evolution/')).flush({ detail: 'x' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    const retry = Array.from(element(fixture).querySelectorAll('button')).find(b => b.textContent?.trim() === 'Reintentar') as HTMLButtonElement;
+    retry.click();
+    const long = { ...SESSION, interventions: [{ ...SESSION.interventions[0], notes: 'n'.repeat(300), amendments: [], amendments_count: 0 }] };
+    http.expectOne(r => r.url.endsWith('/patients/c1/evolution/')).flush({ count: 12, next: 'p2', previous: null, can_write: true, results: [long] });
+    fixture.detectChanges();
+    expect(element(fixture).querySelector('.card .card-title')!.textContent).toContain('Evolución clínica');
+    expect(element(fixture).textContent).toContain('n'.repeat(240) + '…');
+    (Array.from(element(fixture).querySelectorAll('button')).find(b => b.textContent?.trim() === 'Mostrar texto completo') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(element(fixture).textContent).toContain('n'.repeat(300));
+    (Array.from(element(fixture).querySelectorAll('button')).find(b => b.textContent?.trim() === 'Siguiente') as HTMLButtonElement).click();
+    const next = http.expectOne(r => r.url.endsWith('/patients/c1/evolution/'));
+    expect(next.request.params.get('page')).toBe('2');
+    next.flush({ count: 12, next: null, previous: 'p1', can_write: true, results: [SESSION] });
+  });
+
   it('hides the amend action without permission', () => {
     const buttons = Array.from(element(create(false)).querySelectorAll('button')).map(b => b.textContent?.trim());
     expect(buttons).not.toContain('Enmendar');

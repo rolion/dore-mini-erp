@@ -12,6 +12,12 @@
       <p class="alert alert-danger" role="alert">{{ error }}
         @if (!detail) { <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">{{ 'DENTISTRY.ENCOUNTER.REINTENTAR' | translate }}</button> }</p>
     }
+    @if (sessionDraftPending) {
+      <div class="alert alert-warning d-flex flex-wrap gap-2 align-items-center" role="alert">
+        <span>{{ 'DENTISTRY.ENCOUNTER.VAL_SESSION_DRAFT_PENDING' | translate }}</span>
+        <button type="button" class="btn btn-sm btn-light ms-auto" (click)="goToSession()">{{ 'DENTISTRY.SESSION.IR_SESION_HOY' | translate }}</button>
+      </div>
+    }
     @if (success) { <p class="alert alert-success mb-3" role="status">{{ success }}</p> }
     @if (detail; as item) {
       <div class="card">
@@ -107,7 +113,8 @@
                   }
                 </div>
 
-                <app-encounter-clinical-session [encounterId]="enc.id" [patientId]="item.appointment.customer_id" />
+                <app-encounter-clinical-session [encounterId]="enc.id" [patientId]="item.appointment.customer_id"
+                  [patientName]="item.appointment.customer_name" [appointmentCode]="item.appointment.code ?? null" (changed)="sessionDraftPending = false" />
 
                 @if (item.prescriptions_enabled) {
                   <h5>{{ 'DENTISTRY.ENCOUNTER.SEC_RECETAS' | translate }}</h5>

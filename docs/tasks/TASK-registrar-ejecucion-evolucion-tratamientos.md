@@ -1,6 +1,6 @@
 # TASK-registrar-ejecucion-evolucion-tratamientos: Registrar ejecución y evolución de tratamientos (PB-ODO-004)
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
@@ -16,6 +16,7 @@
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v1 READY y PR abierto | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | Implementación y pruebas completas | delivery-build |
 | 2026-12-04 | REVIEW → PUBLISH | Quality Gate PASS (6 hallazgos Low, no bloqueantes) | delivery-publish |
+| 2026-12-04 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-01..06 a pedido del usuario; nuevo Quality Gate | delivery-build |
 
 ## Investigación
 
@@ -121,6 +122,15 @@ Ver `docs/adr/ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-en
 - Un ítem de una versión reemplazada del plan se resuelve por linaje a la versión confirmada vigente (antes devolvía 409).
 - El diálogo de confirmación no muestra el código de cita (ya está en la cabecera de la atención).
 - La tarjeta de evolución se oculta si el módulo de servicios está deshabilitado (misma regla que los planes).
+
+**Correcciones tras el Quality Gate (REV-01..06, Low).**
+- REV-01: aviso amarillo con botón a «Sesión de hoy» al finalizar con borrador.
+- REV-02: alertas legibles en tema oscuro en los componentes nuevos (parcial `styles/_dark-alerts.scss`); la deuda en pantallas previas queda en design-system §10.
+- REV-03: error del servidor bajo la fecha y hora, con `max`.
+- REV-04: AC-09 probado por API; casos borde (ítem cerrado entre guardar y confirmar, paciente archivado, plan revisado) y specs de frontend nuevos. Al probarlos apareció un bug: el 409 `item_not_eligible` enviaba `proforma_id` como texto `'None'`; ahora `SessionConflict` conserva los tipos.
+- REV-05: paciente y cita en el resumen de confirmación.
+- REV-06: tarjeta de evolución con el estilo de las vecinas, pestañas por teclado y badge «Borrador».
+- Desviación adicional: las pruebas planeadas en `test_clinical_session_migration.py`, `personnel/tests` y `test_encounter_api.py` viven en `test_clinical_session_api.py` (backfill, fachada `practitioner_for_user`, AC-09 por API), junto al resto del flujo que comparten las mismas ayudas.
 
 **Verificación propia (no es el Quality Gate).** Backend: dentistry, agenda, receivables, personnel y boundaries, 378 pruebas OK; `makemigrations --check` sin cambios; ruff/flake8 limpios en lo cambiado. Frontend: `ng build` OK, `ng lint` OK, `i18n:check` 0 faltantes, Karma 2057 OK (las pruebas del servicio detectaron y se corrigió una URL sin `/`).
 

@@ -30,6 +30,7 @@ export class EncounterDetailComponent implements OnInit {
 
   @ViewChild('cancelDialog') cancelDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('finishDialog') finishDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild(EncounterClinicalSessionComponent) sessionPanel?: EncounterClinicalSessionComponent;
 
   readonly statusLabel = statusLabel;
   readonly encounterLabel = encounterStatusLabel;
@@ -44,6 +45,8 @@ export class EncounterDetailComponent implements OnInit {
   saving = false;
   error = '';
   dialogError = '';
+  /** El 409 `session_draft_pending` se muestra como aviso con acceso a «Sesión de hoy», no como error (UI-07). */
+  sessionDraftPending = false;
   success = '';
 
   ngOnInit(): void {
@@ -124,11 +127,21 @@ export class EncounterDetailComponent implements OnInit {
     this.saving = true;
     this.error = '';
     this.success = '';
+    this.sessionDraftPending = false;
     this.api.act(this.appointmentId, action).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false))
       .subscribe({
         next: detail => { this.apply(detail); this.success = tr(`DENTISTRY.ENCOUNTER.OK_${action.toUpperCase()}`); },
-        error: failure => { this.error = encounterFailure(failure).message; this.refresh(); },
+        error: failure => {
+          const result = encounterFailure(failure);
+          if (result.code === 'session_draft_pending') this.sessionDraftPending = true;
+          else this.error = result.message;
+          this.refresh();
+        },
       });
+  }
+
+  goToSession(): void {
+    this.sessionPanel?.showToday();
   }
 
   openFinish(): void {

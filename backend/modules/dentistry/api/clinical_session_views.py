@@ -75,6 +75,14 @@ def _service(request) -> ClinicalSessionService:
         user_name=_user_name(request.user))
 
 
+class SessionConflict(Conflict):
+    """409 que conserva los tipos del cuerpo: DRF convertiría `proforma_id: None` de cada ítem en el texto 'None'."""
+
+    def __init__(self, data: dict):
+        super().__init__()
+        self.detail = data
+
+
 def _run(callback):
     try:
         with transaction.atomic():
@@ -87,7 +95,7 @@ def _run(callback):
     except (ClinicalSessionValidationError, DentalProformaValidationError) as exc:
         raise ValidationError(exc.errors) from exc
     except ClinicalSessionStateError as exc:
-        raise Conflict({'detail': str(exc), 'code': exc.code, **exc.detail}) from exc
+        raise SessionConflict({'detail': str(exc), 'code': exc.code, **exc.detail}) from exc
     except PatientArchived as exc:
         raise Conflict({'detail': str(exc), 'code': 'patient_archived'}) from exc
 

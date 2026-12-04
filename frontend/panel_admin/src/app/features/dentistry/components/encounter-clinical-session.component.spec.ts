@@ -37,6 +37,8 @@ describe('EncounterClinicalSessionComponent', () => {
     const fixture = TestBed.createComponent(EncounterClinicalSessionComponent);
     fixture.componentRef.setInput('encounterId', 'e1');
     fixture.componentRef.setInput('patientId', 'c1');
+    fixture.componentRef.setInput('patientName', 'Rosa Pérez');
+    fixture.componentRef.setInput('appointmentCode', 'C-000007');
     fixture.detectChanges();
     http.expectOne(r => r.url.endsWith('/encounters/e1/clinical-session/')).flush(initial);
     http.expectOne(r => r.url.endsWith('/encounters/e1/treatment-items/')).flush({ items: [ACCEPTED, STARTED, PENDING] });
@@ -86,6 +88,9 @@ describe('EncounterClinicalSessionComponent', () => {
     fixture.detectChanges();
     const dialog = element(fixture).querySelector('dialog[aria-labelledby="confirm-session-title"]') as HTMLElement;
     expect(dialog.textContent).toContain('Dra. Paz');
+    expect(dialog.textContent).toContain('Rosa Pérez');
+    expect(dialog.textContent).toContain('C-000007');
+    expect(element(fixture).querySelector('h5 .badge')!.textContent).toContain('Borrador');
     expect(dialog.textContent).toContain('no se puede editar');
     const confirm = Array.from(dialog.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Confirmar') as HTMLButtonElement;
     confirm.click();
@@ -111,6 +116,53 @@ describe('EncounterClinicalSessionComponent', () => {
     fixture.detectChanges();
     expect(element(fixture).textContent).toContain('Resina: el tratamiento ya está cerrado');
     expect(element(fixture).textContent).toContain('No se pudo guardar. Tus cambios siguen aquí.');
+  });
+
+  it('shows the server error for the date under the field (INV-07)', () => {
+    const fixture = create();
+    button(fixture, 'Iniciar tratamiento').click();
+    fixture.detectChanges();
+    const input = element(fixture).querySelector('#attended-at') as HTMLInputElement;
+    expect(input.max).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    element(fixture).querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne(r => r.method === 'PUT').flush({ attended_at: ['La fecha no puede ser futura.'] }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(element(fixture).querySelector('#attended-at-error')!.textContent).toContain('La fecha no puede ser futura.');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('discards the draft after confirming in the dialog', () => {
+    const fixture = create(view({ session: session('draft') }));
+    const changed = jasmine.createSpy('changed');
+    fixture.componentInstance.changed.subscribe(changed);
+    button(fixture, 'Descartar borrador').click();
+    fixture.detectChanges();
+    const dialog = element(fixture).querySelector('dialog[aria-labelledby="discard-session-title"]') as HTMLElement;
+    (Array.from(dialog.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Descartar borrador') as HTMLButtonElement).click();
+    http.expectOne(r => r.method === 'DELETE' && r.url.endsWith('/encounters/e1/clinical-session/')).flush(null);
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/clinical-session/')).flush(view());
+    http.expectOne(r => r.url.endsWith('/treatment-items/')).flush({ items: [ACCEPTED] });
+    fixture.detectChanges();
+    expect(changed).toHaveBeenCalled();
+    expect(element(fixture).querySelector('h5 .badge')).toBeNull();
+    expect(element(fixture).querySelector('#notes-0')).toBeNull();
+  });
+
+  it('moves between tabs with the arrow keys and focuses the selected one (UI-08)', () => {
+    const fixture = create();
+    const tablist = element(fixture).querySelector('[role="tablist"]') as HTMLElement;
+    tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    fixture.detectChanges();
+    http.expectOne(r => r.url.endsWith('/patients/c1/evolution/')).flush({ count: 0, next: null, previous: null, can_write: true, results: [] });
+    fixture.detectChanges();
+    const evolution = element(fixture).querySelector('#tab-evolution') as HTMLElement;
+    expect(evolution.getAttribute('aria-selected')).toBe('true');
+    expect(evolution.getAttribute('tabindex')).toBe('0');
+    expect(document.activeElement).toBe(evolution);
+    tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.tab).toBe('today');
+    expect((element(fixture).querySelector('#tab-evolution') as HTMLElement).getAttribute('tabindex')).toBe('-1');
   });
 
   it('is read-only with the reason when the user is not a practitioner (AC-03, UI-06)', () => {

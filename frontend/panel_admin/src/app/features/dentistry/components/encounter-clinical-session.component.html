@@ -1,14 +1,16 @@
 @if (!unavailable) {
 <div class="border rounded p-3 mb-4">
-  <h5 class="mb-2">{{ 'DENTISTRY.SESSION.TITULO' | translate }}</h5>
-  <ul class="nav nav-tabs mb-3" role="tablist">
+  <h5 class="mb-2 d-flex flex-wrap gap-2 align-items-center">{{ 'DENTISTRY.SESSION.TITULO' | translate }}
+    @if (isDraft) { <span class="badge bg-warning-subtle text-warning-emphasis fs-6 fw-normal">{{ 'DENTISTRY.SESSION.BADGE_BORRADOR' | translate }}</span> }
+  </h5>
+  <ul class="nav nav-tabs mb-3" role="tablist" (keydown)="onTabKey($event)">
     <li class="nav-item" role="presentation">
       <button type="button" class="nav-link" role="tab" id="tab-today" [class.active]="tab === 'today'" [attr.aria-selected]="tab === 'today'"
-        aria-controls="panel-today" (click)="tab = 'today'">{{ 'DENTISTRY.SESSION.TAB_HOY' | translate }}</button>
+        [attr.tabindex]="tab === 'today' ? 0 : -1" aria-controls="panel-today" (click)="tab = 'today'">{{ 'DENTISTRY.SESSION.TAB_HOY' | translate }}</button>
     </li>
     <li class="nav-item" role="presentation">
       <button type="button" class="nav-link" role="tab" id="tab-evolution" [class.active]="tab === 'evolution'" [attr.aria-selected]="tab === 'evolution'"
-        aria-controls="panel-evolution" (click)="tab = 'evolution'">{{ 'DENTISTRY.SESSION.TAB_EVOLUCION' | translate }}</button>
+        [attr.tabindex]="tab === 'evolution' ? 0 : -1" aria-controls="panel-evolution" (click)="tab = 'evolution'">{{ 'DENTISTRY.SESSION.TAB_EVOLUCION' | translate }}</button>
     </li>
   </ul>
 
@@ -23,7 +25,7 @@
         @if (!view) { <button type="button" class="btn btn-sm btn-light mt-2" (click)="load()">{{ 'DENTISTRY.SESSION.REINTENTAR' | translate }}</button> }
       </div>
     }
-    @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+    @if (success) { <div class="alert alert-success" role="status">{{ success }}</div> }
 
     @if (view && !loading) {
       @if (blockReason) {
@@ -81,7 +83,9 @@
             <fieldset [disabled]="!editable">
               <div class="row"><div class="col-sm-7 col-xl-5 mb-3">
                 <label class="form-label" for="attended-at">{{ 'DENTISTRY.SESSION.FECHA_HORA' | translate }}</label>
-                <input id="attended-at" type="datetime-local" class="form-control" formControlName="attended_at">
+                <input id="attended-at" type="datetime-local" class="form-control" formControlName="attended_at" [max]="maxAttended"
+                  [attr.aria-invalid]="attendedError ? 'true' : null" [attr.aria-describedby]="attendedError ? 'attended-at-error' : null">
+                @if (attendedError) { <small id="attended-at-error" class="d-block text-danger" role="alert">{{ attendedError }}</small> }
               </div></div>
               @if (!interventions.length) { <p class="text-muted">{{ 'DENTISTRY.SESSION.SIN_INTERVENCIONES' | translate }}</p> }
               <div formArrayName="interventions">
@@ -165,6 +169,8 @@
   <div class="p-3">
     <h4 id="confirm-session-title">{{ 'DENTISTRY.SESSION.TIT_CONFIRMAR' | translate }}</h4>
     <dl class="row mb-2">
+      @if (patientName) { <dt class="col-5">{{ 'DENTISTRY.SESSION.PACIENTE' | translate }}</dt><dd class="col-7">{{ patientName }}</dd> }
+      @if (appointmentCode) { <dt class="col-5">{{ 'DENTISTRY.SESSION.CITA' | translate }}</dt><dd class="col-7">{{ appointmentCode }}</dd> }
       <dt class="col-5">{{ 'DENTISTRY.SESSION.EJECUTOR' | translate }}</dt><dd class="col-7">{{ view?.practitioner?.name }}</dd>
       <dt class="col-5">{{ 'DENTISTRY.SESSION.FECHA_HORA' | translate }}</dt><dd class="col-7">{{ formatDateTime(form.controls.attended_at.value) }}</dd>
     </dl>

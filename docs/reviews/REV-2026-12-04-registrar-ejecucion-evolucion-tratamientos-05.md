@@ -1,6 +1,6 @@
 # REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-05: Resumen de confirmación sin paciente ni cita
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-registrar-ejecucion-evolucion-tratamientos.md (v1)
@@ -19,3 +19,6 @@ Muestra ejecutor, fecha/hora, intervenciones y aviso de inmutabilidad; la TASK j
 
 ## Evidence
 `encounter-clinical-session.component.html:164-191`; captura del diálogo.
+
+## Resolution
+El diálogo de confirmación muestra paciente y cita (`patientName`, `appointmentCode` desde `encounter-detail`). Spec: «shows the summary with the immutable warning…».

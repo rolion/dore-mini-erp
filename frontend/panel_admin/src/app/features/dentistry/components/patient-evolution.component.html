@@ -1,11 +1,7 @@
 @if (!unavailable) {
-<div [class.card]="standalone" [class.mb-0]="standalone">
-  @if (standalone) {
-    <div class="card-header bg-transparent border-bottom py-3">
-      <h4 class="h6 mb-0 fw-semibold">{{ 'DENTISTRY.SESSION.TIT_EVOLUCION' | translate }}</h4>
-    </div>
-  }
+<div [class.card]="standalone" [class.shadow-sm]="standalone" [class.border-0]="standalone" [class.mb-4]="standalone">
   <div [class.card-body]="standalone">
+    @if (standalone) { <h5 class="card-title">{{ 'DENTISTRY.SESSION.TIT_EVOLUCION' | translate }}</h5> }
     @if (loading) { <p role="status" class="mb-0">{{ 'DENTISTRY.SESSION.CARGANDO' | translate }}</p> }
     @if (error) {
       <div class="alert alert-danger d-flex flex-wrap gap-2 align-items-center" role="alert">
@@ -13,7 +9,7 @@
         <button type="button" class="btn btn-sm btn-light ms-auto" (click)="load(page)">{{ 'DENTISTRY.SESSION.REINTENTAR' | translate }}</button>
       </div>
     }
-    @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+    @if (success) { <div class="alert alert-success" role="status">{{ success }}</div> }
     @if (!loading && !error && !sessions.length) {
       <p class="text-muted mb-0">{{ 'DENTISTRY.SESSION.SIN_EVOLUCION' | translate }}</p>
     }

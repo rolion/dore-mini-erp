@@ -1,6 +1,6 @@
 # REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-06: Detalles menores de consistencia visual y accesibilidad
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-registrar-ejecucion-evolucion-tratamientos.md (v1)
@@ -19,3 +19,6 @@ La tarjeta «Evolución clínica» usa `card-header` con borde y `h6`; pestañas
 
 ## Evidence
 Recorrido en navegador 1440/390 px.
+
+## Resolution
+La tarjeta de evolución usa `card shadow-sm border-0 mb-4` + `h5.card-title` como las vecinas; las pestañas tienen tabindex itinerante y flechas/Inicio/Fin; el título muestra el badge «Borrador» con sesión en borrador. Specs de teclado y badge.

@@ -38,16 +38,20 @@ function nowLocal(): string {
   selector: 'app-encounter-clinical-session',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe, PatientEvolutionComponent],
   templateUrl: './encounter-clinical-session.component.html',
+  styleUrl: './encounter-clinical-session.component.scss',
 })
 export class EncounterClinicalSessionComponent implements OnInit {
   private api = inject(ClinicalSessionsApiService);
   private plans = inject(TreatmentPlansApiService);
   private modules = inject(ModulesService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private fb = inject(FormBuilder).nonNullable;
 
   @Input({ required: true }) encounterId = '';
   @Input({ required: true }) patientId = '';
+  @Input() patientName = '';
+  @Input() appointmentCode: string | null = null;
   @Output() changed = new EventEmitter<void>();
 
   @ViewChild('confirmDialog') confirmDialog?: ElementRef<HTMLDialogElement>;
@@ -74,6 +78,8 @@ export class EncounterClinicalSessionComponent implements OnInit {
   confirmError = '';
   ineligible: IneligibleItem[] = [];
   fieldErrors: Record<string, string>[] = [];
+  attendedError = '';
+  maxAttended = nowLocal();
   revision = 0;
 
   readonly form = this.fb.group({
@@ -137,6 +143,8 @@ export class EncounterClinicalSessionComponent implements OnInit {
 
   /** Carga el borrador (o la sesión confirmada) en el formulario. */
   private fill(session: ClinicalSession | null): void {
+    this.maxAttended = nowLocal();
+    this.attendedError = '';
     this.interventions.clear({ emitEvent: false });
     this.meta = [];
     this.form.controls.attended_at.setValue(session ? toLocalInput(session.attended_at) : nowLocal(), { emitEvent: false });
@@ -160,6 +168,32 @@ export class EncounterClinicalSessionComponent implements OnInit {
       result: [value.result, Validators.maxLength(RESULT_MAX)],
       progress: [value.progress],
     }), { emitEvent: false });
+  }
+
+  get isDraft(): boolean {
+    return this.session?.status === 'draft';
+  }
+
+  /** Muestra «Sesión de hoy» y lleva el foco a su pestaña (p. ej. desde el aviso de borrador al finalizar). */
+  showToday(): void {
+    this.tab = 'today';
+    setTimeout(() => {
+      const tab = this.host.nativeElement.querySelector<HTMLElement>('#tab-today');
+      tab?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      tab?.focus();
+    });
+  }
+
+  /** Pestañas accesibles: flechas, Inicio y Fin cambian de pestaña y mueven el foco (patrón WAI-ARIA). */
+  onTabKey(event: KeyboardEvent): void {
+    const order: Tab[] = ['today', 'evolution'];
+    const index = order.indexOf(this.tab);
+    const targets: Partial<Record<string, number>> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: order.length - 1 };
+    const next = targets[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    this.tab = order[(next + order.length) % order.length];
+    this.host.nativeElement.querySelector<HTMLElement>(`#tab-${this.tab}`)?.focus();
   }
 
   canAdd(item: EncounterPlanItem): boolean {
@@ -210,6 +244,7 @@ export class EncounterClinicalSessionComponent implements OnInit {
     this.state = 'saving';
     this.ineligible = [];
     this.fieldErrors = [];
+    this.attendedError = '';
     return this.api.saveDraft(this.encounterId, this.input());
   }
 
@@ -218,6 +253,7 @@ export class EncounterClinicalSessionComponent implements OnInit {
     this.error = failure.message;
     this.ineligible = failure.ineligible;
     this.fieldErrors = failure.interventions;
+    this.attendedError = failure.fields['attended_at'] ?? '';
   }
 
   save(): void {
@@ -293,6 +329,7 @@ export class EncounterClinicalSessionComponent implements OnInit {
         this.view = { ...this.view!, session: null };
         this.fill(null);
         this.success = tr('DENTISTRY.SESSION.OK_DESCARTADA');
+        this.changed.emit();
         this.load();
       },
       error: (failure: SessionFailure) => { this.discardDialog?.nativeElement.close(); this.error = failure.message; },

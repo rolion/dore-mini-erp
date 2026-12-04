@@ -21,6 +21,7 @@ const LONG_TEXT = 240;
   selector: 'app-patient-evolution',
   imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
   templateUrl: './patient-evolution.component.html',
+  styleUrl: './patient-evolution.component.scss',
 })
 export class PatientEvolutionComponent implements OnChanges {
   private api = inject(ClinicalSessionsApiService);

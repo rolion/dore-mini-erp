@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from modules.accounts.testing import make_admin
+from modules.agenda.models import Appointment
 from modules.customers.infrastructure.django.models import CustomerModel
 from modules.dentistry.infrastructure.clinical_session_models import ClinicalSessionModel
 from modules.dentistry.infrastructure.encounter_models import EncounterModel
@@ -276,33 +277,71 @@ class ClinicalSessionApiTests(TransactionTestCase):
         modules = DjangoCompanyModuleRepository(self.admin.company_id)
         for key in ('personnel', 'agenda', 'customers'):
             modules.enable(key)
+        starts = timezone.now() - timedelta(hours=1)
+        appointment = Appointment.objects.create(
+            company_id=self.admin.company_id, professional_id=self.doctor.pk, customer_id=self.customer.pk,
+            customer_name=self.customer.name, service_id=uuid4(), service_name='Resina', starts=starts,
+            ends=starts + timedelta(minutes=30), duration_minutes=30, status='confirmed', created_by=self.admin.pk)
+        encounter_url = f'{ROOT}appointments/{appointment.pk}/encounter/'
+        self.assertIn(self.client.post(f'{encounter_url}start/').status_code, (200, 201))
+        encounter = EncounterModel.objects.get(appointment_id=appointment.pk)
+        save_draft(self.client, encounter, [intervention(item['id'])])
+        blocked = self.client.post(f'{encounter_url}finish/')
+        self.assertEqual((blocked.status_code, blocked.json()['code']), (409, 'session_draft_pending'))
+        encounter.refresh_from_db()
+        self.assertEqual(encounter.status, 'in_progress')
+        self.assertEqual(self.client.delete(session_url(encounter)).status_code, 204)
+        done = self.client.post(f'{encounter_url}finish/')
+        self.assertEqual(done.status_code, 200, done.content)
+        encounter.refresh_from_db()
+        self.assertEqual(encounter.status, 'finished')
+
+    # --- casos borde entre guardar y confirmar --------------------------------------------------------------
+    def test_item_closed_after_saving_blocks_confirmation_and_keeps_the_draft(self):  # Edge cases, AC-08
+        plan = self.plan()
+        item = plan['items'][0]
+        encounter = self.encounter()
+        self.assertEqual(save_draft(self.client, encounter, [intervention(item['id'], notes='Pieza 11')]).status_code,
+                         201)
+        # otra atención completa el mismo tratamiento mientras este borrador sigue abierto
+        closed = register_session(self.client, self.encounter(), item['id'], progress='completes')
+        self.assertEqual(closed.status_code, 200, closed.content)
+        before = self.money_snapshot()
+        blocked = self.confirm(encounter)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()['items'],
+                         [{'item_id': item['id'], 'reason': 'item_closed', 'proforma_id': None}])
+        session = self.client.get(session_url(encounter)).json()['session']
+        self.assertEqual((session['status'], session['interventions'][0]['notes']), ('draft', 'Pieza 11'))
+        self.assertEqual(self.money_snapshot(), before)
+
+    def test_archived_patient_cannot_save_or_confirm(self):  # Edge cases
+        item = self.plan()['items'][0]
         encounter = self.encounter()
         save_draft(self.client, encounter, [intervention(item['id'])])
-        from modules.dentistry.application.encounters import EncounterCommands
-        from modules.dentistry.domain.encounter import EncounterStateError
-        from modules.dentistry.infrastructure.clinical_session_repository import DjangoClinicalSessionRepository
-        from modules.dentistry.infrastructure.encounter_repository import DjangoEncounterRepository
-        from modules.dentistry.infrastructure.evaluation_repository import DjangoEvaluationRepository
+        PatientModel.objects.filter(customer_id=self.customer.pk).update(active=False)
+        for response in (save_draft(self.client, encounter, [intervention(item['id'])]), self.confirm(encounter)):
+            self.assertEqual((response.status_code, response.json()['code']), (409, 'patient_archived'))
+        self.assertEqual(ClinicalSessionModel.objects.get().status, 'draft')
 
-        class Appointments:
-            attended = 0
-
-            def lock(self, _):
-                return object()
-
-            def attend(self, *_):
-                Appointments.attended += 1
-
-        company = self.admin.company_id
-        commands = EncounterCommands(DjangoEncounterRepository(company), DjangoEvaluationRepository(company), None,
-                                     None, None, Appointments(), DjangoClinicalSessionRepository(company))
-        with self.assertRaises(EncounterStateError) as ctx:
-            commands.finish(encounter.appointment_id, 1, 'x')
-        self.assertEqual(ctx.exception.code, 'session_draft_pending')
-        self.assertEqual(self.client.delete(session_url(encounter)).status_code, 204)
-        commands.finish(encounter.appointment_id, 1, 'x')
-        encounter.refresh_from_db()
-        self.assertEqual((encounter.status, Appointments.attended), ('finished', 1))
+    def test_plan_revised_after_saving_resolves_by_lineage(self):  # Edge cases
+        plan = self.plan()
+        item = plan['items'][0]
+        encounter = self.encounter()
+        save_draft(self.client, encounter, [intervention(item['id'])])
+        revision = self.client.post(f'{ROOT}treatment-plans/{plan["id"]}/revision/').json()
+        self.assertEqual(self.confirm(encounter).status_code, 200)  # la revisión en borrador no cambia nada
+        other = self.encounter()
+        save_draft(self.client, other, [intervention(item['id'], progress='completes')])
+        confirmed = self.client.post(f'{ROOT}treatment-plans/{revision["id"]}/confirm/')
+        self.assertEqual(confirmed.json()['status'], 'confirmed', confirmed.content)
+        done = self.confirm(other)
+        self.assertEqual(done.status_code, 200, done.content)
+        current = next(i for i in self.items(revision) if i['lineage_id'] == item['lineage_id'])
+        self.assertEqual((current['clinical_status'], current['sessions_done']), ('completed', 2))  # sigue al linaje
+        row = TreatmentSessionModel.objects.get(session__encounter_id=other.pk)
+        self.assertEqual(str(row.lineage_id), item['lineage_id'])
+        self.assertTrue(TreatmentItemClosureModel.objects.filter(lineage_id=item['lineage_id']).exists())
 
     # --- AC-10 -----------------------------------------------------------------------------------------------
     def test_evolution_is_chronological_paginated_and_without_drafts(self):  # AC-10
