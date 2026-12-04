@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -22,6 +22,7 @@
 | 2026-12-03 | REVIEW → PUBLISH | Merge de `origin/main` (#153 arregla las fechas); Quality Gate re-ejecutado: PASS, 1 Medium y 1 Low visuales | delivery-publish |
 | 2026-12-03 | PUBLISH → PLANNING → ENGINEERING | Plan v3: la importación crea servicios y especialidades faltantes (columnas nuevas del CSV) y acepta Windows-1252; 4 decisiones del usuario | delivery-start |
 | 2026-12-03 | ENGINEERING → REVIEW | Implementación v3 completa y autoverificaciones propias | delivery-build |
+| 2026-12-03 | REVIEW → PUBLISH | Quality Gate v3: PASS; 2 Medium y 2 Low nuevos | delivery-publish |
 
 ## Investigación
 
@@ -132,6 +133,8 @@ Hallazgos Low: [REV-2026-12-03-02](../reviews/REV-2026-12-03-precargar-servicios
 **Quality Gate v2, re-ejecución (subagente aislado, 2026-12-03, tras mergear `origin/main` con #153): PASS, sin Critical/High.** Backend suite completa 2731 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2037 OK (87.56% sentencias), `npm run lint`, `build`, `i18n:check` (2925, 0 faltantes) limpios, bandit sin hallazgos, `npm audit --omit=dev` 0 vulnerabilidades, límites DDD OK. Revisión visual hecha en navegador (1440 y 375 px, claro y oscuro). No realizado: mypy (sin configuración), cobertura backend con herramienta. Resueltos: [REV-2026-12-03-01](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-01.md) y REV-2026-12-01-01. Nuevos: [REV-2026-12-03-05](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-05.md) (Medium, lista no se apila en móvil e íconos invisibles en oscuro), [REV-2026-12-03-06](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-06.md) (Low, insignias). Siguen abiertos Low: REV-2026-12-01-02, [REV-2026-12-03-02](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-02.md), [REV-2026-12-03-03](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-03.md), [REV-2026-12-03-04](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-04.md).
 
 Correcciones posteriores (2026-12-03, pedidas por el usuario): REV-2026-12-03-05 y -06 resueltos (estilos de tabla apilada y acciones, insignias sutiles); specs de odontología 199 OK, lint limpio; no re-verificado en navegador.
+
+**Quality Gate v3 (subagente aislado, 2026-12-03): PASS, sin Critical/High.** Backend suite completa 2735 OK (PostgreSQL), `makemigrations --check` limpio, frontend 2037 OK (87.56% sentencias), lint, build, `i18n:check` (2927, 0 faltantes), bandit y `npm audit --omit=dev` limpios, límites DDD OK. Revisión visual en navegador (1440/390 px, claro/oscuro); REV-2026-12-03-05 y -06 confirmados resueltos. AC-17 probado también a mano (crear, reimportar sin modificar, bytes inválidos → 400). No realizado: mypy (sin configuración), cobertura backend con herramienta. Nuevos: [REV-2026-12-03-07](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-07.md) (Medium, especialidad > 150 → 500), [REV-2026-12-03-08](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-08.md) (Medium, contraste de alertas del resumen), [REV-2026-12-03-09](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-09.md) (Low, Out of scope del plan), [REV-2026-12-03-10](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-10.md) (Low, especialidades ocultas / TASK cita v2). Siguen abiertos Low: REV-2026-12-01-02, REV-2026-12-03-02, -03, -04.
 
 ## Publicación
 PR #151 listo para aprobación humana (2026-12-03). Cambio sensible: base de datos (migraciones aditivas `dentistry/0009` y `0010`) con ADR. Nunca se mergea desde el flujo.
