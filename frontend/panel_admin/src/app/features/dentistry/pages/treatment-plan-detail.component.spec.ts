@@ -82,6 +82,21 @@ describe('TreatmentPlanDetailComponent', () => {
     expect(element.querySelector('button[aria-label^="Completar "]')?.getAttribute('title')).toBe('Completar');
   });
 
+  it('centers the text of header actions, links included, and keeps 44 px only for touch screens', () => {
+    const fixture = create(plan({ status: 'draft', allowed_actions: ['edit', 'confirm', 'cancel'] }));
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+    const edit = element.querySelector<HTMLElement>('a.btn-touch')!;
+    expect(edit.textContent).toContain('Editar');
+    const style = getComputedStyle(edit);
+    expect(style.display).toBe('inline-flex');
+    expect(style.alignItems).toBe('center');
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    expect(style.minBlockSize).toBe(coarse ? '44px' : '0px');
+    expect(element.querySelector('button.btn-outline-danger.btn-touch')?.classList).toContain('ms-lg-3');
+    element.remove();
+  });
+
   it('completes an item when the dialog form is submitted from the DOM, without a native page submit', () => {
     const fixture = create();
     const component = fixture.componentInstance;

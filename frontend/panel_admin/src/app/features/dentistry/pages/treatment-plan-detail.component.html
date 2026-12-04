@@ -34,7 +34,7 @@
             @if (can('generate-proforma')) { <button type="button" class="btn btn-primary btn-touch" [disabled]="saving" (click)="run('generate-proforma')">{{ 'DENTISTRY.PLANS.GENERAR_PROFORMA' | translate }}</button> }
             @if (p.proforma?.id) { <a class="btn btn-outline-primary btn-touch" [routerLink]="['/pocketbiz/dentistry/proformas', p.proforma?.id]">{{ 'DENTISTRY.PLANS.VER_PROFORMA' | translate: { number: p.proforma?.number } }}</a> }
             @if (can('revision')) { <button type="button" class="btn btn-outline-primary btn-touch" [disabled]="saving" (click)="run('revision')">{{ 'DENTISTRY.PLANS.CREAR_REVISION' | translate }}</button> }
-            @if (can('cancel')) { <button type="button" class="btn btn-outline-danger btn-touch" [disabled]="saving" (click)="openDialog('cancel-plan')">{{ 'DENTISTRY.PLANS.CANCELAR_PLAN' | translate }}</button> }
+            @if (can('cancel')) { <button type="button" class="btn btn-outline-danger btn-touch ms-lg-3" [disabled]="saving" (click)="openDialog('cancel-plan')">{{ 'DENTISTRY.PLANS.CANCELAR_PLAN' | translate }}</button> }
           </div>
         </div>
         <div class="card-body">

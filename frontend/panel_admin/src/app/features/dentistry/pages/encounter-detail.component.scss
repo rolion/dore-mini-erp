@@ -5,9 +5,16 @@ $dark-surface: dark.$color-dark-primary;
 $dark-text: dark.$color-font;
 $dark-strong: white;
 
-/* Objetivo táctil mínimo de 44 px en las acciones de la atención. */
+/* Acciones de la atención: texto centrado (también en enlaces); objetivo táctil de 44 px solo en pantallas táctiles,
+   con mouse miden lo mismo que los botones de las listas. */
 .btn-touch {
-  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  @media (pointer: coarse) {
+    min-block-size: 44px;
+  }
 }
 
 /* Verde más oscuro que el de la plantilla para que el texto blanco cumpla AA; deriva del verde del tema. */
