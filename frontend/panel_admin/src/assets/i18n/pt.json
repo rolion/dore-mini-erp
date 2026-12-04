@@ -1146,7 +1146,7 @@
       "E_DATE": "Informe uma data válida.",
       "E_DETAIL": "A operação não é válida.",
       "CFG_INACTIVO": "{{name}} (inativo)",
-      "E_CONDITION": "A condição não existe no odontograma ou não admite estas superfícies.",
+      "E_CONDITION": "A condição não existe no odontograma.",
       "E_FINDING_ID": "O achado não pertence à avaliação de referência ou já tem um item sugerido.",
       "E_RESOLUTIONS": "Decisão inválida.",
       "VAL_REVIEW_REQUIRED": "Decida o que fazer com os itens ajustados manualmente antes de aplicar.",

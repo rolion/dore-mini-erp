@@ -1146,7 +1146,7 @@
       "E_DATE": "Enter a valid date.",
       "E_DETAIL": "The operation is not valid.",
       "CFG_INACTIVO": "{{name}} (inactive)",
-      "E_CONDITION": "The condition does not exist in the odontogram or does not allow these surfaces.",
+      "E_CONDITION": "The condition does not exist in the odontogram.",
       "E_FINDING_ID": "The finding does not belong to the reference evaluation or already has a suggested item.",
       "E_RESOLUTIONS": "Invalid decision.",
       "VAL_REVIEW_REQUIRED": "Decide what to do with the manually adjusted items before applying.",

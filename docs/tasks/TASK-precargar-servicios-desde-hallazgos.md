@@ -1,6 +1,6 @@
 # TASK-precargar-servicios-desde-hallazgos: Servicio predeterminado por diagnóstico y precarga en el plan (PB-ODO-003, parte 2)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-precargar-servicios-desde-hallazgos
@@ -27,6 +27,7 @@
 | 2026-12-03 | PUBLISH → PLANNING → ENGINEERING | Plan v4: el catálogo de diagnósticos es la única fuente del servicio sugerido; se retira «Servicios por condición» (decisión del usuario, «opción B»); ADR nuevo | delivery-start |
 | 2026-12-03 | ENGINEERING → REVIEW | Implementación v4 y REV-2026-12-03-11..13 resueltos; autoverificaciones propias | delivery-build |
 | 2026-12-03 | REVIEW (PASS) → ENGINEERING → REVIEW | Quality Gate v4: PASS con 1 Medium y 2 Low (REV-14..16), corregidos: migración `0011` elimina las tablas sin uso | delivery-publish / delivery-build |
+| 2026-12-03 | REVIEW → PUBLISH | Quality Gate v4.1 sobre c693fd1b: PASS; REV-14..16 confirmados resueltos; 1 Low de texto (REV-17) corregido después | delivery-publish |
 
 ## Investigación
 
@@ -159,6 +160,8 @@ Correcciones tras el Quality Gate v3 (2026-12-03, pedidas por el usuario): REV-2
 **Quality Gate sobre ajustes posteriores a v3 (subagente aislado, 2026-12-03): PASS, sin Critical/High.** Backend 2737 OK en serie (en paralelo falla un test de `shared` ajeno al PR), `makemigrations --check` limpio, frontend 2039 OK (87.56 % sentencias), lint, build, `i18n:check`, bandit y `npm audit` limpios, límites DDD OK, revisión visual 1440/390 px claro/oscuro. Nuevos Low: [REV-2026-12-03-11](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-11.md), [-12](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-12.md), [-13](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-13.md) — resueltos en v4. Siguen abiertos Low: REV-2026-12-01-02, REV-2026-12-03-02, -03, -04.
 
 **Quality Gate v4 (subagente aislado, 2026-12-03, sobre 55aea099): PASS, sin Critical/High.** Backend 2734 OK en serie (PostgreSQL), `makemigrations --check` limpio, frontend 2028 OK (87.49 % sentencias), lint, build, `i18n:check` (2915, 0 faltantes), bandit y `npm audit` limpios, límites DDD OK, revisión visual 1440/390 px claro/oscuro (sin botón de configuración, cabecera con espacios, sugerencia desde el catálogo, sin «Alternativas»). REV-11..13 confirmados resueltos. Nuevos: [REV-2026-12-03-14](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-14.md) (Medium, tablas sin uso), [-15](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-15.md) (Low, restos en frontend), [-16](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-16.md) (Low, TASK/ddd) — corregidos después. Siguen abiertos Low: REV-2026-12-01-02, REV-2026-12-03-02, -03, -04.
+
+**Quality Gate v4.1 (subagente aislado, 2026-12-03, sobre c693fd1b): PASS, sin Critical/High.** Backend 2734 OK (PostgreSQL), `makemigrations --check` limpio, `0011` revertida (`migrate dentistry 0010`) y reaplicada OK, frontend 2028 OK (87.49 % sentencias), lint, build, `i18n:check` (2915, 0 faltantes), bandit y `npm audit` limpios, límites DDD OK; revisión visual acotada al delta (tema oscuro no re-verificado: el delta no cambia estilos y v4 lo verificó). REV-14..16 confirmados resueltos. Nuevo: [REV-2026-12-03-17](../reviews/REV-2026-12-03-precargar-servicios-desde-hallazgos-17.md) (Low, texto de `E_CONDITION`), corregido después con un cambio solo de texto i18n no re-revisado por el Gate. Siguen abiertos Low: REV-2026-12-01-02, REV-2026-12-03-02, -03, -04.
 
 ## Publicación
 PR #151 pendiente de aprobación humana; nunca se mergea desde el flujo. Cambio sensible de base de datos y de regla de dominio:
