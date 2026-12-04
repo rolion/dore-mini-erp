@@ -66,8 +66,6 @@ class CostGateway(Protocol):
     def cost_entry(self, order: ProductionOrder, quantity: Decimal, total_cost: Decimal, when: datetime,
                    already_out: Decimal = Decimal('0')) -> None: ...
 
-    def is_active(self) -> bool: ...
-
     def availability(self) -> str:
         """`disabled` (módulo Costeo no habilitado), `not_valued` (sin valoración inicial) o `active`."""
 
@@ -266,9 +264,6 @@ class ProductionOrders:
         if needed and self.costs.has_average(needed):
             return RecostAvailability(True)
         return RecostAvailability(False, BLOCKER_MISSING_AVERAGE)
-
-    def can_recost(self, order: ProductionOrder, packings: list[Packing]) -> bool:
-        return self.recost_availability(order, packings).can
 
     def recost(self, order_id: UUID) -> ProductionOrder:
         """Recalcula el costo del lote y de los empaques que quedaron sin costo, al costo promedio vigente.

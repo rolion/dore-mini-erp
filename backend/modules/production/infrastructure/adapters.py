@@ -224,9 +224,6 @@ class CostingGateway:
     def _active(self) -> bool:
         return module_gate.is_enabled(self.company_id, COSTING_MODULE) and costing_services.is_valued(self.company_id)
 
-    def is_active(self) -> bool:
-        return self._active()
-
     def availability(self) -> str:
         """`disabled` (módulo no habilitado), `not_valued` (sin valoración inicial adoptada) o `active`."""
         if not module_gate.is_enabled(self.company_id, COSTING_MODULE):

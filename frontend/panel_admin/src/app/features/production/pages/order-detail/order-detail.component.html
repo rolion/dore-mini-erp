@@ -32,8 +32,8 @@
       @if (!canPack && order.packing) { <small class="text-muted align-self-center" data-testid="pack-hint">{{ 'PRODUCTION.ORDERS.PACK.NOT_ENOUGH' | translate: { needed: order.packing.unitsPerPack, unit: order.packing.bulkUnitAbbreviation ?? '' } }}</small> }
       }
       @if (!order.canRecost && order.recostBlocker) {
-      <span class="d-inline-block" tabindex="0" [ngbTooltip]="recostTooltip" triggers="hover focus click" container="body" [attr.aria-label]="('PRODUCTION.ORDERS.RECOST.ACTION' | translate) + '. ' + recostTooltip" data-testid="recost-blocked">
-        <button type="button" class="btn btn-light" disabled tabindex="-1" data-testid="recost">{{ 'PRODUCTION.ORDERS.RECOST.ACTION' | translate }}</button>
+      <span class="d-inline-block" tabindex="0" role="button" aria-disabled="true" [ngbTooltip]="recostTooltip" triggers="hover focus click" container="body" [attr.aria-label]="('PRODUCTION.ORDERS.RECOST.ACTION' | translate) + '. ' + recostTooltip" data-testid="recost-blocked">
+        <button type="button" class="btn btn-light" disabled tabindex="-1" aria-hidden="true" data-testid="recost">{{ 'PRODUCTION.ORDERS.RECOST.ACTION' | translate }}</button>
       </span>
       }
       @if (order.canRecost) {

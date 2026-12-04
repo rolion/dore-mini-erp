@@ -376,6 +376,10 @@ describe('OrderDetailComponent', () => {
         const button = root.querySelector('[data-testid="recost"]') as HTMLButtonElement;
         expect(button.disabled).toBeTrue();
         expect(wrapper(root).getAttribute('tabindex')).toBe('0');
+        // el contenedor es el control accesible (un span genérico no admite nombre): rol, estado y nombre con el motivo
+        expect(wrapper(root).getAttribute('role')).toBe('button');
+        expect(wrapper(root).getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-hidden')).toBe('true');
         expect(wrapper(root).getAttribute('aria-label')).toContain('habilita el módulo Costeo en Ajustes');
         button.click();  // un botón deshabilitado no hace nada
         expect(api.recost).not.toHaveBeenCalled();

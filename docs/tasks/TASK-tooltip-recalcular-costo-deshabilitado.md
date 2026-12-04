@@ -68,11 +68,11 @@ No aplica según veredicto.
 
 - **Backend** (`production`):
   - `CostingGateway.availability()` distingue `disabled | not_valued | active` (paso 1; INV-02).
-  - `ProductionOrders.recost_availability(order, packings) -> RecostAvailability(can, blocker)` aplica la prioridad `costing_disabled` → `costing_not_valued` → `missing_average`; `can_recost` delega en ella y conserva su significado (paso 2; INV-01, INV-02; AC-01..AC-05; EDGE-01, EDGE-02).
+  - `ProductionOrders.recost_availability(order, packings) -> RecostAvailability(can, blocker)` aplica la prioridad `costing_disabled` → `costing_not_valued` → `missing_average`; la vista usa su `can` como `can_recost`, que conserva su significado; se quitaron `can_recost()` y `CostGateway.is_active()`, que quedaron sin uso (REV-02) (paso 2; INV-01, INV-02; AC-01..AC-05; EDGE-01, EDGE-02).
   - La vista de detalle expone `recost_blocker` (aditivo, solo en el detalle) junto a `can_recost`; `POST …/recost/` no cambia (paso 3; API-01; INV-03).
 - **Frontend** (`features/production`):
   - `Order.recostBlocker` y su mapeo en `orders-api.service.ts`.
-  - En `order-detail`, con motivo el botón va `disabled` (`tabindex=-1`) dentro de un `span` enfocable con `NgbTooltip` (`triggers="hover focus click"`, `container="body"`) y `aria-label` con el motivo. El getter `recostTooltip` traduce cada motivo con `tr()` y usa un texto genérico para motivos desconocidos (paso 5; UI-01; AC-06, AC-07; EDGE-03).
+  - En `order-detail`, con motivo el botón va `disabled` (`tabindex=-1`) dentro de un `span` enfocable con `NgbTooltip` (`triggers="hover focus click"`, `container="body"`). El `span` es el control accesible: `role="button"`, `aria-disabled="true"` y `aria-label` con el motivo; el botón interno queda `aria-hidden` (REV-01). El getter `recostTooltip` traduce cada motivo con `tr()` y usa un texto genérico para motivos desconocidos (paso 5; UI-01; AC-06, AC-07; EDGE-03).
   - Textos `PRODUCTION.ORDERS.RECOST.BLOCKED.*` en es/en/pt.
 - **Pruebas.**
   - API (`OrderRecostApiTests`): Costeo deshabilitado, sin valoración, sin promedio de insumo, sin promedio de bolsa con lote costeado, todo disponible y sin lote, y `recost_blocker` solo en el detalle.
@@ -83,7 +83,7 @@ No aplica según veredicto.
 - Se agregaron pruebas unitarias en `production/tests/test_packing_domain.py`, que no figuraba en «Files/components affected». La regla de motivos se prueba también sin HTTP, con un doble de `CostGateway`, para cubrir la prioridad y EDGE-01 de forma directa.
 - La rama nació apilada sobre el PR #143. Tras su merge con squash se actualizó con `origin/produccion`. Los conflictos (consecuencia del squash, no de cambios reales) se resolvieron tomando `produccion` y reaplicando solo el parche de esta subtarea. Frente a `produccion` el diff son 16 archivos.
 
-**Deuda técnica.** Ninguna nueva. `docs/design/design-system.md` sigue sin una sección de tooltips. El patrón usado (span enfocable con `NgbTooltip` sobre un botón deshabilitado) podría documentarse si se repite.
+**Deuda técnica.** Ninguna nueva. Ninguna. El patrón «acción secundaria bloqueada con tooltip» quedó documentado en `docs/design/design-system.md` (REV-03).
 
 **UI.** Pantalla de detalle de la orden (patrón de detalle de `design-system.md`). Se reutilizó `NgbTooltip`, como en el dashboard de `reporting`, y el estilo `btn-light` del botón existente. No se crearon componentes compartidos.
 
