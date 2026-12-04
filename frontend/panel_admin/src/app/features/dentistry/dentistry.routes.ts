@@ -13,6 +13,7 @@ import { EncounterDetailComponent } from './pages/encounter-detail.component';
 import { TreatmentPlanListComponent } from './pages/treatment-plan-list.component';
 import { TreatmentPlanFormComponent } from './pages/treatment-plan-form.component';
 import { TreatmentPlanDetailComponent } from './pages/treatment-plan-detail.component';
+import { DiagnosisListComponent } from './pages/diagnosis-list.component';
 
 @Component({
   selector: 'app-clinical-denied',
@@ -44,5 +45,6 @@ export const DENTISTRY_ROUTES: Route[] = [
   { path: 'treatment-plans/nuevo', component: TreatmentPlanFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'treatment-plans/:planId', component: TreatmentPlanDetailComponent, canActivate: [clinicalGuard] },
   { path: 'treatment-plans/:planId/editar', component: TreatmentPlanFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
+  { path: 'diagnoses', component: DiagnosisListComponent, canActivate: [clinicalGuard] },
   { path: '', redirectTo: 'patients', pathMatch: 'full' },
 ];

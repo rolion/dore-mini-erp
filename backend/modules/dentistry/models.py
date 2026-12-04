@@ -11,3 +11,4 @@ from .infrastructure.treatment_plan_models import (  # noqa: F401
     TreatmentItemClosureModel, TreatmentPlanCounterModel, TreatmentPlanItemModel, TreatmentPlanModel,
     TreatmentSessionModel,
 )
+from .infrastructure.diagnosis_models import DiagnosisModel  # noqa: F401

@@ -1,21 +1,24 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, ElementRef, OnInit, TemplateRef, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, TemplateRef, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, merge, of, switchMap, tap } from 'rxjs';
 import { tr } from '../../../core/i18n/translate';
 import { HasUnsavedChanges } from '../../../core/guard/unsaved-changes.guard';
 import { PersonnelApiService } from '../../personnel/services/personnel-api.service';
+import { DiagnosisDialogComponent } from '../components/diagnosis-dialog.component';
 import { OdontogramChartComponent } from '../components/odontogram-chart.component';
+import { Diagnosis, diagnosesFor, normalizeDiagnosis } from '../models/diagnosis';
 import {
   DIAGNOSIS_MAX, Dentition, Evaluation, EvaluationInput, Finding, GeneralFinding, NOTES_MAX, OdontogramCatalog,
   OdontogramCondition, REASON_MAX, SurfaceCode,
 } from '../models/odontogram';
 import { Patient } from '../models/patient';
 import { DentistryApiService } from '../services/dentistry-api.service';
+import { DiagnosesApiService } from '../services/diagnoses-api.service';
 import { localDateInput } from '../services/demographics-form';
 import { OdontogramApiService, evaluationError } from '../services/odontogram-api.service';
 import {
@@ -36,6 +39,7 @@ export class OdontogramComponent implements OnInit, HasUnsavedChanges {
   private api = inject(OdontogramApiService);
   private patients = inject(DentistryApiService);
   private personnel = inject(PersonnelApiService);
+  private diagnosesApi = inject(DiagnosesApiService);
   private route = inject(ActivatedRoute);
   private modal = inject(NgbModal);
   private destroyRef = inject(DestroyRef);
@@ -73,6 +77,16 @@ export class OdontogramComponent implements OnInit, HasUnsavedChanges {
   findingInvalid = { condition: false, surfaces: false, notes: false, diagnosis: false };
   generalInvalid = false;
   dirty = false;
+  /** Catálogo de diagnósticos de la pieza seleccionada; `null` si no se pudo cargar (no se ofrece ni se verifica). */
+  pieceDiagnoses: Diagnosis[] | null = null;
+  /** Opciones para pieza + condición + superficies actuales (INV-11). */
+  diagnosisOptions: Diagnosis[] = [];
+  catalogNotice = '';
+  /** El aviso pregunta por actualizar la tabla (hay opciones) o por registrar un diagnóstico nuevo. */
+  promptUpdate = false;
+  private lastPreload = '';
+  private diagnosesRequest = 0;
+  private readonly diagnosisPrompt = viewChild<TemplateRef<unknown>>('diagnosisPrompt');
 
   readonly headerForm = this.fb.group({
     dentition: ['permanent' as Dentition],
@@ -95,6 +109,8 @@ export class OdontogramComponent implements OnInit, HasUnsavedChanges {
     this.headerForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.editable && !this.loading) this.markDirty();
     });
+    merge(this.findingForm.controls.condition.valueChanges, this.findingForm.controls.surfaces.valueChanges)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refreshDiagnosisOptions());
     this.load();
   }
 
@@ -278,11 +294,59 @@ export class OdontogramComponent implements OnInit, HasUnsavedChanges {
 
   selectPiece(piece: number): void {
     this.selectedPiece = piece;
+    this.catalogNotice = '';
     this.resetFindingForm();
+    this.loadPieceDiagnoses(piece);
+  }
+
+  private loadPieceDiagnoses(piece: number): void {
+    this.pieceDiagnoses = null;
+    if (!this.editable) return;
+    const request = ++this.diagnosesRequest;
+    this.diagnosesApi.forPiece(piece).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: page => {
+        if (request !== this.diagnosesRequest) return;
+        this.pieceDiagnoses = page.results;
+        this.refreshDiagnosisOptions();
+      },
+      error: () => undefined,
+    });
+  }
+
+  /** Superficies efectivas del hallazgo en edición: las de pieza completa no llevan superficies. */
+  private formSurfaces(): SurfaceCode[] {
+    if (this.selectedCondition?.scope === 'whole') return [];
+    const chosen = this.findingForm.controls.surfaces.value;
+    return this.pieceSurfaces.filter(code => chosen.includes(code));
+  }
+
+  /** Recalcula las opciones y precarga si hay una sola, sin pisar lo que escribió el doctor (UI-08). */
+  private refreshDiagnosisOptions(): void {
+    const condition = this.findingForm.controls.condition.value;
+    this.diagnosisOptions = this.selectedPiece !== null && condition && this.pieceDiagnoses
+      ? diagnosesFor(this.pieceDiagnoses, this.selectedPiece, condition, this.formSurfaces()) : [];
+    const control = this.findingForm.controls.diagnosis;
+    const untouched = !control.value.trim() || control.value === this.lastPreload;
+    if (!untouched) return;
+    const preload = this.diagnosisOptions.length === 1 ? this.diagnosisOptions[0].diagnosis : '';
+    control.setValue(preload, { emitEvent: false });
+    this.lastPreload = preload;
+  }
+
+  /** Elegir una opción registrada cuenta como precarga: si cambian las superficies se recalcula (UI-08). */
+  chooseDiagnosis(option: Diagnosis): void {
+    this.findingForm.controls.diagnosis.setValue(option.diagnosis);
+    this.lastPreload = option.diagnosis;
+  }
+
+  isChosenDiagnosis(option: Diagnosis): boolean {
+    return this.findingForm.controls.diagnosis.value === option.diagnosis;
   }
 
   private resetFindingForm(): void {
-    this.findingForm.reset({ condition: '', surfaces: [], diagnosis: '', notes: '' });
+    this.findingForm.reset({ condition: '', surfaces: [], diagnosis: '', notes: '' }, { emitEvent: false });
+    this.diagnosisOptions = [];
+    this.lastPreload = '';
     this.findingErrors = [];
     this.findingInvalid = { condition: false, surfaces: false, notes: false, diagnosis: false };
   }
@@ -317,11 +381,47 @@ export class OdontogramComponent implements OnInit, HasUnsavedChanges {
       this.focusFirst(first ? [first] : []);
       return;
     }
-    this.findings = [...this.findings, {
+    const finding: Finding = {
       piece: this.selectedPiece, surfaces, condition: condition.code, diagnosis: value.diagnosis.trim(), notes: value.notes.trim(),
-    }];
+    };
+    const options = this.diagnosisOptions;
+    this.findings = [...this.findings, finding];
     this.resetFindingForm();
     this.markDirty();
+    this.checkDiagnosisCatalog(finding, options);
+  }
+
+  /**
+   * El hallazgo ya quedó agregado; si su diagnóstico no está en el catálogo para esa pieza, condición y superficies,
+   * se ofrece registrarlo (sin opciones) o actualizar la tabla (con opciones) (AC-14, AC-15).
+   */
+  private checkDiagnosisCatalog(finding: Finding, options: Diagnosis[]): void {
+    const prompt = this.diagnosisPrompt();
+    this.catalogNotice = '';
+    if (!finding.diagnosis || !this.pieceDiagnoses || !this.catalog || !prompt) return;
+    const text = normalizeDiagnosis(finding.diagnosis);
+    if (options.some(option => normalizeDiagnosis(option.diagnosis) === text)) return;
+    const catalog = this.catalog;
+    this.promptUpdate = options.length > 0;
+    this.modal.open(prompt, { centered: true, backdrop: 'static' }).result.then(
+      () => this.openDiagnosisDialog(catalog, finding, options),
+      () => undefined,
+    );
+  }
+
+  private openDiagnosisDialog(catalog: OdontogramCatalog, finding: Finding, options: Diagnosis[]): void {
+    const ref = this.modal.open(DiagnosisDialogComponent, { centered: true, backdrop: 'static', size: 'lg' });
+    (ref.componentInstance as DiagnosisDialogComponent).setup(catalog, options.length ? 'update' : 'add', {
+      finding: { piece: finding.piece, condition: finding.condition, surfaces: finding.surfaces, diagnosis: finding.diagnosis },
+      existing: options,
+    });
+    ref.result.then((saved: Diagnosis) => {
+      if (this.pieceDiagnoses && this.selectedPiece === saved.piece) {
+        this.pieceDiagnoses = [...this.pieceDiagnoses.filter(entry => entry.id !== saved.id), saved];
+        this.refreshDiagnosisOptions();
+      }
+      this.catalogNotice = tr('DENTISTRY.DIAGNOSES.OK_CATALOGO');
+    }, () => undefined);
   }
 
   removeFinding(finding: Finding): void {

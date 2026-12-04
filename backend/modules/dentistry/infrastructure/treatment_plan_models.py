@@ -20,6 +20,8 @@ class TreatmentPlanModel(models.Model):
     proforma_number = models.CharField(max_length=20, blank=True, default='')
     cancellation_reason = models.CharField(max_length=500, blank=True, default='')
     created_by = models.BigIntegerField(null=True, blank=True)
+    # Claves de hallazgo cuya sugerencia el odontólogo quitó a mano (la sincronización no las vuelve a proponer).
+    dismissed_finding_keys = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -47,6 +49,11 @@ class TreatmentPlanItemModel(models.Model):
     planned_sessions = models.PositiveSmallIntegerField(default=1)
     observations = models.CharField(max_length=500, blank=True, default='')
     proforma_line_lineage_id = models.UUIDField(null=True, blank=True)
+    # Hallazgo de la evaluación de referencia del que nace el ítem (clave natural: sobrevive a las enmiendas).
+    finding_id = models.UUIDField(null=True, blank=True)
+    finding_key = models.CharField(max_length=40, blank=True, default='')
+    source = models.CharField(max_length=10, default='manual')
+    adjusted = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'dentistry_treatment_plan_item'
@@ -57,6 +64,8 @@ class TreatmentPlanItemModel(models.Model):
                                    name='treatment_item_sessions_range'),
             models.CheckConstraint(condition=models.Q(phase__gte=1, phase__lte=20), name='treatment_item_phase_range'),
             models.UniqueConstraint(fields=['plan', 'lineage_id'], name='treatment_item_lineage_unique'),
+            models.UniqueConstraint(fields=['plan', 'finding_key'], condition=models.Q(source='suggested'),
+                                    name='treatment_item_suggested_finding_unique'),
         ]
 
 

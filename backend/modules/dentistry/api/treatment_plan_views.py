@@ -15,6 +15,7 @@ from modules.dentistry.domain.treatment_plan import (
     TreatmentPlanValidationError,
 )
 from modules.dentistry.infrastructure.adapters import CustomersAdapter, PatientGate, ProfessionalLookup, ServiceLookup
+from modules.dentistry.infrastructure.diagnosis_repository import DjangoDiagnosisRepository
 from modules.dentistry.infrastructure.encounter_repository import DjangoEncounterRepository
 from modules.dentistry.infrastructure.repository import DjangoPatientRepository
 from modules.dentistry.infrastructure.treatment_plan_repository import DjangoTreatmentPlanRepository, to_domain
@@ -33,6 +34,8 @@ class ItemInputSerializer(serializers.Serializer):
     phase = serializers.IntegerField(required=False, default=1)
     planned_sessions = serializers.IntegerField(required=False, default=1)
     observations = serializers.CharField(required=False, allow_blank=True, default='', max_length=MAX_OBSERVATIONS)
+    finding_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    source = serializers.ChoiceField(choices=('manual', 'suggested'), required=False, default='manual')
 
 
 class PlanInputSerializer(serializers.Serializer):
@@ -47,8 +50,15 @@ class PlanInputSerializer(serializers.Serializer):
         data = self.validated_data
         items = [ItemInput(quantity=i['quantity'], id=i.get('id'), service_id=i.get('service_id'), piece=i['piece'],
                            surfaces=tuple(i['surfaces']), phase=i['phase'], planned_sessions=i['planned_sessions'],
-                           observations=i['observations']) for i in data['items']]
+                           observations=i['observations'], finding_id=i['finding_id'], source=i['source'])
+                 for i in data['items']]
         return PlanInput(data['date'], data['professional_id'], data['evaluation_id'], data['notes'], items)
+
+
+class SyncSerializer(serializers.Serializer):
+    evaluation_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    resolutions = serializers.DictField(child=serializers.ChoiceField(choices=('keep', 'remove')), required=False,
+                                        default=dict)
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -66,7 +76,7 @@ def _service(request) -> TreatmentPlanService:
     return TreatmentPlanService(
         DjangoTreatmentPlanRepository(company_id), ServiceLookup(company_id), patients, ProfessionalLookup(company_id),
         proforma_service(request), DjangoEncounterRepository(company_id), user_id=request.user.pk,
-        user_name=_user_name(request.user))
+        user_name=_user_name(request.user), diagnoses=DjangoDiagnosisRepository(company_id))
 
 
 def _run(callback):
@@ -191,3 +201,38 @@ class EncounterSessionView(PlanView):
         return Response({'id': str(row.id), 'encounter_id': str(row.encounter_id),
                          'item_lineage_id': str(row.lineage_id), 'performed_on': row.performed_on.isoformat(),
                          'notes': row.notes, 'created': created}, status=201 if created else 200)
+
+
+class PatientSuggestionsView(PlanView):
+    """Sugerencias de ítems desde una evaluación confirmada (solo lectura; el backend revalida al guardar)."""
+
+    def get(self, request, customer_id):
+        service = _service(request)
+        try:
+            evaluation_id = serializers.UUIDField().to_internal_value(request.query_params.get('evaluation_id', ''))
+        except serializers.ValidationError as exc:
+            raise ValidationError({'evaluation_id': ['Evaluación inválida.']}) from exc
+        _run(lambda: DjangoPatientRepository(company_id_from(request)).get(customer_id))  # 404 si es ajeno
+        return Response(_run(lambda: service.suggestions(customer_id, evaluation_id)))
+
+
+class PlanSyncView(PlanView):
+    """Revisión y aplicación de los cambios del odontograma sobre un plan en borrador."""
+
+    def get(self, request, plan_id):
+        service = _service(request)
+        raw = request.query_params.get('evaluation_id')
+        try:
+            evaluation_id = serializers.UUIDField().to_internal_value(raw) if raw else None
+        except serializers.ValidationError as exc:
+            raise ValidationError({'evaluation_id': ['Evaluación inválida.']}) from exc
+        return Response(_run(lambda: service.sync_preview(plan_id, evaluation_id)))
+
+    def post(self, request, plan_id):
+        body = SyncSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        service = _service(request)
+        resolutions = {serializers.UUIDField().to_internal_value(k): v
+                       for k, v in body.validated_data['resolutions'].items()}
+        plan = _run(lambda: service.sync_apply(plan_id, body.validated_data['evaluation_id'], resolutions))
+        return Response(service.detail(plan))

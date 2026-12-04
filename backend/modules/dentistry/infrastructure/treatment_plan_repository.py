@@ -4,7 +4,8 @@ from django.db import transaction
 from django.db.models import OuterRef, Subquery
 
 from modules.dentistry.domain.treatment_plan import DRAFT, TreatmentItem, TreatmentPlan
-from modules.dentistry.infrastructure.evaluation_models import EvaluationModel
+from modules.dentistry.domain.service_defaults import FindingRef, clean_surfaces
+from modules.dentistry.infrastructure.evaluation_models import EvaluationFindingModel, EvaluationModel
 from modules.dentistry.infrastructure.treatment_plan_models import (
     TreatmentItemClosureModel, TreatmentPlanCounterModel, TreatmentPlanItemModel, TreatmentPlanModel,
     TreatmentSessionModel,
@@ -13,11 +14,12 @@ from modules.dentistry.infrastructure.treatment_plan_models import (
 
 def to_domain(row: TreatmentPlanModel) -> TreatmentPlan:
     items = [TreatmentItem(i.id, i.lineage_id, i.service_id, i.description, i.unit_price, i.quantity, i.piece,
-                           i.surfaces, i.phase, i.planned_sessions, i.observations, i.proforma_line_lineage_id)
+                           i.surfaces, i.phase, i.planned_sessions, i.observations, i.proforma_line_lineage_id,
+                           i.finding_id, i.finding_key, i.source, i.adjusted)
              for i in row.items.all()]
     return TreatmentPlan(row.id, row.number, row.version, row.status, row.customer_id, row.patient_name, row.date,
                          row.professional_id, row.evaluation_id, row.notes, items, row.proforma_number,
-                         row.cancellation_reason, row.created_by)
+                         row.cancellation_reason, row.created_by, tuple(row.dismissed_finding_keys or ()))
 
 
 class DjangoTreatmentPlanRepository:
@@ -79,7 +81,8 @@ class DjangoTreatmentPlanRepository:
                           'customer_id': plan.customer_id, 'patient_name': plan.patient_name, 'date': plan.date,
                           'professional_id': plan.professional_id, 'evaluation_id': plan.evaluation_id,
                           'notes': plan.notes, 'proforma_number': plan.proforma_number,
-                          'cancellation_reason': plan.cancellation_reason, 'created_by': plan.created_by})
+                          'cancellation_reason': plan.cancellation_reason, 'created_by': plan.created_by,
+                          'dismissed_finding_keys': list(plan.dismissed_finding_keys)})
             if plan.status == DRAFT:  # solo un borrador pierde ítems
                 TreatmentPlanItemModel.objects.filter(plan_id=plan.id).exclude(
                     pk__in=[i.id for i in plan.items]).delete()
@@ -91,12 +94,50 @@ class DjangoTreatmentPlanRepository:
                               'quantity': item.quantity, 'piece': item.piece, 'surfaces': item.surfaces,
                               'phase': item.phase, 'planned_sessions': item.planned_sessions,
                               'observations': item.observations,
-                              'proforma_line_lineage_id': item.proforma_line_lineage_id})
+                              'proforma_line_lineage_id': item.proforma_line_lineage_id,
+                              'finding_id': item.finding_id, 'finding_key': item.finding_key,
+                              'source': item.source, 'adjusted': item.adjusted})
 
     # --- evaluación de referencia -------------------------------------------------------------------------
     def evaluation_usable(self, customer_id: UUID, evaluation_id: UUID) -> bool:
         return EvaluationModel.objects.filter(company_id=self.company_id, customer_id=customer_id,
                                               pk=evaluation_id, status='confirmed').exists()
+
+    def findings_of(self, evaluation_id: UUID) -> list[FindingRef]:
+        rows = EvaluationFindingModel.objects.filter(
+            evaluation_id=evaluation_id, evaluation__company_id=self.company_id).order_by('position')
+        return [FindingRef(r.id, r.piece, r.condition, clean_surfaces(r.surfaces), r.diagnosis) for r in rows]
+
+    def findings_by_ids(self, ids) -> dict[UUID, FindingRef]:
+        rows = EvaluationFindingModel.objects.filter(pk__in=list(ids), evaluation__company_id=self.company_id)
+        return {r.id: FindingRef(r.id, r.piece, r.condition, clean_surfaces(r.surfaces), r.diagnosis) for r in rows}
+
+    def evaluation_head(self, reference_id: UUID) -> tuple[UUID, int] | None:
+        """Última evaluación confirmada de la cadena de enmiendas que empieza en la de referencia."""
+        current = EvaluationModel.objects.filter(company_id=self.company_id, pk=reference_id).first()
+        while current is not None:
+            newer = EvaluationModel.objects.filter(company_id=self.company_id, amends_id=current.pk,
+                                                   status='confirmed').first()
+            if newer is None:
+                return current.pk, current.sequence
+            current = newer
+        return None
+
+    def evaluation_in_chain(self, reference_id: UUID, candidate_id: UUID) -> bool:
+        """La candidata es la de referencia o una enmienda posterior suya."""
+        seen = set()
+        current = EvaluationModel.objects.filter(company_id=self.company_id, pk=candidate_id).first()
+        while current is not None and current.pk not in seen:
+            if current.pk == reference_id:
+                return True
+            seen.add(current.pk)
+            current = (EvaluationModel.objects.filter(company_id=self.company_id, pk=current.amends_id).first()
+                       if current.amends_id else None)
+        return False
+
+    def evaluation_sequence(self, evaluation_id: UUID) -> int | None:
+        return EvaluationModel.objects.filter(company_id=self.company_id, pk=evaluation_id).values_list(
+            'sequence', flat=True).first()
 
     # --- sesiones y cierres (por linaje) ------------------------------------------------------------------
     def sessions(self, lineage_ids):

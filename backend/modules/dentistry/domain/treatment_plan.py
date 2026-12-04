@@ -9,6 +9,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from modules.dentistry.domain.odontogram_catalog import PERMANENT_TEETH, TEMPORARY_TEETH, SURFACE_ORDER, valid_surfaces
+from modules.dentistry.domain.service_defaults import KEEP, REMOVE, SOURCE_MANUAL, SOURCE_SUGGESTED
 
 DRAFT, CONFIRMED, SUPERSEDED, CANCELLED = 'draft', 'confirmed', 'superseded', 'cancelled'
 STATUSES = (DRAFT, CONFIRMED, SUPERSEDED, CANCELLED)
@@ -102,6 +103,11 @@ class TreatmentItem:
     planned_sessions: int = 1
     observations: str = ''
     proforma_line_lineage_id: UUID | None = None
+    # PB-ODO-003 parte 2: vínculo con el hallazgo de la evaluación de referencia
+    finding_id: UUID | None = None
+    finding_key: str = ''
+    source: str = SOURCE_MANUAL
+    adjusted: bool = False
 
     @property
     def inherited(self) -> bool:
@@ -146,6 +152,7 @@ class TreatmentPlan:
     proforma_number: str = ''
     cancellation_reason: str = ''
     created_by: int | None = None
+    dismissed_finding_keys: tuple[str, ...] = ()
 
     @classmethod
     def create(cls, *, number: str, customer_id: UUID, patient_name: str, date: date, professional_id: UUID,
@@ -173,6 +180,11 @@ class TreatmentPlan:
                 errors['items'] = per_item
         if errors:
             raise TreatmentPlanValidationError(errors)
+        suggested_keys = [i.finding_key for i in items if i.source == SOURCE_SUGGESTED and i.finding_key]
+        if len(set(suggested_keys)) != len(suggested_keys):
+            raise TreatmentPlanValidationError({'items': [
+                {'finding_id': ['Ya existe un ítem sugerido para este hallazgo.']} if i.source == SOURCE_SUGGESTED
+                and suggested_keys.count(i.finding_key) > 1 else {} for i in items]})
         inherited = {item.id: item for item in self.items if item.inherited}
         kept = {item.id: item for item in items}
         for item_id, original in inherited.items():  # los ítems heredados no se editan ni se quitan
@@ -180,15 +192,30 @@ class TreatmentPlan:
             if current is None or current.content() != original.content():
                 raise TreatmentPlanStateError(
                     'Un ítem heredado de la versión anterior no se puede editar ni quitar.', 'item_inherited')
+        self._remember_dismissed(items)
         self.patient_name, self.date, self.professional_id = patient_name, date, professional_id
         self.evaluation_id, self.notes = evaluation_id, notes
         self.items = items
 
+    def _remember_dismissed(self, new_items) -> None:
+        """Quitar una sugerencia a mano la descarta: la sincronización no vuelve a proponerla."""
+        kept_ids = {i.id for i in new_items}
+        present = {i.finding_key for i in new_items if i.finding_key}
+        dismissed = set(self.dismissed_finding_keys) - present
+        dismissed |= {i.finding_key for i in self.items if i.id not in kept_ids and not i.inherited
+                      and i.source == SOURCE_SUGGESTED and i.finding_key}
+        self.dismissed_finding_keys = tuple(sorted(dismissed))
+
     def confirm(self) -> None:
         if self.status != DRAFT:
             raise TreatmentPlanStateError('Solo se puede confirmar un plan en borrador.', 'plan_not_draft')
+        errors: dict = {}
         if not self.items:
-            raise TreatmentPlanValidationError({'items': ['Agrega al menos un ítem para confirmar el plan.']})
+            errors['items'] = ['Agrega al menos un ítem para confirmar el plan.']
+        if self.evaluation_id is None:
+            errors['evaluation_id'] = ['Elige la evaluación de referencia para confirmar el plan.']
+        if errors:
+            raise TreatmentPlanValidationError(errors)
         self.status = CONFIRMED
 
     def supersede(self) -> None:
@@ -209,7 +236,7 @@ class TreatmentPlan:
         copied = [replace(item, id=uuid4()) for item in self.items]
         return TreatmentPlan(uuid4(), self.number, self.version + 1, DRAFT, self.customer_id, self.patient_name,
                              self.date, self.professional_id, self.evaluation_id, self.notes, copied,
-                             self.proforma_number, '', self.created_by)
+                             self.proforma_number, '', self.created_by, self.dismissed_finding_keys)
 
     def link_items(self, links: dict[UUID, UUID], proforma_number: str) -> None:
         """Vincula ítems (por id) con el linaje de su línea de proforma. Solo en un plan confirmado."""
@@ -218,3 +245,24 @@ class TreatmentPlan:
         self.proforma_number = proforma_number
         self.items = [replace(item, proforma_line_lineage_id=links[item.id]) if item.id in links else item
                       for item in self.items]
+
+    def apply_sync(self, *, evaluation_id: UUID, add, remove_ids, resolutions: dict) -> None:
+        """Aplica una sincronización con la evaluación (solo borrador; nunca toca ítems heredados).
+
+        `add`: ítems nuevos; `remove_ids`: ítems sugeridos no ajustados cuyo hallazgo desapareció;
+        `resolutions`: `{item_id: keep|remove}` para los ajustados. `keep` los vuelve manuales (ya no se sincronizan).
+        """
+        if self.status != DRAFT:
+            raise TreatmentPlanStateError('Solo se puede sincronizar un plan en borrador.', 'plan_not_draft')
+        removing = set(remove_ids) | {i for i, decision in resolutions.items() if decision == REMOVE}
+        items = []
+        for item in self.items:
+            if item.id in removing and not item.inherited:
+                continue
+            if resolutions.get(item.id) == KEEP and not item.inherited:
+                item = replace(item, source=SOURCE_MANUAL)
+            items.append(item)
+        items.extend(add)
+        if len(items) > MAX_ITEMS:
+            raise TreatmentPlanValidationError({'items': [f'Máximo {MAX_ITEMS} ítems.']})
+        self.items, self.evaluation_id = items, evaluation_id

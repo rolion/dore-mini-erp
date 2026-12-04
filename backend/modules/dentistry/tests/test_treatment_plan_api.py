@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 from modules.accounts.testing import make_admin
 from modules.customers.infrastructure.django.models import CustomerModel
 from modules.dentistry.infrastructure.encounter_models import EncounterModel
+from modules.dentistry.infrastructure.evaluation_models import EvaluationModel
 from modules.dentistry.infrastructure.models import PatientModel
 from modules.dentistry.infrastructure.proforma_models import DentalProformaLineModel, DentalProformaModel
 from modules.dentistry.infrastructure.treatment_plan_models import TreatmentSessionModel
@@ -42,6 +43,9 @@ class TreatmentPlanApiTests(TransactionTestCase):
                                                 duration_minutes=60)
         self.consulta = ServiceModel.objects.create(company_id=company, name='Control', base_price=Decimal('30.00'),
                                                     duration_minutes=15)
+        self.evaluation = EvaluationModel.objects.create(
+            company_id=company, customer_id=self.customer.pk, sequence=1, status='confirmed', dentition='permanent',
+            clinical_date='2026-12-01', created_by=1, created_by_name='x')
         self.url = f'{ROOT}patients/{self.customer.pk}/treatment-plans/'
 
     # --- ayudas ----------------------------------------------------------------------------------------------
@@ -49,7 +53,8 @@ class TreatmentPlanApiTests(TransactionTestCase):
         items = items if items is not None else [
             {'service_id': str(self.resina.pk), 'quantity': '1', 'piece': 16, 'surfaces': ['O', 'D'], 'phase': 1},
             {'service_id': str(self.endo.pk), 'quantity': '1', 'piece': 26, 'phase': 2, 'planned_sessions': 3}]
-        return {'date': '2026-12-01', 'professional_id': str(self.doctor.pk), 'items': items, **extra}
+        return {'date': '2026-12-01', 'professional_id': str(self.doctor.pk), 'items': items,
+                'evaluation_id': str(self.evaluation.pk), **extra}
 
     def create(self, **kwargs):
         return self.client.post(self.url, self.body(**kwargs), format='json')

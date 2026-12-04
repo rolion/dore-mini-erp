@@ -5,14 +5,27 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { Subject, of, throwError } from 'rxjs';
 import { PersonnelApiService } from '../../personnel/services/personnel-api.service';
+import { ServicesApiService } from '../../services/services/services-api.service';
+import { Diagnosis } from '../models/diagnosis';
 import { Evaluation } from '../models/odontogram';
 import { DentistryApiService } from '../services/dentistry-api.service';
+import { DiagnosesApiService } from '../services/diagnoses-api.service';
 import { OdontogramApiService } from '../services/odontogram-api.service';
 import { makeCatalog, makeEvaluation } from '../testing/odontogram-fixtures';
 import { makePatient } from '../testing/patient-fixtures';
 import { OdontogramComponent } from './odontogram.component';
 
 const page = (results: Evaluation[]) => ({ count: results.length, next: null, previous: null, results });
+const dx = (diagnosis: string, extra: Partial<Diagnosis> = {}): Diagnosis =>
+  ({ id: `dx-${diagnosis}`, piece: 16, condition: 'caries', surfaces: ['O'], diagnosis, service: null, ...extra });
+let pieceEntries: Diagnosis[] = [];
+let diagnoses: jasmine.SpyObj<DiagnosesApiService>;
+function diagnosisProviders() {
+  diagnoses = jasmine.createSpyObj<DiagnosesApiService>('diagnoses', ['forPiece', 'create', 'update']);
+  diagnoses.forPiece.and.callFake(() => of({ count: pieceEntries.length, next: null, previous: null, results: pieceEntries }));
+  const services = { list: () => of({ count: 0, next: null, previous: null, results: [] }) };
+  return [{ provide: DiagnosesApiService, useValue: diagnoses }, { provide: ServicesApiService, useValue: services }];
+}
 
 describe('OdontogramComponent', () => {
   let fixture: ComponentFixture<OdontogramComponent>;
@@ -36,13 +49,14 @@ describe('OdontogramComponent', () => {
     const personnel = jasmine.createSpyObj<PersonnelApiService>('personnel', ['list']);
     personnel.list.and.returnValue(of({ count: 1, next: null, previous: null, results: [
       { id: 'p-1', name: 'Dra. Rojas', active: true, created_by: 1, updated_by: 1, created_at: '', updated_at: '' }] }));
-    await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]),
+    await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]), ...diagnosisProviders(),
       { provide: OdontogramApiService, useValue: api }, { provide: DentistryApiService, useValue: patients },
       { provide: PersonnelApiService, useValue: personnel },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c-1' }), queryParamMap: convertToParamMap({}) } } },
     ] }).compileComponents();
     fixture = TestBed.createComponent(OdontogramComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
   }
+  beforeEach(() => { pieceEntries = []; });
   afterEach(() => TestBed.inject(NgbModal).dismissAll());
 
   it('shows the loading state, then the empty state with the initial-evaluation action (AC-11)', async () => {
@@ -51,7 +65,7 @@ describe('OdontogramComponent', () => {
     api.catalog.and.returnValue(pending); api.list.and.returnValue(of(page([])));
     const patients = jasmine.createSpyObj<DentistryApiService>('patients', ['get']); patients.get.and.returnValue(of(makePatient()));
     const personnel = jasmine.createSpyObj<PersonnelApiService>('personnel', ['list']); personnel.list.and.returnValue(of({ count: 0, next: null, previous: null, results: [] }));
-    await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]),
+    await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]), ...diagnosisProviders(),
       { provide: OdontogramApiService, useValue: api }, { provide: DentistryApiService, useValue: patients }, { provide: PersonnelApiService, useValue: personnel },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c-1' }), queryParamMap: convertToParamMap({}) } } }] }).compileComponents();
     fixture = TestBed.createComponent(OdontogramComponent); fixture.detectChanges();
@@ -66,7 +80,7 @@ describe('OdontogramComponent', () => {
     api.catalog.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 }))); api.list.and.returnValue(of(page([])));
     const patients = jasmine.createSpyObj<DentistryApiService>('patients', ['get']); patients.get.and.returnValue(of(makePatient()));
     const personnel = jasmine.createSpyObj<PersonnelApiService>('personnel', ['list']); personnel.list.and.returnValue(of({ count: 0, next: null, previous: null, results: [] }));
-    await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]),
+    await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]), ...diagnosisProviders(),
       { provide: OdontogramApiService, useValue: api }, { provide: DentistryApiService, useValue: patients }, { provide: PersonnelApiService, useValue: personnel },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c-1' }), queryParamMap: convertToParamMap({}) } } }] }).compileComponents();
     fixture = TestBed.createComponent(OdontogramComponent); fixture.detectChanges();
@@ -320,5 +334,57 @@ describe('OdontogramComponent', () => {
     const nav = root().querySelector('nav ol.breadcrumb') as HTMLElement;
     expect(nav.querySelector('li.active')?.getAttribute('aria-current')).toBe('page');
     expect(Array.from(nav.querySelectorAll('a')).map(a => a.getAttribute('href'))).toEqual(['/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/patients/c-1']);
+  });
+  describe('diagnosis catalog (PB-ODO-003 v2)', () => {
+    const submit = () => { (root().querySelector('[data-testid="finding-form"]') as HTMLFormElement).dispatchEvent(new Event('submit')); fixture.detectChanges(); };
+    const caries16O = () => { tooth(16).click(); fixture.detectChanges(); type('odo-condition', 'caries'); root().querySelector<HTMLInputElement>('#odo-surface-O')?.click(); fixture.detectChanges(); };
+    const options = () => Array.from(root().querySelectorAll('#odo-diagnosis-options option')).map(o => (o as HTMLOptionElement).value);
+
+    it('preloads the only diagnosis for piece, condition and surfaces, and lists several without choosing (UI-08, AC-13)', async () => {
+      pieceEntries = [dx('Caries oclusal'), dx('Caries mesial', { surfaces: ['M'] })];
+      await setup([makeEvaluation()]);
+      caries16O();
+      expect(diagnoses.forPiece).toHaveBeenCalledWith(16);
+      expect(field('odo-diagnosis').value).toBe('Caries oclusal');
+      root().querySelector<HTMLInputElement>('#odo-surface-M')?.click(); fixture.detectChanges();
+      expect(options()).toEqual([]);
+      expect(field('odo-diagnosis').value).toBe('');  // la precarga anterior se retira: ya no corresponde
+      pieceEntries = [dx('Caries oclusal'), dx('Caries de fosas')];
+      tooth(16).click(); fixture.detectChanges(); type('odo-condition', 'caries'); root().querySelector<HTMLInputElement>('#odo-surface-O')?.click(); fixture.detectChanges();
+      expect(options()).toEqual(['Caries oclusal', 'Caries de fosas']);
+      expect(field('odo-diagnosis').value).toBe('');
+      const choice = Array.from(root().querySelectorAll<HTMLButtonElement>('[aria-pressed]')).find(b => b.textContent?.trim() === 'Caries de fosas')!;
+      choice.click(); fixture.detectChanges();
+      expect(field('odo-diagnosis').value).toBe('Caries de fosas');  // las opciones están a la vista y un clic la elige
+      expect(choice.getAttribute('aria-pressed')).toBe('true');
+      type('odo-diagnosis', 'Mi texto');
+      root().querySelector<HTMLInputElement>('#odo-surface-O')?.click(); fixture.detectChanges();
+      expect(field('odo-diagnosis').value).toBe('Mi texto');  // lo escrito no se pisa
+    });
+
+    it('adds the finding and offers to register an unknown diagnosis (AC-14)', async () => {
+      await setup([makeEvaluation()]);
+      caries16O(); type('odo-diagnosis', 'Caries profunda'); submit();
+      expect(root().querySelector('[data-testid="piece-panel"]')?.textContent).toContain('Caries');
+      expect(component().findings.map(f => f.diagnosis)).toContain('Caries profunda');
+      expect(document.body.textContent).toContain('Diagnóstico no registrado');
+      body('[data-testid="dx-prompt-yes"]')?.click(); fixture.detectChanges(); await fixture.whenStable();
+      expect(document.body.textContent).toContain('Agregar diagnóstico al catálogo');
+      expect(document.querySelector<HTMLInputElement>('#dx-text')?.value).toBe('Caries profunda');
+    });
+
+    it('asks to update the table when the piece already has other diagnoses, and stays quiet on a match (AC-15)', async () => {
+      pieceEntries = [dx('Caries oclusal')];
+      await setup([makeEvaluation()]);
+      caries16O(); submit();  // diagnóstico precargado: coincide con el catálogo
+      expect(component().findings.map(f => f.diagnosis)).toContain('Caries oclusal');
+      expect(document.querySelector('.modal')).toBeNull();
+      pieceEntries = [dx('Caries oclusal', { piece: 17 })];
+      tooth(17).click(); fixture.detectChanges(); type('odo-condition', 'caries'); root().querySelector<HTMLInputElement>('#odo-surface-O')?.click(); fixture.detectChanges();
+      type('odo-diagnosis', 'Caries con cavidad'); submit();
+      expect(document.body.textContent).toContain('¿Actualizar la tabla de diagnósticos?');
+      body('[data-testid="dx-prompt-yes"]')?.click(); fixture.detectChanges(); await fixture.whenStable();
+      expect(document.body.textContent).toContain('Reemplazar a «Caries oclusal»');
+    });
   });
 });

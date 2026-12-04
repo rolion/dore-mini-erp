@@ -1,4 +1,5 @@
 import { tr } from '../../../core/i18n/translate';
+import { conditionName } from '../services/odontogram-utils';
 
 export type PlanStatus = 'draft' | 'confirmed' | 'superseded' | 'cancelled';
 export type ClinicalStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
@@ -6,6 +7,9 @@ export type AcceptanceState = 'accepted' | 'pending' | 'rejected';
 export type AcceptanceReason = 'no_proforma' | 'line_missing' | 'proforma_not_presented' | 'pending' | 'rejected';
 export type PlanAction = 'edit' | 'confirm' | 'cancel' | 'revision' | 'generate-proforma';
 export type ItemAction = 'complete' | 'cancel';
+export type ItemSource = 'manual' | 'suggested';
+export type UnplannedReason = 'no_diagnosis_service' | 'state_only';
+export type SyncDecision = 'keep' | 'remove';
 
 export const PLAN_STATUSES: PlanStatus[] = ['draft', 'confirmed', 'superseded', 'cancelled'];
 export const NOTES_MAX = 2000;
@@ -70,6 +74,12 @@ export interface Acceptance {
   proforma_id: string | null;
 }
 
+export interface ItemFinding {
+  id: string | null;
+  key: string;
+  condition: string;
+}
+
 export interface PlanSession {
   id: string;
   encounter_id: string;
@@ -100,6 +110,10 @@ export interface PlanItem {
   sessions: PlanSession[];
   payment: { collected: boolean };
   allowed_actions: ItemAction[];
+  /** PB-ODO-003 parte 2: origen del ítem y vínculo con el hallazgo de la evaluación de referencia. */
+  source: ItemSource;
+  adjusted: boolean;
+  finding: ItemFinding | null;
 }
 
 export interface PlanSummary {
@@ -126,6 +140,9 @@ export interface TreatmentPlan {
   date: string;
   professional: { id: string; name: string } | null;
   evaluation_id: string | null;
+  evaluation_sequence: number | null;
+  /** Evaluación confirmada más reciente de la cadena de la de referencia (solo en borradores). */
+  latest_evaluation: { id: string; sequence: number } | null;
   notes: string;
   cancellation_reason: string;
   proforma: { number: string; id: string | null; status: string | null } | null;
@@ -143,6 +160,8 @@ export interface PlanItemInput {
   phase: number;
   planned_sessions: number;
   observations: string;
+  finding_id?: string;
+  source?: ItemSource;
 }
 
 export interface PlanInput {
@@ -181,6 +200,60 @@ export interface PlanFailure {
   proformaId: string | null;
   fields: Record<string, string>;
   items: Record<string, string>[];
+}
+
+export interface SuggestedItem {
+  finding_id: string;
+  finding_key: string;
+  piece: number;
+  surfaces: string[];
+  condition: string;
+  service: { id: string; name: string };
+  unit_price: string;
+}
+
+export interface UnplannedFinding {
+  finding_id: string;
+  finding_key: string;
+  piece: number;
+  surfaces: string[];
+  condition: string;
+  reason: UnplannedReason;
+}
+
+export interface Suggestions {
+  evaluation: { id: string; sequence: number | null };
+  items: SuggestedItem[];
+  without_service: UnplannedFinding[];
+}
+
+export interface SyncItemBrief {
+  item_id: string;
+  description: string;
+  piece_label: string;
+}
+
+export interface SyncPreview {
+  changed: boolean;
+  evaluation: { id: string; sequence: number | null };
+  reference: { id: string; sequence: number | null } | null;
+  add: SuggestedItem[];
+  remove: SyncItemBrief[];
+  review: (SyncItemBrief & { reason: string })[];
+  without_service: UnplannedFinding[];
+}
+
+export function conditionLabel(code: string): string {
+  return conditionName(null, code);
+}
+
+export function unplannedLabel(reason: UnplannedReason): string {
+  return tr(`DENTISTRY.PLANS.SIN_SERVICIO_${reason.toUpperCase()}`);
+}
+
+/** Pieza y superficies de un hallazgo como texto corto (`16-OD`). */
+export function findingLabel(piece: number, surfaces: string[]): string {
+  return surfaces.length ? `${piece}-${surfaces.join('')}` : String(piece);
 }
 
 /** Agrupa los ítems por fase (orden ascendente) conservando el orden de captura dentro de cada fase. */

@@ -1,0 +1,151 @@
+<section class="main-content">
+  <ul class="breadcrumb breadcrumb-style">
+    <li class="breadcrumb-item"><h5 class="page-title">{{ 'DENTISTRY.DIAGNOSES.TITULO' | translate }}</h5></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dashboard/main" [attr.aria-label]="'DENTISTRY.PLANS.IR_INICIO' | translate"><i class="fas fa-home"></i></a></li>
+    <li class="breadcrumb-item">{{ 'DENTISTRY.PLANS.ODONTOLOGIA' | translate }}</li>
+    <li class="breadcrumb-item active">{{ 'DENTISTRY.DIAGNOSES.TITULO' | translate }}</li>
+  </ul>
+  <div class="section-body">
+    <div class="card">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="mb-0"><strong>{{ 'DENTISTRY.DIAGNOSES.TITULO' | translate }}</strong></h2>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary" [disabled]="!catalog" (click)="openImport(importDialog)">{{ 'DENTISTRY.DIAGNOSES.IMPORTAR' | translate }}</button>
+          <button type="button" class="btn btn-primary" [disabled]="!catalog" (click)="openDialog()">{{ 'DENTISTRY.DIAGNOSES.NUEVO' | translate }}</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <p class="text-muted"><small>{{ 'DENTISTRY.DIAGNOSES.AYUDA' | translate }}</small></p>
+        @if (success) { <p class="alert alert-success bg-success-subtle text-success-emphasis border-success-subtle" role="status">{{ success }}</p> }
+        @if (loading) { <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.DIAGNOSES.CARGANDO' | translate }}</p> }
+        @if (error) {
+          <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle" role="alert">{{ error }}
+            <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="search(page)">{{ 'DENTISTRY.PLANS.REINTENTAR' | translate }}</button></p>
+        }
+        <form [formGroup]="filters" (ngSubmit)="search()" class="row g-2 mb-3">
+          <div class="col-md-2"><label for="dx-f-piece">{{ 'DENTISTRY.DIAGNOSES.PIEZA' | translate }}</label>
+            <select id="dx-f-piece" class="form-select" formControlName="piece">
+              <option value="">{{ 'DENTISTRY.PLANS.TODOS' | translate }}</option>
+              @for (tooth of teeth; track tooth) { <option [value]="tooth">{{ tooth }}</option> }
+            </select></div>
+          <div class="col-md-3"><label for="dx-f-condition">{{ 'DENTISTRY.DIAGNOSES.HALLAZGO' | translate }}</label>
+            <select id="dx-f-condition" class="form-select" formControlName="condition">
+              <option value="">{{ 'DENTISTRY.PLANS.TODOS' | translate }}</option>
+              @for (condition of conditions; track condition.code) { <option [value]="condition.code">{{ conditionLabel(condition.code) }}</option> }
+            </select></div>
+          <div class="col-md-4"><label for="dx-f-q">{{ 'DENTISTRY.PLANS.BUSCAR' | translate }}</label>
+            <input id="dx-f-q" type="search" class="form-control" formControlName="q" [attr.placeholder]="'DENTISTRY.DIAGNOSES.BUSCAR_PH' | translate"></div>
+          <div class="col-md-3 d-flex gap-2 align-items-end">
+            <button class="btn btn-primary" type="submit" [disabled]="loading">{{ 'DENTISTRY.PLANS.FILTRAR' | translate }}</button>
+            <button class="btn btn-light" type="button" (click)="clear()" [disabled]="loading">{{ 'DENTISTRY.PLANS.LIMPIAR' | translate }}</button>
+          </div>
+        </form>
+
+        @if (!loading && !error && !rows.length) {
+          <p>{{ (hasFilters ? 'DENTISTRY.PLANS.SIN_RESULTADOS' : 'DENTISTRY.DIAGNOSES.VACIO') | translate }}</p>
+        }
+        @if (rows.length) {
+          <table class="table table-striped align-middle inventory-table">
+            <thead><tr>
+              <th>{{ 'DENTISTRY.DIAGNOSES.PIEZA' | translate }}</th><th>{{ 'DENTISTRY.DIAGNOSES.HALLAZGO' | translate }}</th>
+              <th>{{ 'DENTISTRY.DIAGNOSES.SUPERFICIES' | translate }}</th><th>{{ 'DENTISTRY.DIAGNOSES.DIAGNOSTICO' | translate }}</th>
+              <th>{{ 'DENTISTRY.DIAGNOSES.SERVICIO' | translate }}</th><th>{{ 'DENTISTRY.PLANS.ACCIONES' | translate }}</th>
+            </tr></thead>
+            <tbody>
+              @for (row of rows; track row.id) {
+                <tr>
+                  <td [attr.data-label]="'DENTISTRY.DIAGNOSES.PIEZA' | translate"><strong>{{ row.piece }}</strong></td>
+                  <td [attr.data-label]="'DENTISTRY.DIAGNOSES.HALLAZGO' | translate"><span [class]="conditionBadge(row.condition)">{{ conditionLabel(row.condition) }}</span></td>
+                  <td [attr.data-label]="'DENTISTRY.DIAGNOSES.SUPERFICIES' | translate">{{ surfacesLabel(row.surfaces) }}</td>
+                  <td [attr.data-label]="'DENTISTRY.DIAGNOSES.DIAGNOSTICO' | translate">{{ row.diagnosis }}</td>
+                  <td [attr.data-label]="'DENTISTRY.DIAGNOSES.SERVICIO' | translate">
+                    @if (row.service) {
+                      {{ row.service.active ? row.service.name : ('DENTISTRY.PLANS.CFG_INACTIVO' | translate: { name: row.service.name }) }}
+                    } @else { <span class="text-muted">{{ 'DENTISTRY.DIAGNOSES.SIN_SERVICIO' | translate }}</span> }
+                  </td>
+                  <td [attr.data-label]="'DENTISTRY.PLANS.ACCIONES' | translate">
+                    <button type="button" class="btn btn-tbl-edit btn-tbl-update h-auto" [attr.aria-label]="'DENTISTRY.DIAGNOSES.EDITAR_ARIA' | translate: { text: row.diagnosis }"
+                      [disabled]="!catalog" (click)="openDialog(row)"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn-tbl-edit btn-tbl-toggle h-auto" [attr.aria-label]="'DENTISTRY.DIAGNOSES.ELIMINAR_ARIA' | translate: { text: row.diagnosis }"
+                      [disabled]="deleting === row.id" (click)="confirmDelete(deleteDialog, row)"><i class="far fa-trash-alt" aria-hidden="true"></i></button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">{{ 'DENTISTRY.PLANS.TOTAL' | translate: { count: count } }}</small>
+            <div class="d-flex gap-2 align-items-center">
+              <button class="btn btn-light" type="button" [disabled]="page <= 1 || loading" (click)="search(page - 1)">{{ 'DENTISTRY.PLANS.ANTERIOR' | translate }}</button>
+              <span>{{ 'DENTISTRY.PLANS.PAGINA' | translate: { page: page, pages: pages } }}</span>
+              <button class="btn btn-light" type="button" [disabled]="page >= pages || loading" (click)="search(page + 1)">{{ 'DENTISTRY.PLANS.SIGUIENTE' | translate }}</button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<ng-template #deleteDialog let-modal>
+  <div class="modal-header">
+    <h4 class="modal-title">{{ 'DENTISTRY.DIAGNOSES.ELIMINAR_TITULO' | translate }}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="'COMMON.CERRAR' | translate" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body"><p class="mb-0">{{ 'DENTISTRY.DIAGNOSES.ELIMINAR_TEXTO' | translate }}</p></div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" (click)="modal.dismiss()">{{ 'COMMON.CANCELAR' | translate }}</button>
+    <button type="button" class="btn btn-danger" (click)="modal.close()">{{ 'DENTISTRY.DIAGNOSES.ELIMINAR' | translate }}</button>
+  </div>
+</ng-template>
+
+<ng-template #importDialog let-modal>
+  <div class="modal-header">
+    <h4 class="modal-title">{{ 'DENTISTRY.DIAGNOSES.IMPORTAR' | translate }}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="'COMMON.CERRAR' | translate" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <p class="text-muted"><small>{{ 'DENTISTRY.DIAGNOSES.IMPORTAR_AYUDA' | translate }}</small></p>
+    <label for="dx-file" class="form-label">{{ 'DENTISTRY.DIAGNOSES.ARCHIVO' | translate }}</label>
+    <input #fileInput id="dx-file" type="file" class="form-control" accept=".csv,text/csv" [disabled]="importing"
+      (change)="fileChosen($any($event.target).files)">
+    @if (importError) { <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle mt-3 mb-0" role="alert">{{ importError }}</p> }
+    @if (importing) { <p class="mt-3 mb-0" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.DIAGNOSES.IMPORTANDO' | translate }}</p> }
+    @if (importResult; as result) {
+      <div class="alert alert-success bg-success-subtle text-success-emphasis border-success-subtle mt-3 mb-0" role="status">
+        <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_CREADOS' | translate: { n: result.created } }}</p>
+        <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_EXISTENTES' | translate: { n: result.existing } }}</p>
+        <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_OMITIDOS' | translate: { n: result.skipped.length } }}</p>
+        <p class="mb-0 small">{{ 'DENTISTRY.DIAGNOSES.RES_TERMINADA' | translate }}</p>
+      </div>
+      @if (result.services_created.length || result.specialties_created.length) {
+        <div class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle mt-2 mb-0" role="status">
+          @if (result.services_created.length) {
+            <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SERVICIOS_CREADOS' | translate }}</p>
+            <ul class="mb-0">@for (name of result.services_created; track name) { <li>{{ name }}</li> }</ul>
+          }
+          @if (result.specialties_created.length) {
+            <p class="mb-1" [class.mt-2]="result.services_created.length">{{ 'DENTISTRY.DIAGNOSES.RES_ESPECIALIDADES_CREADAS' | translate }}</p>
+            <ul class="mb-0">@for (name of result.specialties_created; track name) { <li>{{ name }}</li> }</ul>
+          }
+        </div>
+      }
+      @if (result.services_not_found.length) {
+        <div class="alert alert-warning bg-warning-subtle text-warning-emphasis border-warning-subtle mt-2 mb-0" role="alert">
+          <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SIN_SERVICIO' | translate }}</p>
+          <ul class="mb-0">@for (name of result.services_not_found; track name) { <li>{{ name }}</li> }</ul>
+        </div>
+      }
+      @if (result.skipped.length) {
+        <details class="mt-2">
+          <summary>{{ 'DENTISTRY.DIAGNOSES.RES_VER_OMITIDOS' | translate }}</summary>
+          <ul class="mb-0 small">@for (item of result.skipped; track item.row) { <li>{{ 'DENTISTRY.DIAGNOSES.RES_FILA' | translate: { row: item.row, reason: item.reason } }}</li> }</ul>
+        </details>
+      }
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" (click)="modal.dismiss()">{{ 'COMMON.CERRAR' | translate }}</button>
+    <button type="button" class="btn btn-primary" [disabled]="!importFile || importing" (click)="runImport(fileInput)">{{ 'DENTISTRY.DIAGNOSES.IMPORTAR_BOTON' | translate }}</button>
+  </div>
+</ng-template>

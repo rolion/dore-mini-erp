@@ -20,10 +20,11 @@ describe('Sidebar menu (routes.json)', () => {
       'reporting', 'catalog', 'customers', 'dentistry', 'sales', 'expenses', 'reporting',
     ]);
     expect(dentistry.submenu.map((item) => item.path)).toEqual([
-      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/appointments',
+      '/pocketbiz/dentistry/patients', '/pocketbiz/dentistry/treatment-plans', '/pocketbiz/dentistry/diagnoses',
+      '/pocketbiz/dentistry/appointments',
       '/pocketbiz/dentistry/reports/receivable', '/pocketbiz/dentistry/reports/paid',
     ]);
-    expect(dentistry.submenu.slice(3).every((item) => item.module === 'receivables')).toBeTrue();
+    expect(dentistry.submenu.slice(4).every((item) => item.module === 'receivables')).toBeTrue();
     expect(visibleRoutes(routes, new Set(['customers'])).some((route) => route.module === 'dentistry')).toBeFalse();
     expect(visibleRoutes(routes, new Set(['customers', 'dentistry'])).some((route) => route.module === 'dentistry')).toBeTrue();
     expect(agenda.module).toBe('agenda');
@@ -110,7 +111,7 @@ describe('Sidebar menu (routes.json)', () => {
 
   it('has a translation in en, es and pt for every menu title (AC-09)', () => {
     const titles = routes.flatMap((route) => [route.title, ...route.submenu.map((item) => item.title)]);
-    expect(titles.length).toBe(57);
+    expect(titles.length).toBe(58);
 
     for (const [lang, dictionary] of [['en', en], ['es', es], ['pt', pt]] as const) {
       for (const title of titles) {

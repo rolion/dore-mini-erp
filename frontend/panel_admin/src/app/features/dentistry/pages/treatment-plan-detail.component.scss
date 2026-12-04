@@ -1,11 +1,19 @@
 @use '../../inventory/components/inventory-table';
+@use '../../../shared/styles/table-actions';
 @use '../../../../assets/scss/dark-tokens' as dark;
 
 $dark-surface: dark.$color-dark-primary;
 
-/* Objetivo táctil mínimo de 44 px en las acciones del plan. */
+/* Acciones del plan: texto centrado (también en enlaces); objetivo táctil de 44 px solo en pantallas táctiles,
+   con mouse miden lo mismo que los botones de las listas. */
 .btn-touch {
-  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  @media (pointer: coarse) {
+    min-block-size: 44px;
+  }
 }
 
 dialog {
