@@ -116,5 +116,10 @@ Ninguno es Critical/High; quedan abiertos como limitaciones conocidas.
 - REV-01..REV-06 cerrados.
 - Observación sin REV: en el caso de REV-06 se reutiliza el aviso «El precio calculado excede el máximo permitido», aunque lo que excede es el subtotal recalculado; el guardado queda bloqueado igual.
 
+**Revisión visual (2026-12-03, a petición del usuario):** app del worktree (backend 127.0.0.1:8003, frontend 4203) con un usuario de prueba creado solo en la base local del worktree; formulario «Nueva compra» con una línea derivando el precio (3 × Bs 100 → 33.3333) y otra con el subtotal fuera de rango (2 × 9999999999.99).
+- **Móvil 390 px, claro y oscuro:** correcto. La tabla de líneas se desplaza en horizontal dentro de `.table-responsive` (patrón existente); el input Subtotal mantiene ancho, alineación a la derecha, aviso de error en rojo legible y el botón Guardar deshabilitado.
+- **Escritorio (≈1024 px), oscuro:** correcto; los tres campos de la línea comparten estilo y el aviso se lee.
+- **Preexistente, no atribuible a este cambio:** en móvil la barra superior de la plantilla desborda el ancho de página (841 px en 390); en tema oscuro el borde rojo de `.is-invalid` no se aplica a ningún input (también le pasa a Cantidad) y el enlace «+ Agregar línea» tiene poco contraste.
+
 ## Publicación
 PR #146 listo para aprobación humana (no se mergea). Tarea con migración de base de datos (ampliar `unit_price` a 4 decimales); no hay ADR.
