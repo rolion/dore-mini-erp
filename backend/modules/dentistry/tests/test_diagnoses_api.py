@@ -166,7 +166,6 @@ class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
 
     # --- AC-16 ---------------------------------------------------------------------------------------------
     def test_dx_suggestion_prefers_the_diagnosis_service(self):
-        self.configure(caries=self.resina, crown=self.corona)
         evaluation = self.evaluation_with([], sequence=2)
         EvaluationFindingModel.objects.create(evaluation=evaluation, position=0, piece=16, condition='caries',
                                               surfaces='O', diagnosis='Caries  oclusal profunda')
@@ -178,18 +177,16 @@ class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
         self.post_dx(piece=26, condition='missing', surfaces=[], diagnosis='ausente', service_id=str(self.corona.pk))
         data = self.suggestions(evaluation).json()
         by_piece = {s['piece']: s for s in data['items']}
-        self.assertEqual({p: s['service']['name'] for p, s in by_piece.items()},
-                         {16: 'Endodoncia', 26: 'Corona', 17: 'Resina'})
-        self.assertEqual({p: s['basis'] for p, s in by_piece.items()},
-                         {16: 'diagnosis', 26: 'diagnosis', 17: 'condition'})
-        self.assertEqual([a['name'] for a in by_piece[16]['alternatives']], ['Resina'])
-        self.assertEqual(data['without_service'], [])
+        self.assertEqual({p: s['service']['name'] for p, s in by_piece.items()}, {16: 'Endodoncia', 26: 'Corona'})
+        self.assertNotIn('alternatives', by_piece[16])
+        self.assertEqual([(u['piece'], u['reason']) for u in data['without_service']],
+                         [(17, 'no_diagnosis_service')])  # sin respaldo por condición (v4)
         plan = self.create_plan(self.from_suggestions(evaluation), evaluation=evaluation)
-        self.assertEqual([i['adjusted'] for i in plan['items']], [False, False, False])
+        self.assertEqual([i['adjusted'] for i in plan['items']], [False, False])
         again = self.client.post(self.url, self.body(self.from_suggestions(evaluation), evaluation=evaluation),
                                  format='json')
         self.assertEqual(again.status_code, 201)  # otro plan; dentro del mismo plan no se duplica (AC-02)
         items = self.as_input(plan['items'])
         items[0]['service_id'] = str(self.resina.pk)  # el resuelto era Endodoncia: ahora es ajuste manual
         updated = self.client.put(self.plan_url(plan), self.body(items, evaluation=evaluation), format='json').json()
-        self.assertEqual([i['adjusted'] for i in updated['items']], [True, False, False])
+        self.assertEqual([i['adjusted'] for i in updated['items']], [True, False])

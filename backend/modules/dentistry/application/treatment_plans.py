@@ -73,10 +73,9 @@ def _line_collected(item: TreatmentItem, snapshot) -> bool:
 
 class TreatmentPlanService:
     def __init__(self, repository, services, patients, professionals, proformas, encounters, *, user_id=None,
-                 user_name='', clock=None, defaults=None, diagnoses=None):
+                 user_name='', clock=None, diagnoses=None):
         self.repository, self.services, self.patients = repository, services, patients
-        self.defaults = defaults
-        self.diagnoses = diagnoses  # catálogo de diagnósticos (PB-ODO-003 v2); None = solo reglas por condición
+        self.diagnoses = diagnoses  # catálogo de diagnósticos: única fuente del servicio sugerido (PB-ODO-003 v4)
         self.professionals, self.proformas, self.encounters = professionals, proformas, encounters
         self.user_id, self.user_name = user_id, user_name
         self.clock = clock or (lambda: datetime.now(ZONE))
@@ -363,10 +362,8 @@ class TreatmentPlanService:
         if errors:
             raise TreatmentPlanValidationError(errors)
 
-    def _refs(self, rules, extra=()) -> dict[UUID, ServiceRef]:
-        ids = {r.default_service_id for r in rules.values() if r.default_service_id}
-        ids |= {a for r in rules.values() for a in r.alternative_ids}
-        ids |= {i for i in extra if i}
+    def _refs(self, ids) -> dict[UUID, ServiceRef]:
+        ids = {i for i in ids if i}
         refs = {}
         for service_id in ids:
             snapshot = self.services.get(service_id)
@@ -383,11 +380,10 @@ class TreatmentPlanService:
                 for r in self.diagnoses.for_pieces(pieces) if r.service_id}
 
     def _resolution(self, findings):
-        """Reglas, servicios y catálogo de diagnósticos para resolver el servicio de estos hallazgos (INV-13)."""
+        """Servicios y catálogo de diagnósticos para resolver el servicio de estos hallazgos (INV-13)."""
         findings = list(findings)
-        rules = self.defaults.rules() if self.defaults is not None else {}
         diagnoses = self._diagnosis_map(findings)
-        return findings, rules, self._refs(rules, diagnoses.values()), diagnoses
+        return findings, self._refs(diagnoses.values()), diagnoses
 
     def _latest_evaluation(self, plan: TreatmentPlan) -> dict | None:
         if plan.status != DRAFT or plan.evaluation_id is None:
@@ -415,8 +411,8 @@ class TreatmentPlanService:
                             if d.id in existing and existing[d.id].finding_id]
                 pool = list(findings().values())
                 pool += list(self.repository.findings_by_ids(base_ids).values()) if base_ids else []
-                pool, rules, refs, diagnoses = self._resolution(pool)
-                context['resolved'] = {f.id: resolve(f, rules, refs, diagnoses)[0] for f in pool}
+                pool, refs, diagnoses = self._resolution(pool)
+                context['resolved'] = {f.id: resolve(f, refs, diagnoses)[0] for f in pool}
             resolved = context['resolved'].get(finding_id)
             return resolved is None or resolved.id != service_id
 
@@ -478,9 +474,7 @@ class TreatmentPlanService:
         f = s.finding
         return {'finding_id': str(f.id), 'finding_key': f.key, 'piece': f.piece, 'surfaces': list(f.surfaces),
                 'condition': f.condition, 'service': {'id': str(s.service.id), 'name': s.service.name},
-                'unit_price': f'{s.service.price:.2f}', 'basis': s.basis,
-                'alternatives': [{'id': str(a.id), 'name': a.name, 'price': f'{a.price:.2f}'}
-                                 for a in s.alternatives]}
+                'unit_price': f'{s.service.price:.2f}'}
 
     @staticmethod
     def _unplanned_dict(u: Unplanned) -> dict:
@@ -516,8 +510,8 @@ class TreatmentPlanService:
 
     def _sync(self, plan: TreatmentPlan, evaluation_id: UUID | None):
         target = self._sync_target(plan, evaluation_id)
-        findings, rules, refs, diagnoses = self._resolution(self.repository.findings_of(target))
-        outcome = compute_sync(plan.items, findings, rules, refs, plan.dismissed_finding_keys, diagnoses)
+        findings, refs, diagnoses = self._resolution(self.repository.findings_of(target))
+        outcome = compute_sync(plan.items, findings, refs, plan.dismissed_finding_keys, diagnoses)
         return target, outcome
 
     @staticmethod

@@ -1,5 +1,12 @@
 import { SurfaceCode } from './odontogram';
-import { ServiceRef } from './service-defaults';
+
+/** Servicio del catálogo tal como lo devuelve la API de diagnósticos. */
+export interface ServiceRef {
+  id: string;
+  name: string;
+  price: string;
+  active: boolean;
+}
 
 /** Entrada del catálogo de diagnósticos: pieza + condición + superficies, con servicio opcional (PB-ODO-003 v2). */
 export interface Diagnosis {

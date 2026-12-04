@@ -1,6 +1,6 @@
 # DDR-precargar-servicios-desde-hallazgos-configuracion-y-precarga: Configuración de servicios y precarga en el plan
 
-**Estado:** Propuesto
+**Estado:** Propuesto (§1, pantalla de configuración por condición, retirada en v4: ver `ADR-precargar-servicios-desde-hallazgos-diagnostico-unica-fuente`)
 **Task relacionado:** TASK-precargar-servicios-desde-hallazgos
 **Fecha:** 2026-12-01
 

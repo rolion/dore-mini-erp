@@ -1,6 +1,6 @@
 # DDR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos: Sección «Diagnóstico» y verificación del diagnóstico en el odontograma
 
-**Estado:** Propuesto
+**Estado:** Propuesto (§3, renombre de «Servicios por condición», sin efecto desde v4: la pantalla se retira)
 **Task relacionado:** TASK-precargar-servicios-desde-hallazgos
 **Fecha:** 2026-12-03
 

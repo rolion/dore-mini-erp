@@ -7,8 +7,7 @@ from modules.dentistry.domain.diagnoses import (
     diagnosis_key, parse_duration, parse_price, parse_rows, parse_surfaces, validate,
 )
 from modules.dentistry.domain.service_defaults import (
-    BASIS_CONDITION, BASIS_DIAGNOSIS, NO_DEFAULT, SERVICE_INACTIVE, STATE_ONLY, FindingRef, Rule, ServiceRef,
-    compute_sync, suggest,
+    NO_DIAGNOSIS_SERVICE, STATE_ONLY, FindingRef, ServiceRef, compute_sync, suggest,
 )
 
 
@@ -90,7 +89,6 @@ class ResolvedServiceTests(TestCase):  # INV-13
         self.protesis = ServiceRef(uuid4(), 'Prótesis', Decimal('900'))
         self.inactive = ServiceRef(uuid4(), 'Viejo', Decimal('10'), active=False)
         self.services = {s.id: s for s in (self.resina, self.sellado, self.protesis, self.inactive)}
-        self.rules = {'caries': Rule('caries', self.resina.id, (self.sellado.id,))}
 
     def finding(self, piece, condition, surfaces='', diagnosis=''):
         return FindingRef(uuid4(), piece, condition, surfaces, diagnosis)
@@ -100,26 +98,23 @@ class ResolvedServiceTests(TestCase):  # INV-13
         missing = self.finding(26, 'missing', '', 'Ausente por extracción')
         diagnoses = {diagnosis_key(16, 'caries', 'O', 'caries de fosas'): self.sellado.id,
                      diagnosis_key(26, 'missing', '', 'ausente por extracción'): self.protesis.id}
-        found, unplanned = suggest([caries, missing], self.rules, self.services, diagnoses)
+        found, unplanned = suggest([caries, missing], self.services, diagnoses)
         self.assertEqual([(s.finding, s.service) for s in found], [(caries, self.sellado), (missing, self.protesis)])
-        self.assertEqual(found[0].alternatives, (self.resina,))  # la regla de la condición queda como alternativa
-        self.assertEqual([s.basis for s in found], [BASIS_DIAGNOSIS, BASIS_DIAGNOSIS])
         self.assertEqual(unplanned, [])
 
-    def test_falls_back_to_condition_rule(self):
+    def test_without_a_diagnosis_service_there_is_no_fallback(self):  # v4
         unknown = self.finding(16, 'caries', 'O', 'Otro texto')
         inactive = self.finding(17, 'caries', 'O', 'Con servicio inactivo')
         missing = self.finding(26, 'missing')
         filling = self.finding(27, 'filling', 'O')
         diagnoses = {diagnosis_key(17, 'caries', 'O', 'con servicio inactivo'): self.inactive.id}
-        found, unplanned = suggest([unknown, inactive, missing, filling], self.rules, self.services, diagnoses)
-        self.assertEqual([s.service for s in found], [self.resina, self.resina])
-        self.assertEqual([s.basis for s in found], [BASIS_CONDITION, BASIS_CONDITION])
-        self.assertEqual([u.reason for u in unplanned], [STATE_ONLY, NO_DEFAULT])
-        self.assertNotEqual(SERVICE_INACTIVE, NO_DEFAULT)
+        found, unplanned = suggest([unknown, inactive, missing, filling], self.services, diagnoses)
+        self.assertEqual(found, [])
+        self.assertEqual([u.reason for u in unplanned],
+                         [NO_DIAGNOSIS_SERVICE, NO_DIAGNOSIS_SERVICE, STATE_ONLY, NO_DIAGNOSIS_SERVICE])
 
     def test_sync_uses_the_same_resolution(self):
         missing = self.finding(26, 'missing', '', 'Ausente')
-        outcome = compute_sync([], [missing], self.rules, self.services, (),
+        outcome = compute_sync([], [missing], self.services, (),
                                {diagnosis_key(26, 'missing', '', 'ausente'): self.protesis.id})
         self.assertEqual([s.service for s in outcome.add], [self.protesis])

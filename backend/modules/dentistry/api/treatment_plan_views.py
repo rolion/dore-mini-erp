@@ -18,7 +18,6 @@ from modules.dentistry.infrastructure.adapters import CustomersAdapter, PatientG
 from modules.dentistry.infrastructure.diagnosis_repository import DjangoDiagnosisRepository
 from modules.dentistry.infrastructure.encounter_repository import DjangoEncounterRepository
 from modules.dentistry.infrastructure.repository import DjangoPatientRepository
-from modules.dentistry.infrastructure.service_default_repository import DjangoServiceDefaultRepository
 from modules.dentistry.infrastructure.treatment_plan_repository import DjangoTreatmentPlanRepository, to_domain
 from shared.tenancy import company_id_from
 
@@ -77,8 +76,7 @@ def _service(request) -> TreatmentPlanService:
     return TreatmentPlanService(
         DjangoTreatmentPlanRepository(company_id), ServiceLookup(company_id), patients, ProfessionalLookup(company_id),
         proforma_service(request), DjangoEncounterRepository(company_id), user_id=request.user.pk,
-        user_name=_user_name(request.user), defaults=DjangoServiceDefaultRepository(company_id),
-        diagnoses=DjangoDiagnosisRepository(company_id))
+        user_name=_user_name(request.user), diagnoses=DjangoDiagnosisRepository(company_id))
 
 
 def _run(callback):

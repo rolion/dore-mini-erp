@@ -195,11 +195,6 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
     return key ? conditionLabel(key.split('|')[1]) : '';
   }
 
-  alternativesFor(index: number): { id: string; name: string }[] {
-    const key = (this.items.at(index).get('finding_key')?.value as string) ?? '';
-    return this.suggestions?.items.find(item => item.finding_key === key)?.alternatives ?? [];
-  }
-
   private newItem(values: ItemValues = {}) {
     const group = this.fb.group({
       id: values.id ?? '',

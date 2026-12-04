@@ -180,7 +180,9 @@ describe('TreatmentPlanDetailComponent', () => {
     expect(text).toContain('Ajustado');
     expect(text).toContain('Del hallazgo: Caries');
     expect(text).toContain('Odontograma 1');
-    expect(text).toContain('Paciente:');
+    expect(text).toContain('Paciente: Rosa Pérez');
+    expect(text).toContain('Evaluación de referencia: Odontograma 1');
+    expect(text).toMatch(/PT-000001 · v\d+ \S/);
     expect(text).toContain('01/12/2026');
     expect(element.querySelector('a[href*="/odontogram?evaluation="]')?.textContent).toContain('Odontograma 1');
   });

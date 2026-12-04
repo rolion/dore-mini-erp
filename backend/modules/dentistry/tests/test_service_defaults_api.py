@@ -1,4 +1,8 @@
-"""PB-ODO-003 parte 2: servicio por diagnóstico, precarga del plan y sincronización con evaluaciones."""
+"""PB-ODO-003: precarga del plan desde el catálogo de diagnósticos y sincronización con evaluaciones.
+
+Desde v4 la configuración por condición se retiró: `configure` registra en el catálogo de diagnósticos el servicio de
+los hallazgos de esa condición (texto «Dx <condición>», el que lleva todo hallazgo creado por `evaluation_with`).
+"""
 from decimal import Decimal
 from uuid import uuid4
 
@@ -8,6 +12,8 @@ from rest_framework.test import APIClient
 
 from modules.accounts.testing import make_admin
 from modules.customers.infrastructure.django.models import CustomerModel
+from modules.dentistry.domain.service_defaults import clean_surfaces
+from modules.dentistry.infrastructure.diagnosis_models import DiagnosisModel
 from modules.dentistry.infrastructure.encounter_models import EncounterModel
 from modules.dentistry.infrastructure.evaluation_models import EvaluationFindingModel, EvaluationModel
 from modules.dentistry.infrastructure.models import PatientModel
@@ -38,6 +44,7 @@ class SuggestionFixture:
         self.resina = self.service('Resina', '120.00')
         self.endo = self.service('Endodoncia', '500.00')
         self.corona = self.service('Corona', '900.00')
+        self.configured: dict[str, ServiceModel] = {}
         self.evaluation = self.evaluation_with([(16, 'caries', 'OD'), (26, 'caries', 'O'), (36, 'crown', ''),
                                                 (11, 'healthy', '')])
         self.url = f'{ROOT}patients/{self.customer.pk}/treatment-plans/'
@@ -54,19 +61,26 @@ class SuggestionFixture:
             created_by_name='x', amends=amends)
         for position, (piece, condition, surfaces) in enumerate(findings):
             EvaluationFindingModel.objects.create(evaluation=row, position=position, piece=piece, condition=condition,
-                                                  surfaces=surfaces)
+                                                  surfaces=surfaces, diagnosis=f'Dx {condition}')
+            if condition in self.configured:
+                self.register(piece, condition, surfaces, self.configured[condition])
         return row
 
-    def configure(self, caries=None, crown=None, alternatives=()):
-        items = []
-        if caries:
-            items.append({'condition': 'caries', 'default_service_id': str(caries.pk),
-                          'alternative_service_ids': [str(a.pk) for a in alternatives]})
-        if crown:
-            items.append({'condition': 'crown', 'default_service_id': str(crown.pk)})
-        response = self.client.put(f'{ROOT}service-defaults/', {'items': items}, format='json')
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()
+    def register(self, piece, condition, surfaces, service):
+        """Entrada del catálogo de diagnósticos para el texto «Dx <condición>» (crea o cambia su servicio)."""
+        DiagnosisModel.objects.update_or_create(
+            company_id=self.company, piece=piece, condition=condition, surfaces=clean_surfaces(surfaces),
+            diagnosis_key=f'dx {condition}', defaults={'diagnosis': f'Dx {condition}', 'service_id': service.pk})
+
+    def configure(self, caries=None, crown=None):
+        """Servicio del diagnóstico «Dx <condición>» para los hallazgos existentes y futuros de esa condición."""
+        for condition, service in (('caries', caries), ('crown', crown)):
+            if service is None:
+                continue
+            self.configured[condition] = service
+            for finding in EvaluationFindingModel.objects.filter(evaluation__company_id=self.company,
+                                                                 condition=condition):
+                self.register(finding.piece, finding.condition, finding.surfaces, service)
 
     def suggestions(self, evaluation=None):
         return self.client.get(f'{self.url}suggestions/?evaluation_id={(evaluation or self.evaluation).pk}')
@@ -96,56 +110,30 @@ class SuggestionFixture:
                  'observations': i['observations']} for i in items]
 
 
-class ServiceDefaultsApiTests(SuggestionFixture, TransactionTestCase):
-    # --- AC-01 configuración -------------------------------------------------------------------------------
-    def test_save_and_read_configuration_is_idempotent(self):  # AC-01
-        first = self.configure(caries=self.resina, crown=self.corona, alternatives=[self.endo])
-        again = self.configure(caries=self.resina, crown=self.corona, alternatives=[self.endo])
-        self.assertEqual(first, again)
-        conditions = {c['condition']: c for c in self.client.get(f'{ROOT}service-defaults/').json()['conditions']}
-        self.assertEqual(len(conditions), 9)
-        self.assertEqual((conditions['healthy']['treatable'], conditions['caries']['treatable']), (False, True))
-        self.assertEqual(conditions['caries']['default_service']['name'], 'Resina')
-        self.assertEqual([a['name'] for a in conditions['caries']['alternatives']], ['Endodoncia'])
-        self.assertIsNone(conditions['filling']['default_service'])
-        self.configure(caries=self.resina)  # reemplazo completo: lo omitido se elimina
-        conditions = {c['condition']: c for c in self.client.get(f'{ROOT}service-defaults/').json()['conditions']}
-        self.assertIsNone(conditions['crown']['default_service'])
-        self.assertEqual(conditions['caries']['alternatives'], [])
-
-    def test_invalid_configuration_is_rejected_per_field(self):  # AC-01
-        inactive = self.service('Vieja', '10.00', active=False)
-        foreign = self.service('Ajena', '10.00', company=uuid4())
-        for item, field in [
-                ({'condition': 'healthy', 'default_service_id': str(self.resina.pk)}, 'condition'),
-                ({'condition': 'nope', 'default_service_id': str(self.resina.pk)}, 'condition'),
-                ({'condition': 'caries', 'default_service_id': str(inactive.pk)}, 'default_service_id'),
-                ({'condition': 'caries', 'default_service_id': str(foreign.pk)}, 'default_service_id'),
-                ({'condition': 'caries', 'default_service_id': str(self.resina.pk),
-                  'alternative_service_ids': [str(self.resina.pk)]}, 'alternative_service_ids')]:
-            response = self.client.put(f'{ROOT}service-defaults/', {'items': [item]}, format='json')
-            self.assertEqual(response.status_code, 400, item)
-            self.assertIn(field, response.json()['items'][0])
+class PlanSuggestionsApiTests(SuggestionFixture, TransactionTestCase):
+    # --- v4: la configuración por condición ya no existe ----------------------------------------------------
+    def test_service_defaults_endpoint_is_gone(self):  # API-01 retirado
+        self.assertEqual(self.client.get(f'{ROOT}service-defaults/').status_code, 404)
 
     # --- AC-02 / AC-03 precarga ----------------------------------------------------------------------------
     def test_suggestions_one_item_per_finding_and_without_service(self):  # AC-02, AC-03
-        self.configure(caries=self.resina, alternatives=[self.endo])
+        self.configure(caries=self.resina)
         data = self.suggestions().json()
         self.assertEqual([(s['piece'], s['surfaces'], s['unit_price']) for s in data['items']],
                          [(16, ['D', 'O'], '120.00'), (26, ['O'], '120.00')])
         self.assertEqual({s['finding_key'] for s in data['items']}, {'16|caries|DO', '26|caries|O'})
-        self.assertEqual([a['name'] for a in data['items'][0]['alternatives']], ['Endodoncia'])
+        self.assertNotIn('alternatives', data['items'][0])
         self.assertEqual({u['piece']: u['reason'] for u in data['without_service']},
-                         {36: 'no_default', 11: 'state_only'})
+                         {36: 'no_diagnosis_service', 11: 'state_only'})
 
-    def test_inactive_default_service_goes_to_without_service(self):  # AC-03
+    def test_inactive_diagnosis_service_goes_to_without_service(self):  # AC-03
         self.configure(caries=self.resina)
         self.resina.active = False
         self.resina.save()
         data = self.suggestions().json()
         self.assertEqual((data['items'], len(data['without_service'])), ([], 4))
         self.assertEqual({u['reason'] for u in data['without_service'] if u['piece'] in (16, 26)},
-                         {'service_inactive'})
+                         {'no_diagnosis_service'})
 
     def test_suggestions_validate_evaluation_and_patient(self):
         self.assertEqual(self.client.get(f'{self.url}suggestions/').status_code, 400)
@@ -180,11 +168,11 @@ class ServiceDefaultsApiTests(SuggestionFixture, TransactionTestCase):
 
     # --- AC-03 / AC-04 ajuste manual, quitar y completar a mano ------------------------------------------
     def test_manual_item_for_a_finding_without_service_and_adjusted_flag(self):  # AC-03, AC-04
-        self.configure(caries=self.resina, alternatives=[self.endo])
+        self.configure(caries=self.resina)
         data = self.suggestions().json()
         crown_finding = next(u for u in data['without_service'] if u['piece'] == 36)
         items = self.from_suggestions()
-        items[1]['service_id'] = str(self.endo.pk)  # alternativa elegida a mano
+        items[1]['service_id'] = str(self.endo.pk)  # otro servicio elegido a mano
         items.append({'service_id': str(self.corona.pk), 'quantity': '1', 'piece': 36, 'surfaces': [],
                       'finding_id': crown_finding['finding_id'], 'source': 'manual'})
         plan = self.create_plan(items)
@@ -213,7 +201,7 @@ class ServiceDefaultsApiTests(SuggestionFixture, TransactionTestCase):
                                     amends=self.evaluation, sequence=2)
 
     def test_sync_preview_review_required_then_applied_idempotently(self):  # AC-05
-        self.configure(caries=self.resina, alternatives=[self.endo])
+        self.configure(caries=self.resina)
         items = self.from_suggestions()
         items[1]['service_id'] = str(self.endo.pk)  # el 26 queda ajustado a mano
         plan = self.create_plan(items)
@@ -311,17 +299,16 @@ class ServiceDefaultsApiTests(SuggestionFixture, TransactionTestCase):
         self.configure(caries=self.resina)
         stranger = APIClient()
         stranger.force_authenticate(self.other)
-        self.assertEqual(stranger.get(f'{ROOT}service-defaults/').status_code, 403)  # sin módulos
+        suggestions = f'{self.url}suggestions/?evaluation_id={self.evaluation.pk}'
+        self.assertEqual(stranger.get(suggestions).status_code, 403)  # sin módulos
         modules = DjangoCompanyModuleRepository(self.other.company_id)
         modules.enabled_keys()
         for key in ('catalog', 'services', 'dentistry'):
             modules.enable(key)
-        theirs = stranger.get(f'{ROOT}service-defaults/').json()['conditions']
-        self.assertTrue(all(c['default_service'] is None for c in theirs))  # la configuración es por empresa
-        self.assertEqual(stranger.get(f'{self.url}suggestions/?evaluation_id={self.evaluation.pk}').status_code, 404)
+        self.assertEqual(stranger.get(suggestions).status_code, 404)
         plan = self.create_plan()
         self.assertEqual(stranger.get(self.plan_url(plan, 'evaluation-sync/')).status_code, 404)
         self.modules.disable('services')
-        response = self.client.get(f'{ROOT}service-defaults/')
+        response = self.client.get(suggestions)
         self.assertEqual((response.status_code, response.json()['code']), (403, 'module_disabled'))
-        self.assertIn(APIClient().get(f'{ROOT}service-defaults/').status_code, (401, 403))
+        self.assertIn(APIClient().get(suggestions).status_code, (401, 403))

@@ -1,6 +1,6 @@
 # ADR-precargar-servicios-desde-hallazgos-servicio-por-condicion-y-sugerencias: Servicio por condición y sugerencias en el plan
 
-**Estado:** Propuesto
+**Estado:** Reemplazado (decisión 1, configuración por condición) por `ADR-precargar-servicios-desde-hallazgos-diagnostico-unica-fuente` (v4); el resto sigue vigente
 **Task relacionado:** TASK-precargar-servicios-desde-hallazgos
 **Fecha:** 2026-12-01
 

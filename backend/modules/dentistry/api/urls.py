@@ -14,7 +14,6 @@ from .encounter_views import (
     AppointmentEncounterView, AppointmentListView, EncounterActionView, EncounterDetailView,
     EncounterOdontogramView, PatientEncounterListView,
 )
-from .service_default_views import ServiceDefaultsView
 from .diagnosis_views import DiagnosisDetailView, DiagnosisImportView, DiagnosisListView
 from .treatment_plan_views import (
     EncounterItemsView, EncounterSessionView, PatientPlanListCreateView, PatientSuggestionsView, PlanActionView,
@@ -49,7 +48,6 @@ urlpatterns = [
     path('proformas/<uuid:proforma_id>/decisions/', ProformaDecisionView.as_view()),
     path('proformas/<uuid:proforma_id>/lines/<uuid:line_id>/rectify/', ProformaRectifyView.as_view()),
     path('proformas/<uuid:proforma_id>/printable/', ProformaPrintableView.as_view()),
-    path('service-defaults/', ServiceDefaultsView.as_view()),
     path('diagnoses/', DiagnosisListView.as_view()),
     path('diagnoses/import/', DiagnosisImportView.as_view()),
     path('diagnoses/<uuid:diagnosis_id>/', DiagnosisDetailView.as_view()),

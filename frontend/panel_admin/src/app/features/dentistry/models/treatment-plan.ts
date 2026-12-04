@@ -8,7 +8,7 @@ export type AcceptanceReason = 'no_proforma' | 'line_missing' | 'proforma_not_pr
 export type PlanAction = 'edit' | 'confirm' | 'cancel' | 'revision' | 'generate-proforma';
 export type ItemAction = 'complete' | 'cancel';
 export type ItemSource = 'manual' | 'suggested';
-export type UnplannedReason = 'no_default' | 'service_inactive' | 'state_only';
+export type UnplannedReason = 'no_diagnosis_service' | 'state_only';
 export type SyncDecision = 'keep' | 'remove';
 
 export const PLAN_STATUSES: PlanStatus[] = ['draft', 'confirmed', 'superseded', 'cancelled'];
@@ -210,9 +210,6 @@ export interface SuggestedItem {
   condition: string;
   service: { id: string; name: string };
   unit_price: string;
-  alternatives: { id: string; name: string; price: string }[];
-  /** De dónde salió el servicio: el diagnóstico del catálogo o la regla de la condición. */
-  basis: 'diagnosis' | 'condition';
 }
 
 export interface UnplannedFinding {

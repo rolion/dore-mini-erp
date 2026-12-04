@@ -1,6 +1,6 @@
 # ADR-precargar-servicios-desde-hallazgos-catalogo-de-diagnosticos: Catálogo de diagnósticos por empresa como primera fuente del servicio sugerido
 
-**Estado:** Propuesto
+**Estado:** Propuesto (decisión 4 reemplazada en v4 por `ADR-precargar-servicios-desde-hallazgos-diagnostico-unica-fuente`: sin respaldo por condición ni alternativas)
 **Task relacionado:** TASK-precargar-servicios-desde-hallazgos
 **Fecha:** 2026-12-03
 

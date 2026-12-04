@@ -4,7 +4,11 @@ from django.db import models
 
 
 class ServiceDefaultModel(models.Model):
-    """Servicio predeterminado de una condición del odontograma, por empresa (PB-ODO-003, parte 2)."""
+    """Servicio predeterminado de una condición del odontograma, por empresa (PB-ODO-003, parte 2).
+
+    Sin uso desde v4 (ADR `diagnostico-unica-fuente`): se conserva para no perder datos ni migrar; se elimina en una
+    limpieza posterior con su propia migración.
+    """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company_id = models.UUIDField(db_index=True)
     condition = models.CharField(max_length=20)

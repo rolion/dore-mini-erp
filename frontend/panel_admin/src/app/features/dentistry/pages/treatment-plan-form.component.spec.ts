@@ -26,11 +26,11 @@ const SUGGESTIONS = {
   evaluation: { id: 'e1', sequence: 1 },
   items: [
     { finding_id: 'f16', finding_key: '16|caries|DO', piece: 16, surfaces: ['D', 'O'], condition: 'caries', service: { id: 's1', name: 'Resina' },
-      unit_price: '120.00', alternatives: [{ id: 's2', name: 'Endodoncia', price: '500.00' }], basis: 'diagnosis' },
+      unit_price: '120.00' },
     { finding_id: 'f26', finding_key: '26|caries|O', piece: 26, surfaces: ['O'], condition: 'caries', service: { id: 's1', name: 'Resina' },
-      unit_price: '120.00', alternatives: [], basis: 'condition' },
+      unit_price: '120.00' },
   ],
-  without_service: [{ finding_id: 'f36', finding_key: '36|crown|', piece: 36, surfaces: [], condition: 'crown', reason: 'no_default' },
+  without_service: [{ finding_id: 'f36', finding_key: '36|crown|', piece: 36, surfaces: [], condition: 'crown', reason: 'no_diagnosis_service' },
     { finding_id: 'f11', finding_key: '11|healthy|', piece: 11, surfaces: [], condition: 'healthy', reason: 'state_only' }],
 };
 
@@ -125,10 +125,8 @@ describe('TreatmentPlanFormComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Sugerencias del odontograma');
     expect(text).toContain('16-DO');
-    expect(text).toContain('Por diagnóstico del catálogo');
-    expect(text).toContain('Por condición (servicio predeterminado)');
     expect(text).toContain('Hallazgos sin servicio');
-    expect(text).toContain('Sin servicio predeterminado');
+    expect(text).toContain('El diagnóstico no tiene servicio en el catálogo');
     expect(text).toContain('Estado sin indicación de servicio');
     expect(fixture.componentInstance.pendingSuggestions.length).toBe(2);
   });
@@ -148,7 +146,6 @@ describe('TreatmentPlanFormComponent', () => {
     expect(component.isAdjusted(0)).toBeFalse();
     component.items.at(0).patchValue({ service_id: 's2' });
     expect(component.isAdjusted(0)).toBeTrue();
-    expect(component.alternativesFor(0).map(a => a.name)).toEqual(['Endodoncia']);
   });
 
   it('adds a manual line with the piece already filled for a finding without a service (AC-03)', () => {
