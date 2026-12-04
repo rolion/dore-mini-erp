@@ -319,6 +319,24 @@ describe('PurchaseFormComponent', () => {
       expect(line.unitPrice.value).toBe('9999999999.9900');
     });
 
+    it('marks the derived price invalid when its recomputed subtotal would exceed the maximum (REV-06)', () => {
+      component.form.controls.supplier.setValue({ id: 's-1', name: 'Distribuidora Sur' });
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '100.384');
+      type('line-subtotal', 0, '9999999999.99');
+      const line = component.items.at(0).controls;
+      expect(line.subtotal.value).toBe('9999999999.99');
+      expect(line.unitPrice.value).toBe('');
+      expect(line.unitPrice.errors?.['overflow']).toBeTrue();
+      expect(fixture.debugElement.queryAll(By.css('[data-testid="line-price-error"]'))[0]?.nativeElement.textContent).toContain('excede');
+      expect(q<HTMLButtonElement>('[data-testid="save"]')?.disabled).toBeTrue();
+      type('line-quantity', 0, '100');
+      expect(line.unitPrice.value).toBe('99999999.9999');
+      expect(line.unitPrice.errors).toBeNull();
+      expect(q<HTMLButtonElement>('[data-testid="save"]')?.disabled).toBeFalse();
+    });
+
     it('rejects a subtotal with more than two decimals and never sends it to the API (AC-05)', () => {
       component.addLine(FLOUR, '5', '');
       fixture.detectChanges();

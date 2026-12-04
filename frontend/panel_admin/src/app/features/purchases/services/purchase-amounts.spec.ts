@@ -42,6 +42,9 @@ describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
     expect(subtotalExceedsMax('1', '9999999999.99')).toBeFalse();
     expect(subtotalExceedsMax('2', '9999999999.99')).toBeTrue();
     expect(subtotalExceedsMax('99999999.999', '9999999999.99')).toBeTrue();
+    // REV-06: el precio derivado de un subtotal en el máximo, redondeado a 4 decimales, puede recalcular por encima.
+    expect(unitPriceFromSubtotal('100.384', '9999999999.99')).toBe('99617468.9193');
+    expect(subtotalExceedsMax('100.384', '99617468.9193')).toBeTrue();
     expect(lineSubtotal('2', '9999999999.99')).toBeNull();
     expect(subtotalExceedsMax('', '1')).toBeFalse();
     expect(purchaseTotal([{ quantity: '2', unitPrice: '9999999999.99' }, { quantity: '1', unitPrice: '5' }])).toBe('5.00');

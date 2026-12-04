@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
@@ -22,6 +22,7 @@
 | 2026-12-03 | REVIEW → PUBLISH | Quality Gate ciclo 4: PASS (REV-01..04 cerrados; REV-05 Low abierto) | delivery-publish |
 | 2026-12-03 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-05 por petición del usuario (tope por línea, sin control del total); se repite el Quality Gate | delivery-build |
 | 2026-12-03 | REVIEW → PUBLISH | Quality Gate ciclo 5: PASS (REV-01..05 cerrados; REV-06 Low abierto) | delivery-publish |
+| 2026-12-03 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-06 por petición del usuario; se repite el Quality Gate | delivery-build |
 
 ## Investigación
 

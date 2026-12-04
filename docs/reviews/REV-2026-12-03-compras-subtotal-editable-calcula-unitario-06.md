@@ -1,6 +1,6 @@
 # REV-2026-12-03-compras-subtotal-editable-calcula-unitario-06: Subtotal escrito cerca del máximo puede dar un precio cuyo subtotal recalculado lo supera
 
-**Status:** Open
+**Status:** Fixed (pendiente de reverificación por el Quality Gate)
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v2)
@@ -22,3 +22,6 @@ Probe con node sobre `purchase-amounts.ts`: casos con cantidades 100.384, 100.80
 
 ## Nota relacionada (sin REV)
 El precio unitario escrito no tiene tope en el frontend (`isValidPrice`); el servidor rechaza un precio mayor que 9999999999.99. Ya pasaba en `main`; con 4 decimales aparece la franja 9999999999.9901–9999999999.9949 (cantidad 1) en la que el formulario es válido y el servidor responde 400.
+
+## Resolución
+Pedido por el usuario en el chat (2026-12-03). `deriveUnitPrice` en `purchase-form.component.ts`: si el precio derivado, ya redondeado a 4 decimales, hace que cantidad × precio supere el máximo (`subtotalExceedsMax`, misma regla que el servidor), el precio queda vacío con el error `overflow` y el aviso «El precio calculado excede el máximo permitido», como en REV-01; el subtotal escrito se conserva y el guardado se bloquea. Al corregir la cantidad o el subtotal se recalcula. Pruebas unitaria y de componente añadidas (100.384 × 9999999999.99). La nota sobre el precio escrito sin tope no se toca (fuera del alcance pedido).

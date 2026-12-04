@@ -384,13 +384,16 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
 
   /**
    * Precio unitario = subtotal ÷ cantidad; vacío si la cantidad o el subtotal no son válidos. Con datos válidos pero
-   * un resultado que excede el máximo, el precio queda vacío y marcado inválido con su propio aviso (REV-01); el
-   * `setValue` de cualquier otro caso revalida el campo y retira ese aviso (REV-03).
+   * un resultado que excede el máximo, el precio queda vacío y marcado inválido con su propio aviso (REV-01). También
+   * si el precio, ya redondeado a 4 decimales, hace que el servidor recalcule un subtotal mayor que el máximo
+   * (subtotal escrito en el límite con cantidades grandes, REV-06). El `setValue` de cualquier otro caso revalida el
+   * campo y retira ese aviso (REV-03).
    */
   private deriveUnitPrice(line: LineGroup, subtotal: string): void {
     const { quantity, unitPrice } = line.controls;
     const canCompute = quantity.valid && !!subtotal.trim() && isValidSubtotal(subtotal);
-    const price = canCompute ? unitPriceFromSubtotal(quantity.value, subtotal) : null;
+    const derived = canCompute ? unitPriceFromSubtotal(quantity.value, subtotal) : null;
+    const price = derived !== null && subtotalExceedsMax(quantity.value, derived) ? null : derived;
     unitPrice.setValue(price ?? '', { emitEvent: false });
     if (canCompute && price === null) {
       unitPrice.setErrors({ ...unitPrice.errors, overflow: true });
