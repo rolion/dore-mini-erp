@@ -1,6 +1,6 @@
 # REV-2026-12-03-precargar-servicios-desde-hallazgos-08: Alertas del resumen de importación sin contraste AA
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Medium
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-01-precargar-servicios-desde-hallazgos.md (v3)
@@ -19,3 +19,6 @@ Texto `rgb(255,255,255)` sobre `rgb(58,186,244)` y sobre `rgb(84,202,104)`: < 4,
 
 ## Evidence
 Estilos computados en navegador tras una importación real (1440 px, claro).
+
+## Resolution
+Corregido: todas las alertas de la pantalla «Diagnóstico» usan el estilo tenue `bg-*-subtle text-*-emphasis border-*-subtle`.

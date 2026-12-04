@@ -76,6 +76,11 @@ class OptionalServiceColumnsTests(TestCase):  # INV-15
         self.assertEqual([(r.specialty, r.price, r.duration) for r in valid],
                          [('Operatoria dental', Decimal('100.00'), 30), ('', None, None), ('', None, None)])
 
+    def test_long_specialty_is_cut_to_150_characters(self):
+        long_name = 'Especialidad ' + 'x' * 200
+        valid, _ = parse_rows([dict(row(), **{'Especialidad odontológica': long_name})])
+        self.assertEqual(valid[0].specialty, long_name[:150])
+
 
 class ResolvedServiceTests(TestCase):  # INV-13
     def setUp(self):

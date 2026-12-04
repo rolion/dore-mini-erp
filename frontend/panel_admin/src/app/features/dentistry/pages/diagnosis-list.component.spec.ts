@@ -74,4 +74,17 @@ describe('DiagnosisListComponent', () => {
     expect(modalText).toContain('Odontología general');
     expect(api.list).toHaveBeenCalledTimes(2);
   });
+
+  it('lists created specialties even when no service was created', async () => {
+    button('Importar CSV').click(); fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.fileChosen({ item: () => new File(['x'], 'diagnosticos.csv') } as unknown as FileList);
+    api.importCsv.and.returnValue(of({ created: 0, existing: 3, skipped: [], services_not_found: [], services_created: [],
+      specialties_created: ['Endodoncia'] }));
+    component.runImport(); fixture.detectChanges(); await fixture.whenStable();
+    const modalText = document.querySelector('.modal')?.textContent ?? '';
+    expect(modalText).toContain('Especialidades creadas en Personal');
+    expect(modalText).not.toContain('Servicios creados en el catálogo');
+    expect(document.querySelector('.modal .alert-success')?.classList).toContain('bg-success-subtle');
+  });
 });

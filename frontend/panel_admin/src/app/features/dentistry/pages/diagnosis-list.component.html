@@ -16,10 +16,10 @@
       </div>
       <div class="card-body">
         <p class="text-muted"><small>{{ 'DENTISTRY.DIAGNOSES.AYUDA' | translate }}</small></p>
-        @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+        @if (success) { <p class="alert alert-success bg-success-subtle text-success-emphasis border-success-subtle" role="status">{{ success }}</p> }
         @if (loading) { <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.DIAGNOSES.CARGANDO' | translate }}</p> }
         @if (error) {
-          <p class="alert alert-danger" role="alert">{{ error }}
+          <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle" role="alert">{{ error }}
             <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="search(page)">{{ 'DENTISTRY.PLANS.REINTENTAR' | translate }}</button></p>
         }
         <form [formGroup]="filters" (ngSubmit)="search()" class="row g-2 mb-3">
@@ -109,26 +109,28 @@
     <label for="dx-file" class="form-label">{{ 'DENTISTRY.DIAGNOSES.ARCHIVO' | translate }}</label>
     <input id="dx-file" type="file" class="form-control" accept=".csv,text/csv" [disabled]="importing"
       (change)="fileChosen($any($event.target).files)">
-    @if (importError) { <p class="alert alert-danger mt-3 mb-0" role="alert">{{ importError }}</p> }
+    @if (importError) { <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle mt-3 mb-0" role="alert">{{ importError }}</p> }
     @if (importing) { <p class="mt-3 mb-0" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.DIAGNOSES.IMPORTANDO' | translate }}</p> }
     @if (importResult; as result) {
-      <div class="alert alert-success mt-3 mb-0" role="status">
+      <div class="alert alert-success bg-success-subtle text-success-emphasis border-success-subtle mt-3 mb-0" role="status">
         <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_CREADOS' | translate: { n: result.created } }}</p>
         <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_EXISTENTES' | translate: { n: result.existing } }}</p>
         <p class="mb-0">{{ 'DENTISTRY.DIAGNOSES.RES_OMITIDOS' | translate: { n: result.skipped.length } }}</p>
       </div>
-      @if (result.services_created.length) {
-        <div class="alert alert-info mt-2 mb-0" role="status">
-          <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SERVICIOS_CREADOS' | translate }}</p>
-          <ul class="mb-0">@for (name of result.services_created; track name) { <li>{{ name }}</li> }</ul>
+      @if (result.services_created.length || result.specialties_created.length) {
+        <div class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle mt-2 mb-0" role="status">
+          @if (result.services_created.length) {
+            <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SERVICIOS_CREADOS' | translate }}</p>
+            <ul class="mb-0">@for (name of result.services_created; track name) { <li>{{ name }}</li> }</ul>
+          }
           @if (result.specialties_created.length) {
-            <p class="mb-1 mt-2">{{ 'DENTISTRY.DIAGNOSES.RES_ESPECIALIDADES_CREADAS' | translate }}</p>
+            <p class="mb-1" [class.mt-2]="result.services_created.length">{{ 'DENTISTRY.DIAGNOSES.RES_ESPECIALIDADES_CREADAS' | translate }}</p>
             <ul class="mb-0">@for (name of result.specialties_created; track name) { <li>{{ name }}</li> }</ul>
           }
         </div>
       }
       @if (result.services_not_found.length) {
-        <div class="alert alert-warning mt-2 mb-0" role="alert">
+        <div class="alert alert-warning bg-warning-subtle text-warning-emphasis border-warning-subtle mt-2 mb-0" role="alert">
           <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_SIN_SERVICIO' | translate }}</p>
           <ul class="mb-0">@for (name of result.services_not_found; track name) { <li>{{ name }}</li> }</ul>
         </div>

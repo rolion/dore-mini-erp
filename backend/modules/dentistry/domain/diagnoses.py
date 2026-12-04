@@ -18,6 +18,7 @@ CSV_COLUMNS = ('Pieza', 'Hallazgo', 'Superficie', 'Diagnóstico', 'Servicio posi
 # v3, opcionales: con ellas la importación puede crear el servicio que falte (INV-15).
 SPECIALTY_COLUMN, PRICE_COLUMN, DURATION_COLUMN = 'Especialidad odontológica', 'precio_servicio', 'duracion'
 MAX_PRICE = Decimal('9999999999.99')
+MAX_SPECIALTY = 150  # largo máximo del nombre de una especialidad en Personal; lo que sobra se corta
 NO_SERVICE = frozenset({'', '—', '-', '–'})
 WHOLE_PIECE_TEXTS = frozenset({'toda la pieza', 'no aplica', 'no registrada'})
 BY_ABBR = {condition.abbr.upper(): condition.code for condition in CONDITIONS}
@@ -158,6 +159,7 @@ def parse_rows(rows: list[dict]) -> tuple[list[CsvRow], list[dict]]:
         if service in NO_SERVICE:
             valid.append(CsvRow(index, data, ''))
             continue
-        valid.append(CsvRow(index, data, service, normalize_text(raw.get(SPECIALTY_COLUMN)),
+        specialty = normalize_text(raw.get(SPECIALTY_COLUMN))[:MAX_SPECIALTY].rstrip()
+        valid.append(CsvRow(index, data, service, specialty,
                             parse_price(raw.get(PRICE_COLUMN)), parse_duration(raw.get(DURATION_COLUMN))))
     return valid, skipped

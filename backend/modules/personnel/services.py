@@ -2,6 +2,7 @@
 from uuid import UUID
 
 from modules.personnel.application.profiles import SaveProfile
+from modules.personnel.domain.profiles import ProfileValidationError
 from modules.personnel.infrastructure.django.models import ProfessionalModel, SpecialtyModel
 from modules.personnel.infrastructure.django.repositories import DjangoProfileRepository
 from shared import module_gate
@@ -22,11 +23,13 @@ def specialty_names(company_id: UUID, ids: set[UUID]) -> dict[UUID, str]:
 def ensure_specialties(company_id: UUID, names, actor_id: int) -> tuple[dict[str, UUID], list[str]]:
     """Especialidades activas por nombre (clave en minúsculas); crea las que falten. Vacío si Personal está apagado.
 
-    Devuelve `(ids por nombre, nombres creados)`. Lo usa la importación de diagnósticos de Odontología.
+    Los nombres de más de 150 caracteres se cortan a 150 (la clave es el nombre cortado). Devuelve
+    `(ids por nombre, nombres creados)`; un nombre que aun así no pase la validación se omite. Lo usa la importación
+    de diagnósticos de Odontología.
     """
     wanted = {}
     for name in names:
-        clean = ' '.join(str(name or '').split())
+        clean = ' '.join(str(name or '').split())[:150].rstrip()
         if clean:
             wanted.setdefault(clean.lower(), clean)
     if not wanted or not module_gate.is_enabled(company_id, 'personnel'):
@@ -38,9 +41,12 @@ def ensure_specialties(company_id: UUID, names, actor_id: int) -> tuple[dict[str
     save = SaveProfile(DjangoProfileRepository(company_id), users=None)
     for key, name in wanted.items():
         if key not in found:
-            found[key] = save.execute('specialties', {'name': name}, actor_id).id
+            try:
+                found[key] = save.execute('specialties', {'name': name}, actor_id).id
+            except ProfileValidationError:
+                continue
             created.append(name)
-    return {key: found[key] for key in wanted}, created
+    return {key: found[key] for key in wanted if key in found}, created
 
 
 def professional_names(company_id: UUID, ids: set[UUID]) -> dict[UUID, str]:

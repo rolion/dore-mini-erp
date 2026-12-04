@@ -144,6 +144,20 @@ class DiagnosesApiTests(SuggestionFixture, TransactionTestCase):
         self.assertEqual(ServiceModel.objects.filter(company_id=self.company, name='Sellado de fosas').count(), 1)
         self.assertEqual(SpecialtyModel.objects.filter(company_id=self.company).count(), 1)
 
+    def test_dx_import_cuts_long_specialty_names_to_150_characters(self):
+        self.modules.enable('personnel')
+        long_name = 'Odontología ' + 'muy larga ' * 20
+        rows = [HEAD_V3, (TOOTH_16, '16', 'CAR · Caries', 'O · Oclusal', 'Caries de fosas', 'Sellado de fosas',
+                          long_name, '80', '20')]
+        result = self.upload(''.join(';'.join(row) + '\r\n' for row in rows), encoding='cp1252')
+        self.assertEqual(result.status_code, 200, result.content)
+        cut = ' '.join(long_name.split())[:150].rstrip()
+        self.assertEqual(result.json()['specialties_created'], [cut])
+        specialty = SpecialtyModel.objects.get(company_id=self.company)
+        self.assertEqual((len(specialty.name), specialty.name), (len(cut), cut))
+        sellado = ServiceModel.objects.get(company_id=self.company, name='Sellado de fosas')
+        self.assertEqual(sellado.specialty_id, specialty.id)
+
     def test_dx_import_creates_services_without_specialty_when_personnel_is_off(self):
         data = self.upload(CSV_V3, encoding='cp1252').json()
         self.assertEqual((data['services_created'], data['specialties_created']), (['Sellado de fosas', 'Viejo'], []))
