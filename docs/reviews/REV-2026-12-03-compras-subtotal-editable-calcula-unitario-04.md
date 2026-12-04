@@ -1,6 +1,6 @@
 # REV-2026-12-03-compras-subtotal-editable-calcula-unitario-04: El campo calculado no cambia cuando la cantidad pasa a inválida
 
-**Status:** Open
+**Status:** Fixed (pendiente de reverificación por el Quality Gate)
 **Severity:** Low
 **Category:** SPECIFICATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1)
@@ -19,3 +19,6 @@ Cantidad 5, precio 16, subtotal `80.00`; la cantidad pasa a `0` y el subtotal si
 
 ## Evidence
 `purchase-form.component.ts`, `watchLine`: la suscripción a `quantity.valueChanges` llama `this.setDerived(subtotal, lineSubtotal(value, unitPrice.value))` y `setDerived` hace `if (value === null) return;`. Sin prueba de componente de este caso. Inferido del código (Quality Gate ciclo 3); no reproducido en el navegador.
+
+## Resolución
+Decisión del usuario en el chat (2026-12-03): «Sí, vaciarlo». PLAN v2 cambia AC-05 y los edge cases ([Specification]). `watchLine` en `purchase-form.component.ts` pasa a `deriveSubtotal`/`deriveUnitPrice`: el campo calculado queda vacío si la cantidad no es válida según su control (incluye fracciones en unidades enteras) o si el campo escrito está vacío o es inválido; el campo escrito se conserva. Pruebas de componente añadidas (cantidad inválida con ancla en el precio, fracción en unidad entera, subtotal inválido) y ajustadas las de AC-05 y REV-06.

@@ -1,6 +1,6 @@
 # TASK-compras-subtotal-editable-calcula-unitario: Subtotal editable en compras que calcula el precio unitario
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** task/TASK-compras-subtotal-editable-calcula-unitario
@@ -18,6 +18,7 @@
 | 2026-12-01 | REVIEW → PUBLISH | Quality Gate ciclo 2: PASS (REV-01 cerrado; REV-02 Low y REV-03 Low abiertos) | delivery-publish |
 | 2026-12-03 | PUBLISH → ENGINEERING → REVIEW | Merge con `main`; corrección de REV-02 y REV-03 por petición del usuario; se repite el Quality Gate | delivery-build |
 | 2026-12-03 | REVIEW → PUBLISH | Quality Gate ciclo 3: PASS (REV-01..03 cerrados; REV-04 Low SPECIFICATION abierto) | delivery-publish |
+| 2026-12-03 | PUBLISH → PLANNING → ENGINEERING → REVIEW | REV-04: el usuario aprueba vaciar el campo calculado con cantidad inválida; PLAN v2 ([Specification] AC-05) e implementación; se repite el Quality Gate | delivery-start / delivery-build |
 
 ## Investigación
 
@@ -74,7 +75,7 @@ No aplica.
 No aplica según veredicto.
 
 ## Plan
-docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1, COMPLETO)
+docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v2, COMPLETO)
 
 ## Implementación
 - **Backend (AC-06, INV-01, API-01/02):** `validate_unit_price` propio con hasta 4 decimales (`purchase.py`), `unit_price` `decimal(14,4)` + migración `0012_unit_price_four_decimals` (escrita a mano: el worktree no tiene `.env`; `makemigrations --check` confirma que coincide con los modelos), salida de `unit_price` con 4 decimales en el serializer. `shared/domain/money.py` no se toca.

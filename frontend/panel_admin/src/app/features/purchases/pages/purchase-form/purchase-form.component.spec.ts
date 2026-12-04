@@ -132,7 +132,7 @@ describe('PurchaseFormComponent', () => {
       component.addLine(BOXES, '1.5', '4.50');
       component.addLine(FLOUR, '1', '-3');
       fixture.detectChanges();
-      expect(subtotalInputs()).toEqual(['20.00', '6.75', '']);
+      expect(subtotalInputs()).toEqual(['20.00', '', '']); // 1.5 cajas no es válida: no hay subtotal (AC-05 v2)
       expect(q('[data-testid="total"]')?.textContent?.trim()).toBe('Bs 20.00');
     });
 
@@ -175,7 +175,7 @@ describe('PurchaseFormComponent', () => {
       expect(fieldValues(0)).toEqual({ quantity: '4', unitPrice: '2', subtotal: '8.00' });
     });
 
-    it('clears the derived field when the typed one is emptied and ignores invalid quantities (AC-05)', () => {
+    it('clears the derived field when the typed one is emptied or the quantity is invalid (AC-05)', () => {
       component.addLine(FLOUR, '5', '16');
       fixture.detectChanges();
       type('line-subtotal', 0, '');
@@ -185,8 +185,10 @@ describe('PurchaseFormComponent', () => {
       expect(fieldValues(0).subtotal).toBe('');
       type('line-subtotal', 0, '80');
       type('line-quantity', 0, '0');
-      expect(fieldValues(0).unitPrice).toBe('16.0000');
+      expect(fieldValues(0).unitPrice).toBe('');
       expect(fieldValues(0).subtotal).toBe('80');
+      type('line-quantity', 0, '5');
+      expect(fieldValues(0).unitPrice).toBe('16.0000');
     });
 
     it('marks the unit price invalid when the derived price exceeds the maximum (REV-01)', () => {
@@ -236,6 +238,42 @@ describe('PurchaseFormComponent', () => {
       type('line-subtotal', 0, '9999999999.999');
       expect(price.errors?.['overflow']).toBeUndefined();
       expect(q('[data-testid="line-price-error"]')?.textContent).not.toContain('excede');
+    });
+
+    it('empties the derived subtotal when the quantity becomes invalid and restores it when valid (AC-05 v2, REV-04)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      type('line-price', 0, '16');
+      expect(fieldValues(0).subtotal).toBe('80.00');
+      for (const invalid of ['0', '', 'abc']) {
+        type('line-quantity', 0, invalid);
+        expect(fieldValues(0)).withContext(invalid).toEqual({ quantity: invalid, unitPrice: '16', subtotal: '' });
+      }
+      type('line-quantity', 0, '2');
+      expect(fieldValues(0).subtotal).toBe('32.00');
+    });
+
+    it('does not compute amounts for a fraction when the unit only admits whole quantities (AC-05 v2, REV-04)', () => {
+      component.addLine(BOXES);
+      fixture.detectChanges();
+      type('line-quantity', 0, '1.5');
+      type('line-price', 0, '4');
+      expect(fieldValues(0).subtotal).toBe('');
+      type('line-subtotal', 0, '9');
+      expect(fieldValues(0).unitPrice).toBe('');
+      type('line-quantity', 0, '3');
+      expect(fieldValues(0).unitPrice).toBe('3.0000');
+    });
+
+    it('empties the unit price when the typed subtotal is invalid (AC-05 v2)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '5');
+      type('line-subtotal', 0, '80');
+      expect(fieldValues(0).unitPrice).toBe('16.0000');
+      type('line-subtotal', 0, '80.001');
+      expect(fieldValues(0).unitPrice).toBe('');
     });
 
     it('rejects a subtotal with more than two decimals and never sends it to the API (AC-05)', () => {

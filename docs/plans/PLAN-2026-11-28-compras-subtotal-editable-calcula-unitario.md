@@ -1,4 +1,4 @@
-# PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario (v1)
+# PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario (v2)
 
 **Task:** TASK-compras-subtotal-editable-calcula-unitario · **Modo:** COMPLETO · **Specification readiness:** READY
 **DDRs / ADRs:** Ninguno
@@ -37,12 +37,13 @@ El subtotal de la línea es un campo editable. La interfaz mantiene coherentes p
 - AC-02 Cantidad válida y precio unitario escrito → el subtotal se calcula (como hoy).
 - AC-03 Solo cantidad (sin precio ni subtotal) → ningún campo se rellena.
 - AC-04 Con los tres valores, al cambiar la cantidad se recalcula el campo que **no** fue el último editado (ancla): si se escribió el subtotal, se recalcula el unitario; si el precio, el subtotal.
-- AC-05 Subtotal vacío o inválido → unitario sin cambio; cantidad vacía/0 → no se calcula; vaciar el campo editado vacía el calculado (si se vacía el precio, el subtotal queda vacío; si se vacía el subtotal, el unitario queda vacío).
+- AC-05 (v2) Cuando el campo calculado no se puede calcular, queda **vacío** (nunca conserva un importe anterior): si el campo escrito (precio o subtotal) está vacío o es inválido, o si la cantidad está vacía, es 0 o es inválida (incluida una fracción en una unidad que no admite fracciones). El campo que la persona escribió se conserva tal cual.
 - AC-06 El backend acepta `unit_price` con hasta 4 decimales y rechaza 5 o más con mensaje claro; responde `unit_price` con 4 decimales; compras antiguas conservan su valor.
 - AC-07 El total del formulario sigue siendo la suma de subtotales calculados con cantidad × unitario.
 
 ## Edge cases / Error cases
-- Cantidad 0 o inválida con subtotal escrito: no se divide; el subtotal permanece como se escribió y la línea queda inválida por cantidad.
+- Cantidad 0 o inválida con subtotal escrito: no se divide; el subtotal permanece como se escribió, el precio unitario queda vacío y la línea queda inválida (v2).
+- Cantidad 0 o inválida con precio escrito: el precio permanece, el subtotal queda vacío (v2).
 - Subtotal 0 → unitario 0.0000 (válido, precio ≥ 0).
 - Subtotal con más de 2 decimales: inválido (error en el campo).
 - Resultado fuera de rango (> límite): el campo calculado se marca inválido.
@@ -127,3 +128,6 @@ Nueva migración `0012` (`AlterField` de `unit_price` de `decimal(12,2)` a `deci
 
 ## New dependencies
 Ninguna.
+
+## Changelog
+- **v2** (2026-12-03): [Specification] AC-05 y edge cases cambiados tras aprobación explícita del usuario en el chat («Sí, vaciarlo», respuesta a REV-2026-12-03-…-04): el campo calculado queda vacío cuando la cantidad está vacía, es 0 o es inválida (también fracciones en unidades enteras), y cuando el campo escrito es inválido (ya aplicado al precio en REV-02; ahora también al subtotal, mismo criterio). Antes v1 decía «unitario sin cambio» y conservaba el importe previo. [Implementation Plan] `watchLine` usa la validez del control de cantidad (que considera la unidad del producto) en vez de recalcular solo cuando el resultado no es nulo.

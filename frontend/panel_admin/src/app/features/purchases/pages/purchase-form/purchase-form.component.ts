@@ -334,62 +334,51 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
 
   /**
    * Mantiene coherentes precio unitario y subtotal: lo que se escribe fija el ancla y recalcula el otro campo; al
-   * cambiar la cantidad se recalcula el campo que no es el ancla. Los valores derivados se escriben sin emitir eventos.
+   * cambiar la cantidad se recalcula el campo que no es el ancla. Si el campo calculado no se puede calcular (cantidad
+   * vacía, 0 o inválida para la unidad, o campo escrito vacío o inválido), queda vacío: nunca conserva un importe
+   * anterior (AC-05). La validez de la cantidad es la del control, que ya considera si la unidad admite fracciones.
+   * Los valores calculados se escriben sin emitir eventos, para no disparar el cálculo inverso.
    */
   private watchLine(line: LineGroup): void {
     const { quantity, unitPrice, subtotal } = line.controls;
     unitPrice.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((price) => {
       this.anchors.set(line, 'price');
-      // Precio vacío o inválido: el subtotal no puede salir de él, así que se vacía en vez de quedar desfasado.
-      if (!price.trim() || !isValidPrice(price)) {
-        subtotal.setValue('', { emitEvent: false });
-        return;
-      }
-      this.setDerived(subtotal, lineSubtotal(quantity.value, price));
+      this.deriveSubtotal(line, price);
     });
     subtotal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
       this.anchors.set(line, 'subtotal');
-      if (!value.trim()) {
-        unitPrice.setValue('', { emitEvent: false });
-        return;
-      }
-      this.deriveUnitPrice(line, quantity.value, value);
+      this.deriveUnitPrice(line, value);
     });
-    quantity.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+    quantity.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.anchors.get(line) === 'subtotal') {
-        if (subtotal.value.trim()) this.deriveUnitPrice(line, value, subtotal.value);
-      } else if (unitPrice.value.trim()) {
-        this.setDerived(subtotal, lineSubtotal(value, unitPrice.value));
+        this.deriveUnitPrice(line, subtotal.value);
+      } else if (unitPrice.value.trim() || subtotal.value.trim()) {
+        this.deriveSubtotal(line, unitPrice.value);
       }
     });
+  }
+
+  /** Subtotal = cantidad × precio; vacío si la cantidad o el precio no son válidos. */
+  private deriveSubtotal(line: LineGroup, price: string): void {
+    const { quantity, subtotal } = line.controls;
+    const value = quantity.valid && isValidPrice(price) ? lineSubtotal(quantity.value, price) : null;
+    subtotal.setValue(value ?? '', { emitEvent: false });
   }
 
   /**
-   * Calcula el precio unitario desde cantidad y subtotal. Con datos válidos pero un resultado que excede el máximo,
-   * el precio queda vacío y marcado inválido (la línea no se puede guardar con un precio que no corresponde al subtotal).
-   * Si después la cantidad o el subtotal dejan de ser válidos, el aviso de máximo se retira (REV-03).
+   * Precio unitario = subtotal ÷ cantidad; vacío si la cantidad o el subtotal no son válidos. Con datos válidos pero
+   * un resultado que excede el máximo, el precio queda vacío y marcado inválido con su propio aviso (REV-01); el
+   * `setValue` de cualquier otro caso revalida el campo y retira ese aviso (REV-03).
    */
-  private deriveUnitPrice(line: LineGroup, quantity: string, subtotal: string): void {
-    const unitPrice = line.controls.unitPrice;
-    const price = unitPriceFromSubtotal(quantity, subtotal);
-    if (price === null && isValidQuantity(quantity) && isValidSubtotal(subtotal)) {
-      unitPrice.setValue('', { emitEvent: false });
+  private deriveUnitPrice(line: LineGroup, subtotal: string): void {
+    const { quantity, unitPrice } = line.controls;
+    const canCompute = quantity.valid && !!subtotal.trim() && isValidSubtotal(subtotal);
+    const price = canCompute ? unitPriceFromSubtotal(quantity.value, subtotal) : null;
+    unitPrice.setValue(price ?? '', { emitEvent: false });
+    if (canCompute && price === null) {
       unitPrice.setErrors({ ...unitPrice.errors, overflow: true });
       unitPrice.markAsTouched();
-      return;
     }
-    if (price === null && unitPrice.errors?.['overflow']) {
-      // La entrada dejó de ser válida: el aviso de «excede el máximo» ya no es la causa; se revalida el precio vacío.
-      unitPrice.updateValueAndValidity({ emitEvent: false });
-      return;
-    }
-    this.setDerived(unitPrice, price);
-  }
-
-  /** Escribe el valor calculado sin disparar de nuevo el cálculo inverso; si no se puede calcular, no toca el campo. */
-  private setDerived(control: FormControl<string>, value: string | null): void {
-    if (value === null) return;
-    control.setValue(value, { emitEvent: false });
   }
 
   private fill(purchase: Purchase): void {
