@@ -1,6 +1,6 @@
 # REV-2026-12-03-compras-subtotal-editable-calcula-unitario-04: El campo calculado no cambia cuando la cantidad pasa a inválida
 
-**Status:** Fixed (pendiente de reverificación por el Quality Gate)
+**Status:** Closed (corregido y verificado en el Quality Gate ciclo 4, 2026-12-03)
 **Severity:** Low
 **Category:** SPECIFICATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v1)
