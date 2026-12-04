@@ -1,0 +1,111 @@
+<section class="main-content">
+  <ul class="breadcrumb breadcrumb-style">
+    <li class="breadcrumb-item"><h5 class="page-title">{{ 'DENTISTRY.DOCUMENTS.TITULO' | translate }}</h5></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dashboard/main" [attr.aria-label]="'DENTISTRY.PLANS.IR_INICIO' | translate"><i class="fas fa-home"></i></a></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dentistry/patients">{{ 'DENTISTRY.PLANS.ODONTOLOGIA' | translate }}</a></li>
+    <li class="breadcrumb-item"><a [routerLink]="['/pocketbiz/dentistry/patients', patientId]">{{ patient?.customer?.name || ('DENTISTRY.DOCUMENTS.PACIENTE' | translate) }}</a></li>
+    <li class="breadcrumb-item active">{{ 'DENTISTRY.DOCUMENTS.TITULO' | translate }}</li>
+  </ul>
+  <div class="section-body">
+    <div class="card">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="mb-0"><strong>{{ 'DENTISTRY.DOCUMENTS.TITULO' | translate }}</strong>
+          @if (patient) { <small class="text-muted fs-6 ms-1">· {{ patient.customer.name }}</small> }</h2>
+        <button type="button" class="btn btn-primary" (click)="openUpload()" [disabled]="!canWrite"
+          [attr.title]="patient && !canWrite ? ('DENTISTRY.DOCUMENTS.ARCHIVADO_NOTA' | translate) : null">
+          {{ 'DENTISTRY.DOCUMENTS.ADJUNTAR_DOCUMENTO' | translate }}</button>
+      </div>
+      <div class="card-body">
+        @if (patient && !canWrite) {
+        <p class="alert alert-secondary" role="note">{{ 'DENTISTRY.DOCUMENTS.ARCHIVADO_NOTA' | translate }}</p>
+        }
+        @if (success) {
+        <p class="alert alert-success" role="status">{{ success }}</p>
+        }
+        @if (contextLink) {
+        <p class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge bg-primary-subtle text-primary-emphasis border">{{ contextLabel }}</span>
+          <button type="button" class="btn btn-sm btn-light" (click)="clearContext()">{{ 'DENTISTRY.DOCUMENTS.QUITAR_FILTRO' | translate }}</button>
+        </p>
+        }
+        <form [formGroup]="filters" (ngSubmit)="search()" class="row g-2 mb-3">
+          <div class="col-sm-6 col-lg-3"><label for="d-type">{{ 'DENTISTRY.DOCUMENTS.TIPO' | translate }}</label>
+            <select id="d-type" class="form-select" formControlName="type" (change)="search()">
+              <option value="">{{ 'COMMON.TODOS' | translate }}</option>
+              @for (type of docTypes; track type) { <option [value]="type">{{ typeLabel(type) }}</option> }
+            </select></div>
+          <div class="col-sm-6 col-lg-2"><label for="d-from">{{ 'DENTISTRY.DOCUMENTS.ESTUDIO_DESDE' | translate }}</label>
+            <input id="d-from" type="date" class="form-control" formControlName="studyFrom" (change)="search()"></div>
+          <div class="col-sm-6 col-lg-2"><label for="d-to">{{ 'DENTISTRY.DOCUMENTS.ESTUDIO_HASTA' | translate }}</label>
+            <input id="d-to" type="date" class="form-control" formControlName="studyTo" (change)="search()"></div>
+          @if (!contextLink) {
+          <div class="col-sm-6 col-lg-3"><label for="d-link">{{ 'DENTISTRY.DOCUMENTS.VINCULO' | translate }}</label>
+            <select id="d-link" class="form-select" formControlName="linkType" (change)="search()">
+              <option value="">{{ 'COMMON.TODOS' | translate }}</option>
+              <option value="none">{{ 'DENTISTRY.DOCUMENTS.SIN_VINCULO' | translate }}</option>
+              @for (type of linkTypes; track type) { <option [value]="type">{{ linkTypeLabel(type) }}</option> }
+            </select></div>
+          }
+          <div class="col-lg-2 d-flex align-items-end">
+            <button class="btn btn-light w-100" type="button" (click)="clear()" [disabled]="loading || !hasFilters">{{ 'COMMON.LIMPIAR_FILTROS' | translate }}</button>
+          </div>
+        </form>
+
+        @if (error) {
+        <p class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">{{ error }}
+          <button type="button" class="btn btn-sm btn-outline-danger" (click)="retry()">{{ 'COMMON.REINTENTAR' | translate }}</button></p>
+        }
+
+        @if (loading) {
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 placeholder-glow" role="status" [attr.aria-label]="'COMMON.CARGANDO' | translate">
+          @for (n of [1, 2, 3, 4]; track n) { <div class="col"><span class="placeholder d-block rounded ratio ratio-4x3"></span></div> }
+        </div>
+        } @else if (!error && !rows.length) {
+        <div class="text-center py-4">
+          <p class="mb-2">{{ (hasFilters ? 'DENTISTRY.DOCUMENTS.SIN_RESULTADOS' : 'DENTISTRY.DOCUMENTS.SIN_DOCUMENTOS') | translate }}</p>
+          @if (hasFilters) {
+          <button type="button" class="btn btn-light" (click)="clear()">{{ 'COMMON.LIMPIAR_FILTROS' | translate }}</button>
+          } @else if (canWrite) {
+          <button type="button" class="btn btn-primary" (click)="openUpload()">{{ 'DENTISTRY.DOCUMENTS.ADJUNTAR_DOCUMENTO' | translate }}</button>
+          }
+        </div>
+        } @else {
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+          @for (doc of rows; track doc.id) {
+          <div class="col">
+            <a class="card h-100 border shadow-sm text-reset text-decoration-none" [routerLink]="['/pocketbiz/dentistry/documents', doc.id]">
+              <app-document-thumbnail [document]="doc" />
+              <div class="card-body p-3">
+                <h3 class="h6 mb-1 text-break">{{ doc.current.title }}</h3>
+                <span class="badge bg-info-subtle text-info-emphasis border mb-2">{{ typeLabel(doc.doc_type) }}</span>
+                <dl class="small mb-0">
+                  <dt class="visually-hidden">{{ 'DENTISTRY.DOCUMENTS.FECHA_ESTUDIO' | translate }}</dt>
+                  <dd class="mb-0">{{ 'DENTISTRY.DOCUMENTS.ESTUDIO_EL' | translate: { date: date(doc.current.study_date) } }}</dd>
+                  <dt class="visually-hidden">{{ 'DENTISTRY.DOCUMENTS.VINCULO' | translate }}</dt>
+                  <dd class="mb-0">{{ linkText(doc.link) }}</dd>
+                  <dt class="visually-hidden">{{ 'DENTISTRY.DOCUMENTS.CARGADO_POR' | translate }}</dt>
+                  <dd class="mb-0 text-muted">{{ 'DENTISTRY.DOCUMENTS.CARGADO_POR_EL' | translate: { name: doc.current.uploaded_by_name, date: date(doc.current.uploaded_at) } }}</dd>
+                  @if (doc.versions_count > 1) {
+                  <dd class="mb-0 text-muted">{{ 'DENTISTRY.DOCUMENTS.VERSION_N' | translate: { version: doc.current.version } }}</dd>
+                  }
+                </dl>
+              </div>
+            </a>
+          </div>
+          }
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <small class="text-muted">{{ 'DENTISTRY.DOCUMENTS.TOTAL' | translate: { count: count } }}</small>
+          @if (pages > 1) {
+          <div class="d-flex gap-2 align-items-center">
+            <button class="btn btn-light" type="button" [disabled]="page <= 1 || loading" (click)="search(page - 1)">{{ 'DENTISTRY.PLANS.ANTERIOR' | translate }}</button>
+            <span>{{ 'DENTISTRY.PLANS.PAGINA' | translate: { page: page, pages: pages } }}</span>
+            <button class="btn btn-light" type="button" [disabled]="page >= pages || loading" (click)="search(page + 1)">{{ 'DENTISTRY.PLANS.SIGUIENTE' | translate }}</button>
+          </div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>

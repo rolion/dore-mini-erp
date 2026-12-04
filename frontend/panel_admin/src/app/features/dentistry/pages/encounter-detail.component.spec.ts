@@ -1,3 +1,5 @@
+import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.service';
+import { documentsStub } from '../testing/clinical-documents';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -14,7 +16,7 @@ describe('EncounterDetailComponent', () => {
 
   function create(detail: EncounterDetail = encounterDetail()) {
     TestBed.configureTestingModule({
-      providers: [
+      providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, 
         ...provideTestTranslations(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
         { provide: TreatmentPlansApiService, useValue: { encounterItems: () => of({ items: [] }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['appointmentId', 'a1']]) } } },

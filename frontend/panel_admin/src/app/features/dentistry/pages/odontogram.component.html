@@ -62,6 +62,9 @@
             @if (canCreate) {
               <button class="btn btn-sm btn-light" type="button" [disabled]="busy" (click)="startNew()">{{ 'DENTISTRY.ODONTOGRAM.NUEVA_EVALUACION' | translate }}</button>
             }
+            @if (current?.id && patient) {
+              <app-context-documents-link [patientId]="id" linkType="evaluation" [linkId]="current!.id" [canAttach]="patient.active" />
+            }
           </div>
           <div class="d-flex flex-wrap align-items-center gap-2">
             <span class="small" [class.text-danger]="state === 'error'" role="status" aria-live="polite" data-testid="save-status">{{ statusText }}</span>

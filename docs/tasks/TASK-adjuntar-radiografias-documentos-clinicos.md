@@ -1,6 +1,6 @@
 # TASK-adjuntar-radiografias-documentos-clinicos: Adjuntar radiografías y documentos clínicos al expediente
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-adjuntar-radiografias-documentos-clinicos
@@ -15,6 +15,7 @@
 | 2026-12-04 | DESIGN → ARCHITECTURE | NEEDS_ARCHITECTURE: primer almacenamiento de archivos del sistema (infraestructura, volumen, descarga autorizada) | delivery-start |
 | 2026-12-04 | ARCHITECTURE → PLANNING | ADR y DDR escritos | delivery-start |
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v1 COMPLETO, READY; PR abierto | delivery-start |
+| 2026-12-04 | ENGINEERING → REVIEW | Implementación completa (backend, despliegue, frontend, pruebas) | delivery-build |
 
 ## Investigación
 
@@ -101,7 +102,32 @@ ADR: `docs/adr/ADR-adjuntar-radiografias-documentos-clinicos-almacenamiento-priv
 `docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md` (v1, COMPLETO, READY).
 
 ## Implementación
-_Pendiente_
+**Fecha:** 2026-12-04 · **Etapa:** ENGINEERING → REVIEW (delivery-build)
+
+### Resumen
+- **Dominio** (`backend/modules/dentistry/domain/clinical_documents.py`): política (JPG/PNG/PDF por firma de bytes + extensión, 10 MB), metadatos, clasificación (tipo y vínculo) y regla de versión con conflicto — INV-01, INV-02, INV-04, INV-06, EDGE-01/02/03/05.
+- **Infraestructura**: modelos `ClinicalDocumentModel` / `ClinicalDocumentVersionModel` y migración `0012_clinical_documents` (solo `CreateModel`); `FileSystemFileStore` sobre `CLINICAL_FILES_ROOT` (sin URL, nunca sobrescribe); `DjangoClinicalDocumentRepository(company_id)` con filtros, verificación de vínculo (mismo paciente y empresa) y etiquetas de vínculo por lote — INV-03, INV-05, INV-07, AC-07.
+- **Aplicación** (`application/clinical_documents.py`): validar → guardar archivo → registrar, con borrado compensatorio si el registro falla; paciente archivado bloquea la escritura — AC-03, AC-12, EDGE-04.
+- **API** (`api/clinical_document_views.py`, API-01…08): `CompanyClinicalPermission` + módulos de Odontología; lectura de `MAX+1` bytes; descarga con `Content-Type` guardado, `nosniff`, CSP `sandbox`, `Cache-Control: private, no-store` — AC-01…AC-07, EDGE-06/07.
+- **Despliegue**: volumen `clinical-files` solo en `backend` (`compose.yaml`), directorio con dueño `app` en el `Dockerfile`, `client_max_body_size 12m` para `/api` en `nginx.conf`, guía de `nginx-proxy` (`vhost.d`) y respaldo del volumen en `docs/deployment/docker.md`; `CLINICAL_FILES_ROOT` en settings, `.env.example` y `.gitignore` (`backend/var/`).
+- **Frontend** (`features/dentistry`): modelo y `ClinicalDocumentsApiService` (progreso de subida, Blob autenticado, errores traducidos); `DocumentUploadDialogComponent` (UI-03, AC-08, AC-09); `PatientDocumentsComponent` en `patients/:id/documents` (UI-01, UI-06, AC-07, AC-11, AC-12); `ClinicalDocumentDetailComponent` en `documents/:documentId` (UI-02, UI-07, AC-06, AC-10); `DocumentThumbnailComponent`; `PatientDocumentsSummaryComponent` en el detalle del paciente (UI-04); `ContextDocumentsLinkComponent` en atención, plan y odontograma (UI-05); claves `DENTISTRY.DOCUMENTS.*` en es/en/pt (UI-08).
+- **Pruebas**: backend 11 de dominio + 19 de API (suite `modules.dentistry`: 247 OK); frontend specs de servicio, diálogo, galería, detalle y enlace contextual; specs existentes de `patient-detail`, `encounter-detail` y `treatment-plan-detail` usan un stub del servicio de documentos (`testing/clinical-documents.ts`). Verificación propia, no Quality Gate.
+
+### Pantallas de referencia y componentes
+Galería: plantilla «Lista de solo lectura con filtros» (`movement-list`/`treatment-plan-list`: breadcrumb, `.card`, fila de filtros, paginación anterior/siguiente). Detalle: plantilla Detalle (`dl` en columna derecha) como `treatment-plan-detail`. Diálogo: `NgbModal` como `diagnosis-dialog`. Resumen: tarjeta como `patient-treatment-plans`. Nuevo patrón documentado en `design-system.md` §5 («Galería de documentos con filtros»).
+
+### Desviaciones respecto al plan (detalle de implementación)
+1. **Campos desnormalizados** `current_version` y `current_study_date` en el documento: permiten ordenar/filtrar por fecha del estudio vigente y bloquear el reemplazo (`select_for_update`) sin subconsultas. Se actualizan solo al agregar una versión.
+2. **Vista previa de PDF** en `<iframe>` **sin** atributo `sandbox`: Chrome no muestra su visor de PDF dentro de un iframe con `sandbox` (la vista previa quedaba en blanco). El contenido es un Blob del propio origen pedido por la API autenticada; la URL directa del archivo mantiene CSP `sandbox` + `nosniff`.
+3. **Éxito** como `alert-success` con `role="status"` en la pantalla (el módulo Odontología no usa toasts) en lugar de toast.
+4. **Tipo documental** con badge `bg-info-subtle text-info-emphasis border` (texto) en lugar de `app-status-badge`, cuyo ícono denota estado y no categoría.
+5. Íconos Font Awesome (`far fa-file-pdf`, `far fa-image`), que es el set del proyecto; se corrigió la referencia en el DDR y en `design-system.md`.
+6. Paciente archivado: 400 con campo `patient` (AC-12), en vez del 409 `invalid_state` que usan planes y proformas; la UI lo traduce a «perfil archivado».
+
+### Deuda técnica / pendientes operativos
+- Respaldo del volumen `clinical-files` fuera del deploy (documentado; ADR §rollback).
+- `client_max_body_size` del `nginx-proxy` externo debe ajustarse en el servidor antes del primer uso.
+- No se verificó en la app levantada (queda para delivery-publish).
 
 ## Review
 _Pendiente_

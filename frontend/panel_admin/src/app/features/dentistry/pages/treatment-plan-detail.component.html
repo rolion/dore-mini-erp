@@ -27,6 +27,7 @@
               <a [routerLink]="['/pocketbiz/dentistry/patients', p.customer_id]">{{ p.patient_name }}</a>
               @if (p.professional) { · <span class="text-body-secondary">{{ 'DENTISTRY.PLANS.PROFESIONAL' | translate }}:</span>&ngsp; {{ p.professional.name }} }
               · <span class="text-body-secondary">{{ 'DENTISTRY.PLANS.FECHA' | translate }}:</span>&ngsp; {{ p.date | date: 'dd/MM/yyyy' }}</p>
+            <div class="mt-2"><app-context-documents-link [patientId]="p.customer_id" linkType="treatment_plan" [linkId]="p.id" /></div>
           </div>
           <div class="d-flex flex-wrap gap-2">
             @if (can('edit')) { <a class="btn btn-outline-primary btn-touch" [routerLink]="['/pocketbiz/dentistry/treatment-plans', p.id, 'editar']">{{ 'DENTISTRY.PLANS.EDITAR' | translate }}</a> }

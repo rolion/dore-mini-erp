@@ -1,3 +1,5 @@
+import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.service';
+import { documentsStub } from '../testing/clinical-documents';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -35,7 +37,7 @@ describe('TreatmentPlanDetailComponent', () => {
 
   function create(value: TreatmentPlan = plan()) {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
+      providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ planId: 'p1' }) } } }],
     });
     http = TestBed.inject(HttpTestingController);
@@ -151,7 +153,7 @@ describe('TreatmentPlanDetailComponent', () => {
 
   it('shows an error with retry when loading fails and a notice for cancelled plans', () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
+      providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ planId: 'p1' }) } } }],
     });
     http = TestBed.inject(HttpTestingController);
