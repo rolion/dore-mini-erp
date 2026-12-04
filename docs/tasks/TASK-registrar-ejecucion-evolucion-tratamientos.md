@@ -1,6 +1,6 @@
 # TASK-registrar-ejecucion-evolucion-tratamientos: Registrar ejecución y evolución de tratamientos (PB-ODO-004)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
@@ -17,6 +17,7 @@
 | 2026-12-04 | ENGINEERING → REVIEW | Implementación y pruebas completas | delivery-build |
 | 2026-12-04 | REVIEW → PUBLISH | Quality Gate PASS (6 hallazgos Low, no bloqueantes) | delivery-publish |
 | 2026-12-04 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-01..06 a pedido del usuario; nuevo Quality Gate | delivery-build |
+| 2026-12-04 | REVIEW → PUBLISH | Segundo Quality Gate PASS (2 hallazgos Low) | delivery-publish |
 
 ## Investigación
 
@@ -146,6 +147,12 @@ Hallazgos (no bloqueantes, abiertos):
 - REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-04 (Low): Casos borde de la Specification sin prueba dedicada
 - REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-05 (Low): Resumen de confirmación sin paciente ni cita
 - REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-06 (Low): Detalles menores de consistencia visual y accesibilidad
+
+**Segundo Quality Gate (tras corregir REV-01..06): PASS.** Backend 2756 pruebas OK; `makemigrations --check` sin cambios; ruff/flake8/bandit OK. Frontend Karma 2061 OK (líneas 89.49 %); lint, build e `i18n:check` (0 faltantes) OK. `npm audit` reporta 9 vulnerabilidades en dependencias de desarrollo/transitivas, sin cambios de `package.json`/`package-lock.json` en este PR (deuda previa). Revisión visual en navegador OK; los estados de borrador, aviso al finalizar, error de fecha y resumen con paciente/cita quedaron cubiertos por specs, no recorridos en navegador.
+
+Hallazgos nuevos (no bloqueantes, abiertos):
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-07 (Low, PLAN): pruebas consolidadas en `test_clinical_session_api.py` sin actualizar el plan.
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-08 (Low): orden de `takeUntilDestroyed` en `confirm()`.
 
 ## Publicación
 PR #156 listo para aprobación humana (no se mergea). Cambio sensible: base de datos (migraciones 0012-0014 con backfill) y autorización (permiso de escritura por profesional con especialidad), respaldado por ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-enmiendas. Hallazgos Low abiertos en `docs/reviews/`.
