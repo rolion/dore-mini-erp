@@ -91,6 +91,12 @@ class ClinicalDocumentService:
         data['patient_active'] = self.require_patient(document.customer_id).active
         return data
 
+    def list_documents(self, customer_id, *, doc_type='', study_from=None, study_to=None, link_type='', link_id=None):
+        """Documentos del paciente filtrados (API-02); consulta paginable, ordenada por fecha del estudio."""
+        self.require_patient(customer_id)
+        return self.repository.for_patient(customer_id, doc_type=doc_type, study_from=study_from, study_to=study_to,
+                                           link_type=link_type, link_id=link_id)
+
     def link_options(self, customer_id) -> list[dict]:
         self.require_patient(customer_id)
         return self.repository.link_options(customer_id)

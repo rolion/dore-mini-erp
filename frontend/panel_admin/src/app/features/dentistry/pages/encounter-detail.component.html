@@ -71,7 +71,7 @@
               </dl>
               <a class="btn btn-sm btn-outline-primary" [routerLink]="['/pocketbiz/dentistry/patients', item.patient.id]">{{ 'DENTISTRY.ENCOUNTER.VER_EXPEDIENTE' | translate }}</a>
               @if (item.encounter; as enc) {
-                <div class="mt-2"><app-context-documents-link [patientId]="item.patient.id" linkType="encounter" [linkId]="enc.id" [canAttach]="enc.status !== 'cancelled'" /></div>
+                <div class="mt-2"><app-context-documents-link [patientId]="item.patient.id" linkType="encounter" [linkId]="enc.id" [canAttach]="item.patient.active && enc.status !== 'cancelled'" /></div>
               }
             </div>
 

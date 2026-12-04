@@ -19,6 +19,8 @@
 | 2026-12-04 | REVIEW → PLANNING | Quality Gate 1 FAIL: REV-01 (SPECIFICATION, UI-07) y REV-02…05 (IMPLEMENTATION); revisión visual pendiente | delivery-publish |
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v2: UI-07 aprobado por el usuario (REV-01); DDR, ADR y design-system alineados (REV-03) | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | REV-02, REV-04 y REV-05 corregidos con pruebas | delivery-build |
+| 2026-12-04 | REVIEW → ENGINEERING | Quality Gate 2 FAIL: REV-06 (Medium), REV-07/08 (Low); revisión visual no verificada de forma independiente | delivery-publish |
+| 2026-12-04 | ENGINEERING → REVIEW | REV-06, REV-07 y REV-08 corregidos | delivery-build |
 
 ## Investigación
 
@@ -102,7 +104,7 @@ DDR: `docs/design/DDR-adjuntar-radiografias-documentos-clinicos-pantallas-docume
 ADR: `docs/adr/ADR-adjuntar-radiografias-documentos-clinicos-almacenamiento-privado-y-descarga.md`. Archivos en un `FileSystemStorage` privado (`CLINICAL_FILES_ROOT`, volumen Docker `clinical-files`), nunca servido por nginx; descarga solo por API con `CompanyClinicalPermission`, filtrado por `company_id`; validación de firma de bytes y tamaño antes de escribir; escritura y registro con compensación; versiones solo hacia adelante.
 
 ## Plan
-`docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md` (v1, COMPLETO, READY).
+`docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md` (v2, COMPLETO, READY; v2 aprueba UI-07, ver Changelog).
 
 ## Implementación
 **Fecha:** 2026-12-04 · **Etapa:** ENGINEERING → REVIEW (delivery-build)
@@ -126,6 +128,8 @@ Galería: plantilla «Lista de solo lectura con filtros» (`movement-list`/`trea
 4. **Tipo documental** con badge `bg-info-subtle text-info-emphasis border` (texto) en lugar de `app-status-badge`, cuyo ícono denota estado y no categoría.
 5. Íconos Font Awesome (`far fa-file-pdf`, `far fa-image`), que es el set del proyecto; se corrigió la referencia en el DDR y en `design-system.md`.
 6. Paciente archivado: 400 con campo `patient` (AC-12), en vez del 409 `invalid_state` que usan planes y proformas; la UI lo traduce a «perfil archivado».
+7. **Vínculo a una atención** en el detalle del documento: enlaza a la galería filtrada por esa atención, no a la pantalla de la atención, porque esa ruta es por cita (`appointments/:appointmentId`) y el documento solo guarda el `encounter_id`. Planes y evaluaciones sí enlazan a su pantalla.
+8. **«Adjuntar» contextual** (REV-06, Gate 2): en planes solo con estado borrador o confirmado (los que API-07 acepta como vínculo); en atenciones, además, solo con el paciente activo. El detalle del plan no carga el paciente: si está archivado, «Adjuntar» lleva a la galería, que muestra la nota de perfil archivado.
 
 ### Deuda técnica / pendientes operativos
 - Respaldo del volumen `clinical-files` fuera del deploy (documentado; ADR §rollback).

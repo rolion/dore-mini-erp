@@ -120,10 +120,10 @@ class PatientDocumentListCreateView(DocumentView):
     def get(self, request, customer_id):
         filters = _validated(ListFiltersSerializer, request.query_params).validated_data
         service = _service(request)
-        _run(lambda: service.require_patient(customer_id), atomic=False)
-        rows = service.repository.for_patient(
+        rows = _run(lambda: service.list_documents(
             customer_id, doc_type=filters.get('type', ''), study_from=filters.get('study_from'),
-            study_to=filters.get('study_to'), link_type=filters.get('link_type', ''), link_id=filters.get('link_id'))
+            study_to=filters.get('study_to'), link_type=filters.get('link_type', ''), link_id=filters.get('link_id')),
+            atomic=False)
         paginator = ProformaPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response(service.summaries(page))

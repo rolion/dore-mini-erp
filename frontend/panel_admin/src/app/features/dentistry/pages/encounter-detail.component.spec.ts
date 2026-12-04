@@ -81,6 +81,15 @@ describe('EncounterDetailComponent', () => {
     expect(finish?.classList).toContain('btn-touch');
   });
 
+  it('hides «Adjuntar» on the encounter of an archived patient (REV-06, AC-12)', () => {
+    const upload = (fixture: { nativeElement: unknown }) => (fixture.nativeElement as HTMLElement).querySelector('app-context-documents-link a[href*="upload=1"]');
+    expect(upload(create(inProgress()))).not.toBeNull();
+    http.verify(); TestBed.resetTestingModule();
+    const archived = inProgress();
+    archived.patient = { ...archived.patient, active: false };
+    expect(upload(create(archived))).toBeNull();
+  });
+
   it('shows read-only notes as text, with an explicit empty message', () => {
     const done = inProgress({ allowed_actions: [] });
     done.encounter = { ...done.encounter!, status: 'finished', finished_at: '2030-01-07T09:40:00-04:00', finished_by: { id: 1, name: 'ana' } };

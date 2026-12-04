@@ -74,6 +74,17 @@ describe('TreatmentPlanDetailComponent', () => {
     expect(element.querySelectorAll('tbody tr:not(.table-light)')[0].textContent).not.toContain('Resolver aceptación');
   });
 
+  it('offers «Adjuntar» only on draft or confirmed plans, the ones the server accepts as a link (REV-06)', () => {
+    const upload = (fixture: { nativeElement: unknown }) => (fixture.nativeElement as HTMLElement).querySelector('app-context-documents-link a[href*="upload=1"]');
+    expect(upload(create(plan({ status: 'confirmed' })))).not.toBeNull();
+    for (const status of ['superseded', 'cancelled'] as const) {
+      http.verify(); TestBed.resetTestingModule();
+      const fixture = create(plan({ status, allowed_actions: [] }));
+      expect(upload(fixture)).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-context-documents-link')?.textContent).toContain('Documentos');
+    }
+  });
+
   it('offers only the actions the server allows', () => {
     const element = create().nativeElement as HTMLElement;
     const text = element.textContent ?? '';
