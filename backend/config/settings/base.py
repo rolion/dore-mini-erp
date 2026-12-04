@@ -88,6 +88,9 @@ REGISTRATION_ENABLED = env.bool('REGISTRATION_ENABLED', default=True)
 
 STATIC_URL = 'static/'
 
+# Archivos clínicos privados (PB-ODO-005): nunca se sirven por HTTP; solo la API autorizada los lee.
+CLINICAL_FILES_ROOT = env('CLINICAL_FILES_ROOT', default=str(BASE_DIR / 'var' / 'clinical-files'))
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 REST_FRAMEWORK = {
