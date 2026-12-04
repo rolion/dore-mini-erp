@@ -72,7 +72,7 @@ No aplica según veredicto.
   - La vista de detalle expone `recost_blocker` (aditivo, solo en el detalle) junto a `can_recost`; `POST …/recost/` no cambia (paso 3; API-01; INV-03).
 - **Frontend** (`features/production`):
   - `Order.recostBlocker` y su mapeo en `orders-api.service.ts`.
-  - En `order-detail`, con motivo el botón va `disabled` (`tabindex=-1`) dentro de un `span` enfocable con `NgbTooltip` (`triggers="hover focus click"`, `container="body"`). El `span` es el control accesible: `role="button"`, `aria-disabled="true"` y `aria-label` con el motivo; el botón interno queda `aria-hidden` (REV-01). El getter `recostTooltip` traduce cada motivo con `tr()` y usa un texto genérico para motivos desconocidos (paso 5; UI-01; AC-06, AC-07; EDGE-03).
+  - En `order-detail`, con motivo el botón va `disabled` (`tabindex=-1`) dentro de un `span` enfocable con `NgbTooltip` (`triggers="hover focus"`, `container="body"`; un clic o toque abre el tooltip al enfocar el contenedor, REV-04). El `span` es el control accesible: `role="button"`, `aria-disabled="true"` y `aria-label` con el motivo; el botón interno queda `aria-hidden` (REV-01). El getter `recostTooltip` traduce cada motivo con `tr()` y usa un texto genérico para motivos desconocidos (paso 5; UI-01; AC-06, AC-07; EDGE-03).
   - Textos `PRODUCTION.ORDERS.RECOST.BLOCKED.*` en es/en/pt.
 - **Pruebas.**
   - API (`OrderRecostApiTests`): Costeo deshabilitado, sin valoración, sin promedio de insumo, sin promedio de bolsa con lote costeado, todo disponible y sin lote, y `recost_blocker` solo en el detalle.

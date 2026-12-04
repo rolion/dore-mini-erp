@@ -395,6 +395,18 @@ describe('OrderDetailComponent', () => {
         fixture.detectChanges();
       });
 
+      it('keeps the tooltip open when a tap focuses the wrapper and then clicks it (touch)', () => {  // AC-07
+        TestBed.resetTestingModule();
+        const fixture = setup(blocked('costing_disabled'));
+        const target = wrapper(fixture.nativeElement);
+        target.dispatchEvent(new FocusEvent('focusin'));
+        target.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+        expect(document.querySelector('ngb-tooltip-window')?.textContent).toContain('habilita el módulo Costeo');
+        target.dispatchEvent(new FocusEvent('focusout'));
+        fixture.detectChanges();
+      });
+
       it('has a text for each reason and a generic one for an unknown reason', () => {  // AC-06, EDGE-03
         const expected: [string, string][] = [
           ['costing_disabled', 'habilita el módulo Costeo'], ['costing_not_valued', 'adopta la valoración inicial'],
