@@ -35,11 +35,14 @@ import {
 import { Supplier } from '../../models/supplier';
 import { PurchasesApiService } from '../../services/purchases-api.service';
 import {
+  MONEY_MAX,
+  exceedsMoneyMax,
   isValidPrice,
   isValidQuantity,
   isValidSubtotal,
   lineSubtotal,
   purchaseTotal,
+  subtotalExceedsMax,
   unitPriceFromSubtotal,
 } from '../../services/purchase-amounts';
 import { SupplierQuickCreateService } from '../../services/supplier-quick-create.service';
@@ -82,7 +85,8 @@ function priceRule(control: AbstractControl<string>): ValidationErrors | null {
 
 /** El subtotal escrito es opcional (solo ayuda a calcular el precio unitario); si se escribe, debe ser un importe. */
 function subtotalRule(control: AbstractControl<string>): ValidationErrors | null {
-  return !control.value.trim() || isValidSubtotal(control.value) ? null : { subtotal: true };
+  if (!control.value.trim() || isValidSubtotal(control.value)) return null;
+  return exceedsMoneyMax(control.value) ? { subtotalMax: true } : { subtotal: true };
 }
 
 export type LineGroup = FormGroup<{
@@ -245,6 +249,9 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
     if (field === 'unitPrice' && line.controls.unitPrice.errors?.['overflow']) {
       return tr('PURCHASES.PURCHASE_FORM.EL_PRECIO_CALCULADO_EXCEDE_EL');
     }
+    if (field === 'subtotal' && line.controls.subtotal.errors?.['overflow']) {
+      return tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_CALCULADO_EXCEDE_EL');
+    }
     const control = line.controls[field === 'productId' ? 'product' : field];
     if (!(control.invalid && (control.touched || control.dirty))) return '';
     switch (field) {
@@ -259,7 +266,9 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
       case 'unitPrice':
         return tr('PURCHASES.PURCHASE_FORM.EL_PRECIO_DEBE_SER_CERO');
       case 'subtotal':
-        return tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_DEBE_SER_CERO');
+        return line.controls.subtotal.errors?.['subtotalMax']
+          ? tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_NO_PUEDE_SUPERAR', { p0: MONEY_MAX })
+          : tr('PURCHASES.PURCHASE_FORM.EL_SUBTOTAL_DEBE_SER_CERO');
     }
   }
 
@@ -358,11 +367,19 @@ export class PurchaseFormComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
-  /** Subtotal = cantidad × precio; vacío si la cantidad o el precio no son válidos. */
+  /**
+   * Subtotal = cantidad × precio; vacío si la cantidad o el precio no son válidos. Si cantidad × precio supera el
+   * máximo, el subtotal queda vacío y marcado inválido con su propio aviso (REV-05); el `setValue` de cualquier otro
+   * caso lo revalida y retira ese aviso.
+   */
   private deriveSubtotal(line: LineGroup, price: string): void {
     const { quantity, subtotal } = line.controls;
-    const value = quantity.valid && isValidPrice(price) ? lineSubtotal(quantity.value, price) : null;
-    subtotal.setValue(value ?? '', { emitEvent: false });
+    const canCompute = quantity.valid && isValidPrice(price);
+    subtotal.setValue((canCompute ? lineSubtotal(quantity.value, price) : null) ?? '', { emitEvent: false });
+    if (canCompute && subtotalExceedsMax(quantity.value, price)) {
+      subtotal.setErrors({ ...subtotal.errors, overflow: true });
+      subtotal.markAsTouched();
+    }
   }
 
   /**

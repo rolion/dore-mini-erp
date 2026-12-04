@@ -276,6 +276,49 @@ describe('PurchaseFormComponent', () => {
       expect(fieldValues(0).unitPrice).toBe('');
     });
 
+    it('accepts a subtotal of exactly the maximum computed from the price (REV-05)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '1');
+      type('line-price', 0, '9999999999.99');
+      const subtotal = component.items.at(0).controls.subtotal;
+      expect(subtotal.value).toBe('9999999999.99');
+      expect(subtotal.valid).toBeTrue();
+    });
+
+    it('marks the computed subtotal invalid when quantity × price exceeds the maximum (REV-05)', () => {
+      validDraft();
+      component.addLine(BOXES);
+      fixture.detectChanges();
+      type('line-quantity', 1, '1');
+      type('line-price', 1, '9999999999.99');
+      type('line-quantity', 1, '2');
+      const subtotal = component.items.at(1).controls.subtotal;
+      expect(subtotal.value).toBe('');
+      expect(subtotal.errors?.['overflow']).toBeTrue();
+      expect(fixture.debugElement.queryAll(By.css('[data-testid="line-subtotal-error"]'))[0]?.nativeElement.textContent).toContain('excede');
+      expect(q<HTMLButtonElement>('[data-testid="save"]')?.disabled).toBeTrue();
+      expect(q('[data-testid="total"]')?.textContent?.trim()).toBe('Bs 25.00');
+      type('line-quantity', 1, '1');
+      expect(subtotal.value).toBe('9999999999.99');
+      expect(subtotal.errors).toBeNull();
+      expect(q<HTMLButtonElement>('[data-testid="save"]')?.disabled).toBeFalse();
+    });
+
+    it('rejects a typed subtotal above the maximum and does not derive a price from it (REV-05)', () => {
+      component.addLine(FLOUR);
+      fixture.detectChanges();
+      type('line-quantity', 0, '1');
+      type('line-subtotal', 0, '10000000000');
+      const line = component.items.at(0).controls;
+      expect(line.subtotal.errors?.['subtotalMax']).toBeTrue();
+      expect(line.unitPrice.value).toBe('');
+      expect(q('[data-testid="line-subtotal-error"]')?.textContent).toContain('9999999999.99');
+      type('line-subtotal', 0, '9999999999.99');
+      expect(line.subtotal.valid).toBeTrue();
+      expect(line.unitPrice.value).toBe('9999999999.9900');
+    });
+
     it('rejects a subtotal with more than two decimals and never sends it to the API (AC-05)', () => {
       component.addLine(FLOUR, '5', '');
       fixture.detectChanges();

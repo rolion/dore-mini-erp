@@ -1978,6 +1978,8 @@
       "EL_PRECIO_DEBE_SER_CERO": "O preço deve ser zero ou maior (até 4 casas decimais).",
       "EL_SUBTOTAL_DEBE_SER_CERO": "O subtotal deve ser zero ou maior (até 2 casas decimais).",
       "EL_PRECIO_CALCULADO_EXCEDE_EL": "O preço calculado excede o máximo permitido: revise a quantidade ou o subtotal.",
+      "EL_SUBTOTAL_CALCULADO_EXCEDE_EL": "O subtotal calculado excede o máximo permitido: revise a quantidade ou o preço.",
+      "EL_SUBTOTAL_NO_PUEDE_SUPERAR": "O subtotal não pode ultrapassar {{p0}}.",
       "SELECCIONA_UN_PROVEEDOR_ACTIVO": "Selecione um fornecedor ativo.",
       "LA_FECHA_DE_COMPRA_ES": "A data da compra é obrigatória.",
       "LAS_NOTAS_NO_PUEDEN_SUPERAR": "As observações não podem ultrapassar {{p0}} caracteres.",

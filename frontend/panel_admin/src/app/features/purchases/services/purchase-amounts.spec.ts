@@ -1,4 +1,13 @@
-import { isValidPrice, isValidQuantity, isValidSubtotal, lineSubtotal, purchaseTotal, unitPriceFromSubtotal } from './purchase-amounts';
+import {
+  exceedsMoneyMax,
+  isValidPrice,
+  isValidQuantity,
+  isValidSubtotal,
+  lineSubtotal,
+  purchaseTotal,
+  subtotalExceedsMax,
+  unitPriceFromSubtotal,
+} from './purchase-amounts';
 
 describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
   it('multiplies quantity by price with two decimals', () => {
@@ -25,8 +34,22 @@ describe('purchase-amounts (INV-06, EDGE-01, EDGE-02)', () => {
   });
 
   it('does not lose precision with large amounts', () => {
-    expect(lineSubtotal('99999999.999', '9999999999.99')).toBe('999999999989000000.00');
+    expect(lineSubtotal('1', '9999999999.99')).toBe('9999999999.99');
     expect(lineSubtotal('12345678.901', '0.07')).toBe('864197.52');
+  });
+
+  it('allows a subtotal of exactly the maximum and rejects anything above it (REV-05)', () => {
+    expect(subtotalExceedsMax('1', '9999999999.99')).toBeFalse();
+    expect(subtotalExceedsMax('2', '9999999999.99')).toBeTrue();
+    expect(subtotalExceedsMax('99999999.999', '9999999999.99')).toBeTrue();
+    expect(lineSubtotal('2', '9999999999.99')).toBeNull();
+    expect(subtotalExceedsMax('', '1')).toBeFalse();
+    expect(purchaseTotal([{ quantity: '2', unitPrice: '9999999999.99' }, { quantity: '1', unitPrice: '5' }])).toBe('5.00');
+    expect(isValidSubtotal('9999999999.99')).toBeTrue();
+    expect(isValidSubtotal('10000000000.00')).toBeFalse();
+    expect(exceedsMoneyMax('10000000000')).toBeTrue();
+    expect(exceedsMoneyMax('9999999999.99')).toBeFalse();
+    expect(exceedsMoneyMax('x')).toBeFalse();
   });
 
   it('keeps a typed subtotal when the unit price has four decimals (AC-01)', () => {
