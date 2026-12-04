@@ -1243,6 +1243,7 @@
       "RES_CREADOS": "New diagnoses: {{n}}",
       "RES_EXISTENTES": "Already existed: {{n}}",
       "RES_OMITIDOS": "Skipped rows: {{n}}",
+      "RES_TERMINADA": "Import finished. To import another file, choose it above.",
       "RES_SIN_SERVICIO": "These services could not be linked (they do not exist and the file has no valid price and duration, or they are inactive); their diagnoses have no service:",
       "RES_VER_OMITIDOS": "See skipped rows",
       "RES_FILA": "Row {{row}}: {{reason}}",

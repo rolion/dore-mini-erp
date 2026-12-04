@@ -1243,6 +1243,7 @@
       "RES_CREADOS": "Diagnósticos nuevos: {{n}}",
       "RES_EXISTENTES": "Ya existían: {{n}}",
       "RES_OMITIDOS": "Filas omitidas: {{n}}",
+      "RES_TERMINADA": "Importación terminada. Para importar otro archivo, elígelo arriba.",
       "RES_SIN_SERVICIO": "Estos servicios no se pudieron enlazar (no existen y el archivo no trae precio y duración válidos, o están inactivos); sus diagnósticos quedaron sin servicio:",
       "RES_VER_OMITIDOS": "Ver filas omitidas",
       "RES_FILA": "Fila {{row}}: {{reason}}",

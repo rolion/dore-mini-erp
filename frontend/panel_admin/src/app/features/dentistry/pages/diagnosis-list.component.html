@@ -107,7 +107,7 @@
   <div class="modal-body">
     <p class="text-muted"><small>{{ 'DENTISTRY.DIAGNOSES.IMPORTAR_AYUDA' | translate }}</small></p>
     <label for="dx-file" class="form-label">{{ 'DENTISTRY.DIAGNOSES.ARCHIVO' | translate }}</label>
-    <input id="dx-file" type="file" class="form-control" accept=".csv,text/csv" [disabled]="importing"
+    <input #fileInput id="dx-file" type="file" class="form-control" accept=".csv,text/csv" [disabled]="importing"
       (change)="fileChosen($any($event.target).files)">
     @if (importError) { <p class="alert alert-danger bg-danger-subtle text-danger-emphasis border-danger-subtle mt-3 mb-0" role="alert">{{ importError }}</p> }
     @if (importing) { <p class="mt-3 mb-0" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.DIAGNOSES.IMPORTANDO' | translate }}</p> }
@@ -115,7 +115,8 @@
       <div class="alert alert-success bg-success-subtle text-success-emphasis border-success-subtle mt-3 mb-0" role="status">
         <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_CREADOS' | translate: { n: result.created } }}</p>
         <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_EXISTENTES' | translate: { n: result.existing } }}</p>
-        <p class="mb-0">{{ 'DENTISTRY.DIAGNOSES.RES_OMITIDOS' | translate: { n: result.skipped.length } }}</p>
+        <p class="mb-1">{{ 'DENTISTRY.DIAGNOSES.RES_OMITIDOS' | translate: { n: result.skipped.length } }}</p>
+        <p class="mb-0 small">{{ 'DENTISTRY.DIAGNOSES.RES_TERMINADA' | translate }}</p>
       </div>
       @if (result.services_created.length || result.specialties_created.length) {
         <div class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle mt-2 mb-0" role="status">
@@ -145,6 +146,6 @@
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-light" (click)="modal.dismiss()">{{ 'COMMON.CERRAR' | translate }}</button>
-    <button type="button" class="btn btn-primary" [disabled]="!importFile || importing" (click)="runImport()">{{ 'DENTISTRY.DIAGNOSES.IMPORTAR_BOTON' | translate }}</button>
+    <button type="button" class="btn btn-primary" [disabled]="!importFile || importing" (click)="runImport(fileInput)">{{ 'DENTISTRY.DIAGNOSES.IMPORTAR_BOTON' | translate }}</button>
   </div>
 </ng-template>

@@ -87,4 +87,17 @@ describe('DiagnosisListComponent', () => {
     expect(modalText).not.toContain('Servicios creados en el catálogo');
     expect(document.querySelector('.modal .alert-success')?.classList).toContain('bg-success-subtle');
   });
+
+  it('clears the file field after importing and tells how to import again', async () => {
+    button('Importar CSV').click(); fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const input = document.querySelector<HTMLInputElement>('#dx-file')!;
+    component.fileChosen({ item: () => new File(['x'], 'diagnosticos.csv') } as unknown as FileList); fixture.detectChanges();
+    api.importCsv.and.returnValue(of({ created: 1, existing: 0, skipped: [], services_not_found: [], services_created: [], specialties_created: [] }));
+    const clear = spyOnProperty(input, 'value', 'set');
+    button('Importar').click(); fixture.detectChanges(); await fixture.whenStable();
+    expect(clear).toHaveBeenCalledWith('');
+    expect(component.importFile).toBeNull();
+    expect(document.querySelector('.modal')?.textContent).toContain('Importación terminada. Para importar otro archivo, elígelo arriba.');
+  });
 });

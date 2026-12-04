@@ -145,7 +145,8 @@ export class DiagnosisListComponent implements OnInit {
     this.importFile = file;
   }
 
-  runImport(): void {
+  /** Al terminar vacía el campo de archivo: el botón Importar queda deshabilitado hasta elegir otro archivo. */
+  runImport(input?: HTMLInputElement): void {
     if (!this.importFile || this.importing) return;
     this.importing = true;
     this.importError = '';
@@ -153,6 +154,7 @@ export class DiagnosisListComponent implements OnInit {
       next: result => {
         this.importResult = result;
         this.importFile = null;
+        if (input) input.value = '';
         if (result.created) this.search(1);
       },
       error: (failure: PlanFailure) => { this.importError = failure.fields['file'] || failure.message; },
