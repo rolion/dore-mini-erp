@@ -12,12 +12,12 @@ import {
   appointmentTone, encounterStatusLabel, encounterTone,
 } from '../models/encounter';
 import { EncountersApiService, encounterFailure } from '../services/encounters-api.service';
-import { EncounterTreatmentSessionsComponent } from '../components/encounter-treatment-sessions.component';
+import { EncounterClinicalSessionComponent } from '../components/encounter-clinical-session.component';
 
 /** Atención odontológica de una cita: resumen del paciente, estado clínico, odontograma opcional y observaciones. */
 @Component({
   selector: 'app-encounter-detail',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, EncounterTreatmentSessionsComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, EncounterClinicalSessionComponent],
   templateUrl: './encounter-detail.component.html',
   styleUrl: './encounter-detail.component.scss',
 })

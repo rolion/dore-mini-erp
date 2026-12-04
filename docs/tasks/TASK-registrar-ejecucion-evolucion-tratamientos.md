@@ -1,6 +1,6 @@
 # TASK-registrar-ejecucion-evolucion-tratamientos: Registrar ejecución y evolución de tratamientos (PB-ODO-004)
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
@@ -14,6 +14,7 @@
 | 2026-12-04 | (nuevo) → INVESTIGATION | Task creado desde tarjeta PB-ODO-004 | delivery-start |
 | 2026-12-04 | INVESTIGATION → DESIGN → ARCHITECTURE → PLANNING | NEEDS_ARCHITECTURE, diseño requerido; 3 decisiones de negocio respondidas | delivery-start |
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v1 READY y PR abierto | delivery-start |
+| 2026-12-04 | ENGINEERING → REVIEW | Implementación y pruebas completas | delivery-build |
 
 ## Investigación
 
@@ -95,7 +96,34 @@ Ver `docs/adr/ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-en
 `docs/plans/PLAN-2026-12-04-registrar-ejecucion-evolucion-tratamientos.md` (v1, COMPLETO).
 
 ## Implementación
-_Pendiente_
+**Resumen.** Sesión clínica por atención (`ClinicalSession`, una por encuentro) con borrador editable, confirmación inmutable e idempotente que fija al profesional ejecutor, intervenciones por ítem del plan y enmiendas con motivo que conservan el original. Evolución cronológica paginada en la atención y en la ficha del paciente. Ningún paso genera cobros.
+
+**Backend** (`backend/modules/dentistry`, `personnel`):
+- Fachada `personnel.services.practitioner_for_user` + adaptador `PractitionerLookup` (permiso de escritura: AC-03, ejecutor: AC-12).
+- Dominio `domain/clinical_session.py` (agregado `ClinicalSession`, `Intervention`, `Amendment`; reglas de borrador, confirmación, avance y enmienda: INV-01..09).
+- Modelos `ClinicalSessionModel`, `InterventionAmendmentModel`; `TreatmentSessionModel` pasa a ser la fila de intervención (FK `session`, pieza, superficies, procedimiento, resultado, avance). Migraciones `0012` (esquema), `0013` (backfill: una sesión confirmada por atención, AC-11, con reversa) y `0014` (sesión obligatoria).
+- Servicio `application/clinical_sessions.py` (guardar/descartar/confirmar/enmendar/evolución; elegibilidad por aceptación de la línea de proforma y plan confirmado: AC-01, AC-08; cierres al completar: AC-04, AC-07; bloqueo de orden encuentro → planes → sesión e idempotencia: AC-06). `EncounterCommands.finish` responde 409 `session_draft_pending` (AC-09).
+- API: `encounters/<id>/clinical-session/` (GET/PUT/DELETE), `.../confirm/`, `clinical-sessions/<sid>/interventions/<iid>/amend/`, `patients/<id>/evolution/` (API-01..06). Se retiró `encounters/<id>/sessions/` y `register_session`.
+- Pruebas: `test_clinical_session_domain.py` (6), `test_clinical_session_api.py` (13, AC-01..AC-12, concurrencia y backfill); `test_treatment_plan_api.py` y `test_service_defaults_api.py` adaptadas.
+
+**Frontend** (`features/dentistry`):
+- `models/clinical-session.ts`, `services/clinical-sessions-api.service.ts`.
+- `components/encounter-clinical-session` (pestañas Sesión de hoy / Evolución, FormArray de intervenciones, línea de estado, diálogos de confirmar y descartar, lista de no elegibles: UI-01..04, UI-06, UI-07) y `components/patient-evolution` (lista paginada, correcciones en `<details>`, diálogo de enmienda: UI-05, UI-08), integrados en `encounter-detail` y `patient-detail`. Se eliminó `encounter-treatment-sessions`.
+- i18n es/en/pt: bloque `DENTISTRY.SESSION` y `DENTISTRY.ENCOUNTER.VAL_SESSION_DRAFT_PENDING`; se quitaron claves `PLANS.*` de la sesión antigua.
+- Specs: servicio, ambos componentes, `encounter-detail` (AC-09) y `patient-detail`.
+- Referencias visuales: `encounter-detail` (diálogo nativo, estados), `treatment-plan-detail` (botón deshabilitado con motivo y enlace). Patrón nuevo documentado en `design-system.md` §5 («Sesión clínica con borrador, confirmación inmutable y enmiendas»).
+
+**Desviaciones respecto al plan.**
+- `TreatmentSessionModel` no se renombró (se conserva nombre y tabla): evita una migración de renombre sin beneficio funcional; el ADR lo planteaba como opcional de nombre.
+- Diálogos con `<dialog>` nativo en lugar de `NgbModal`/Swal, por coherencia con `encounter-detail`, donde vive el componente.
+- Un ítem de otro paciente responde 409 `item_not_eligible` con motivo `not_found` (no 404), para devolver la lista completa de no elegibles en una sola respuesta.
+- Un ítem de una versión reemplazada del plan se resuelve por linaje a la versión confirmada vigente (antes devolvía 409).
+- El diálogo de confirmación no muestra el código de cita (ya está en la cabecera de la atención).
+- La tarjeta de evolución se oculta si el módulo de servicios está deshabilitado (misma regla que los planes).
+
+**Verificación propia (no es el Quality Gate).** Backend: dentistry, agenda, receivables, personnel y boundaries, 378 pruebas OK; `makemigrations --check` sin cambios; ruff/flake8 limpios en lo cambiado. Frontend: `ng build` OK, `ng lint` OK, `i18n:check` 0 faltantes, Karma 2057 OK (las pruebas del servicio detectaron y se corrigió una URL sin `/`).
+
+**Deuda técnica.** Ninguna nueva relevante; el nombre `TreatmentSessionModel` para la fila de intervención queda como nombre histórico.
 
 ## Review
 _Pendiente_

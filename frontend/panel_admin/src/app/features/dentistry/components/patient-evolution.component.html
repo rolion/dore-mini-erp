@@ -1,0 +1,136 @@
+@if (!unavailable) {
+<div [class.card]="standalone" [class.mb-0]="standalone">
+  @if (standalone) {
+    <div class="card-header bg-transparent border-bottom py-3">
+      <h4 class="h6 mb-0 fw-semibold">{{ 'DENTISTRY.SESSION.TIT_EVOLUCION' | translate }}</h4>
+    </div>
+  }
+  <div [class.card-body]="standalone">
+    @if (loading) { <p role="status" class="mb-0">{{ 'DENTISTRY.SESSION.CARGANDO' | translate }}</p> }
+    @if (error) {
+      <div class="alert alert-danger d-flex flex-wrap gap-2 align-items-center" role="alert">
+        <span>{{ error }}</span>
+        <button type="button" class="btn btn-sm btn-light ms-auto" (click)="load(page)">{{ 'DENTISTRY.SESSION.REINTENTAR' | translate }}</button>
+      </div>
+    }
+    @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+    @if (!loading && !error && !sessions.length) {
+      <p class="text-muted mb-0">{{ 'DENTISTRY.SESSION.SIN_EVOLUCION' | translate }}</p>
+    }
+
+    @for (session of sessions; track session.id) {
+      <article class="border rounded p-3 mb-3" [attr.aria-label]="formatDateTime(session.attended_at)">
+        <header class="d-flex flex-wrap gap-2 align-items-baseline mb-2">
+          <strong>{{ formatDateTime(session.attended_at) }}</strong>
+          <span>{{ session.professional?.name || ('DENTISTRY.SESSION.SIN_EJECUTOR' | translate) }}</span>
+          <a [routerLink]="['/pocketbiz/dentistry/appointments', session.appointment_id]">{{ session.appointment_code || ('DENTISTRY.SESSION.VER_CITA' | translate) }}</a>
+          @if (session.confirmed_at) {
+            <small class="text-muted ms-md-auto">{{ 'DENTISTRY.SESSION.CONFIRMADA_POR' | translate: { name: session.confirmed_by_name, date: formatDateTime(session.confirmed_at) } }}</small>
+          }
+        </header>
+
+        @for (intervention of session.interventions; track intervention.id) {
+          <div class="border-top pt-2 mt-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <strong>{{ intervention.description || intervention.procedure }}</strong>
+              <span>{{ pieceText(intervention.piece, intervention.surfaces) }}</span>
+              @if (intervention.plan_id) {
+                <a class="small" [routerLink]="['/pocketbiz/dentistry/treatment-plans', intervention.plan_id]">{{ intervention.plan_number }}</a>
+              }
+              <span class="badge" [class]="progressTone(intervention.progress)">{{ progressLabel(intervention.progress) }}</span>
+              @if (intervention.amendments_count) {
+                <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ 'DENTISTRY.SESSION.ENMENDADA' | translate }}</span>
+              }
+              @if (canWrite) {
+                <button type="button" class="btn btn-sm btn-light ms-auto" (click)="openAmend(session, intervention)"
+                  [attr.aria-label]="('DENTISTRY.SESSION.ENMENDAR' | translate) + ' ' + (intervention.description || intervention.procedure)">{{ 'DENTISTRY.SESSION.ENMENDAR' | translate }}</button>
+              }
+            </div>
+            <dl class="row mb-0 mt-1 small">
+              <dt class="col-sm-3">{{ 'DENTISTRY.SESSION.CAMPO_PROCEDURE' | translate }}</dt><dd class="col-sm-9">{{ intervention.procedure }}</dd>
+              <dt class="col-sm-3">{{ 'DENTISTRY.SESSION.CAMPO_NOTES' | translate }}</dt>
+              <dd class="col-sm-9" [class.text-muted]="!intervention.notes">
+                {{ intervention.notes ? shown(intervention.id, intervention.notes) : ('DENTISTRY.SESSION.SIN_REGISTRAR' | translate) }}
+                @if (isLong(intervention.notes)) {
+                  <button type="button" class="btn btn-link btn-sm p-0" (click)="toggle(intervention.id)">{{ (expanded.has(intervention.id) ? 'DENTISTRY.SESSION.MOSTRAR_MENOS' : 'DENTISTRY.SESSION.MOSTRAR_COMPLETO') | translate }}</button>
+                }
+              </dd>
+              <dt class="col-sm-3">{{ 'DENTISTRY.SESSION.CAMPO_RESULT' | translate }}</dt>
+              <dd class="col-sm-9" [class.text-muted]="!intervention.result">{{ intervention.result || ('DENTISTRY.SESSION.SIN_REGISTRAR' | translate) }}</dd>
+            </dl>
+            @if (intervention.amendments?.length) {
+              <details class="mt-1">
+                <summary class="small">{{ 'DENTISTRY.SESSION.VER_CORRECCIONES' | translate: { n: intervention.amendments!.length } }}</summary>
+                @for (amendment of intervention.amendments; track amendment.id) {
+                  <div class="border-start ps-2 my-2 small">
+                    <p class="mb-1"><strong>{{ amendment.author_name }}</strong> · {{ formatDateTime(amendment.created_at) }}</p>
+                    <p class="mb-1">{{ 'DENTISTRY.SESSION.MOTIVO_N' | translate: { reason: amendment.reason } }}</p>
+                    @for (field of changedFields(amendment); track field) {
+                      <p class="mb-0">{{ fieldLabel(field) }} — {{ 'DENTISTRY.SESSION.ANTES' | translate }}: <span class="text-muted">{{ fieldValue(amendment.before, field) || '—' }}</span>
+                        · {{ 'DENTISTRY.SESSION.DESPUES' | translate }}: {{ fieldValue(amendment.after, field) || '—' }}</p>
+                    }
+                  </div>
+                }
+              </details>
+            }
+          </div>
+        }
+      </article>
+    }
+
+    @if (count > sessions.length) {
+      <nav class="d-flex gap-2 align-items-center" [attr.aria-label]="'DENTISTRY.SESSION.PAGINAS' | translate">
+        <button type="button" class="btn btn-sm btn-light" [disabled]="page === 1 || loading" (click)="load(page - 1)">{{ 'DENTISTRY.SESSION.ANTERIOR' | translate }}</button>
+        <small class="text-muted">{{ 'DENTISTRY.SESSION.PAGINA_N' | translate: { n: page } }}</small>
+        <button type="button" class="btn btn-sm btn-light" [disabled]="!hasNext || loading" (click)="load(page + 1)">{{ 'DENTISTRY.SESSION.SIGUIENTE' | translate }}</button>
+      </nav>
+    }
+  </div>
+</div>
+
+}
+
+<dialog #amendDialog class="appointment-dialog" aria-labelledby="amend-title" (cancel)="$event.preventDefault(); closeAmend()">
+  @if (amending; as target) {
+    <form class="p-3" (submit)="$event.preventDefault(); submitAmend()" novalidate>
+      <h4 id="amend-title">{{ 'DENTISTRY.SESSION.TIT_ENMENDAR' | translate }}</h4>
+      <p class="mb-2"><strong>{{ target.intervention.description || target.intervention.procedure }}</strong> · {{ pieceText(target.intervention.piece, target.intervention.surfaces) }}</p>
+      <p class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle" role="note">{{ 'DENTISTRY.SESSION.AVISO_ENMIENDA' | translate }}</p>
+      @if (target.intervention.piece !== null) {
+        <fieldset class="mb-2">
+          <legend class="form-label fs-6">{{ 'DENTISTRY.SESSION.CAMPO_SURFACES' | translate }}</legend>
+          @for (code of surfacesOf(target.intervention); track code) {
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="checkbox" [id]="'amend-s-' + code" [checked]="amendSurfaces.includes(code)" (change)="toggleSurface(code)">
+              <label class="form-check-label" [for]="'amend-s-' + code">{{ code }}</label>
+            </div>
+          }
+        </fieldset>
+      }
+      <div class="mb-2">
+        <label class="form-label" for="amend-procedure">{{ 'DENTISTRY.SESSION.CAMPO_PROCEDURE' | translate }}</label>
+        <input id="amend-procedure" class="form-control" [maxlength]="maxes.procedure" [formControl]="amendForm.controls.procedure">
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="amend-notes">{{ 'DENTISTRY.SESSION.CAMPO_NOTES' | translate }}</label>
+        <textarea id="amend-notes" class="form-control" rows="3" [maxlength]="maxes.notes" [formControl]="amendForm.controls.notes"></textarea>
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="amend-result">{{ 'DENTISTRY.SESSION.CAMPO_RESULT' | translate }}</label>
+        <input id="amend-result" class="form-control" [maxlength]="maxes.result" [formControl]="amendForm.controls.result">
+      </div>
+      <div class="mb-2">
+        <label class="form-label" for="amend-reason">{{ 'DENTISTRY.SESSION.MOTIVO' | translate }} <span class="text-danger">*</span></label>
+        <textarea id="amend-reason" class="form-control" rows="2" [maxlength]="maxes.reason" [formControl]="amendForm.controls.reason"
+          [attr.aria-invalid]="amendFields['reason'] ? 'true' : null"></textarea>
+        <small class="text-muted">{{ amendForm.controls.reason.value.length }}/{{ maxes.reason }}</small>
+        @if (amendFields['reason']) { <small class="d-block text-danger" role="alert">{{ amendFields['reason'] }}</small> }
+      </div>
+      @if (amendError) { <p class="alert alert-danger" role="alert">{{ amendError }}</p> }
+      <div class="d-flex gap-2 justify-content-end">
+        <button type="button" class="btn btn-light" [disabled]="saving" (click)="closeAmend()">{{ 'DENTISTRY.SESSION.VOLVER' | translate }}</button>
+        <button type="submit" class="btn btn-warning" [disabled]="!canSubmitAmend">{{ (saving ? 'DENTISTRY.SESSION.REGISTRANDO' : 'DENTISTRY.SESSION.REGISTRAR_ENMIENDA') | translate }}</button>
+      </div>
+    </form>
+  }
+</dialog>

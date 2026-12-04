@@ -220,6 +220,12 @@ Todas empiezan con `<section class="main-content">` y un breadcrumb: título (`h
 - Una sola tabla con un encabezado por grupo (fase) y columnas independientes para estados de naturaleza distinta (aceptación comercial, avance clínico, cobro): cada uno con su propio badge de texto + color (nunca solo color), sin mezclarlos en una columna «estado». Bajo `lg`, cada fila pasa a tarjeta con los tres estados visibles.
 - Cuando una acción no procede por un estado ajeno (p. ej. ítem sin aceptar), el botón queda deshabilitado con el motivo en texto y un enlace para resolverlo, en lugar de ocultarse.
 
+### Sesión clínica con borrador, confirmación inmutable y enmiendas (referencia: `features/dentistry/components/encounter-clinical-session`, `patient-evolution`; DDR-registrar-ejecucion-evolucion-tratamientos-sesion-y-evolucion)
+- En el detalle de la atención, pestañas «Sesión de hoy» / «Evolución». La sesión de hoy lista los tratamientos del paciente: los aceptados con «Iniciar tratamiento»/«Agregar a la sesión»; los no elegibles con el motivo en texto y enlace para resolverlo (no se ocultan).
+- Las intervenciones son un `FormArray` dentro de un `fieldset` (deshabilitado si el servidor dice `can_write: false`, con el motivo en `alert alert-info`). Línea de estado bajo el formulario: «Cambios sin guardar» / «Guardando…» / «Borrador guardado ✓» / error que conserva lo escrito. Un 409 con lista de ítems no elegibles se muestra como lista con el motivo de cada uno.
+- «Confirmar sesión» abre un `<dialog>` nativo (patrón de `encounter-detail`) con el resumen, el profesional ejecutor y una advertencia de inmutabilidad; guarda los cambios pendientes antes de confirmar y bloquea el doble envío. Descartar borrador usa otro diálogo de confirmación.
+- La evolución (encuentro y ficha del paciente, tarjeta propia) es una lista paginada por sesión confirmada: fecha, ejecutor, cita, avance con badge + texto y «Enmendada» si aplica; las correcciones se ven en `<details>` con motivo, autor y antes/después por campo. «Enmendar» (`btn-warning` en el diálogo) exige motivo y envía solo los campos cambiados; el original nunca se edita.
+
 ### Autenticación (referencia: `signin`, `signup`)
 - Tarjeta centrada y angosta (≈480–520 px) con `main-logo.png` y `alt="PocketBiz"`; sin imagen lateral en login.
 - Campos de contraseña: `<app-password-toggle [target]="input">` (`shared/components/password-toggle`) dentro del `form-group position-relative`, con el input `psr-password`; inicia oculto con ojo tachado (`eye-off`) y alterna a `eye`.

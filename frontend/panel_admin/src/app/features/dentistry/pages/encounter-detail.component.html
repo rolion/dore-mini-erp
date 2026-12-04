@@ -107,9 +107,7 @@
                   }
                 </div>
 
-                @if (inProgress) {
-                  <app-encounter-treatment-sessions [encounterId]="enc.id" />
-                }
+                <app-encounter-clinical-session [encounterId]="enc.id" [patientId]="item.appointment.customer_id" />
 
                 @if (item.prescriptions_enabled) {
                   <h5>{{ 'DENTISTRY.ENCOUNTER.SEC_RECETAS' | translate }}</h5>
