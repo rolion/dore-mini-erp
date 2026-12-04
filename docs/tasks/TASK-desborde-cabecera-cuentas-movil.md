@@ -1,6 +1,6 @@
 # TASK-desborde-cabecera-cuentas-movil: desborde horizontal de la cabecera de Cuentas en móvil
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** TRIVIAL_FIX
 **Diseño requerido:** NO
 **Rama:** `task/TASK-desborde-cabecera-cuentas-movil`
@@ -12,6 +12,7 @@
 | 2026-12-04 | (nuevo) → INVESTIGATION | Task creado | delivery-start |
 | 2026-12-04 | INVESTIGATION → ENGINEERING | TRIVIAL_FIX: ajuste de estilos en un archivo, sin lógica | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | Ajuste implementado y medido en navegador | delivery-build |
+| 2026-12-04 | REVIEW → PUBLISH | Quality Gate PASS sin hallazgos | delivery-publish |
 
 ## Investigación
 
@@ -63,7 +64,13 @@ TRIVIAL_FIX: en `_inventory-table.scss`, dentro de `@media (max-width: 767.98px)
 - Desviaciones: ninguna. Fuera de alcance: con el menú lateral abierto en un viewport intermedio (~508 px) el contenido principal se estrecha y un select ancho puede salirse de la tarjeta; es comportamiento de la plantilla con el menú abierto, no de esta cabecera.
 
 ## Review
-_Pendiente_
+**PASS** (subagente `qa-gate`, 2026-12-04). Sin hallazgos, por eso no hay REV.
+- Frontend: `npm test` `TOTAL: 2023 SUCCESS`; `npm run lint` `All files pass linting.`; `npm run build` OK.
+- Backend, ruff, flake8 y bandit no aplican: no hay `.py` en el diff.
+- `npm audit`: 9 vulnerabilidades anteriores al cambio; el diff no toca `package*.json`.
+- Visual a 390 px, claro y oscuro: `scrollWidth` 390 en accounts es/en/pt, settings/legacy e inventory/stock. Prueba causal: al anular la regla nueva vuelve a 401.
+- A 1440 px la regla no aplica: la cabecera sigue en una fila de 70 px.
+- Observación preexistente, fuera de alcance: en el select «Todas las clasificaciones» el texto llega hasta la flecha (`w-auto` y `padding-right` de la plantilla). Pasa también en escritorio.
 
 ## Publicación
-_Pendiente_
+PR https://github.com/rolion/dore-mini-erp/pull/155 listo para aprobación humana; no se mergea desde el flujo. Sin cambios sensibles (ni auth, ni base de datos, ni infraestructura).
