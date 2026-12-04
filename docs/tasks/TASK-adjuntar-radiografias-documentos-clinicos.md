@@ -4,7 +4,7 @@
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-adjuntar-radiografias-documentos-clinicos
-**Pull Request:** _sin abrir todavía_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/157
 **Fuente:** https://trello.com/c/1IzyLbOK/12-pb-odo-005-adjuntar-radiograf%C3%ADas-y-documentos-cl%C3%ADnicos
 
 ## Historial de transiciones
