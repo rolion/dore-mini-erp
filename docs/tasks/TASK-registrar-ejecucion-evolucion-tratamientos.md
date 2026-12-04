@@ -4,7 +4,7 @@
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
-**Pull Request:** _se completa al abrir el PR_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/156
 **Fuente:** https://trello.com/c/SfZO4tpl/11-pb-odo-004-registrar-ejecuci%C3%B3n-y-evoluci%C3%B3n-de-tratamientos
 **Specification readiness:** READY (3 decisiones de negocio respondidas por el usuario el 2026-12-04)
 
