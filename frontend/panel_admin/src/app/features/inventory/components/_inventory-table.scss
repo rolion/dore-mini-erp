@@ -53,6 +53,17 @@
     min-height: 70px;
     padding: 0.5rem 0;
     gap: 0.5rem;
+
+    // Filtros y botón van en una fila sin wrap; como ítem flex no se encogía por debajo de su contenido y, con
+    // textos largos («Todas las clasificaciones»), empujaba la página más allá del viewport.
+    .header-buttons-left {
+      max-width: 100%;
+      min-width: 0;
+
+      > .d-flex {
+        flex-wrap: wrap;
+      }
+    }
   }
 }
 
