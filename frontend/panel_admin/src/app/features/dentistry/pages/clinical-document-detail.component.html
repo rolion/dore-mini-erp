@@ -1,0 +1,111 @@
+<section class="main-content">
+  <ul class="breadcrumb breadcrumb-style">
+    <li class="breadcrumb-item"><h5 class="page-title">{{ document?.current?.title || ('DENTISTRY.DOCUMENTS.DOCUMENTO' | translate) }}</h5></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dashboard/main" [attr.aria-label]="'DENTISTRY.PLANS.IR_INICIO' | translate"><i class="fas fa-home"></i></a></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dentistry/patients">{{ 'DENTISTRY.PLANS.ODONTOLOGIA' | translate }}</a></li>
+    @if (document) {
+    <li class="breadcrumb-item"><a [routerLink]="['/pocketbiz/dentistry/patients', document.customer_id, 'documents']">{{ 'DENTISTRY.DOCUMENTS.TITULO' | translate }}</a></li>
+    }
+    <li class="breadcrumb-item active">{{ 'DENTISTRY.DOCUMENTS.DOCUMENTO' | translate }}</li>
+  </ul>
+  <div class="section-body">
+    @if (loading) {
+    <p role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'COMMON.CARGANDO' | translate }}</p>
+    }
+    @if (error) {
+    <p class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">{{ error }}
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'COMMON.REINTENTAR' | translate }}</button></p>
+    }
+    @if (document && shown) {
+    <div class="card">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="mb-0 text-break"><strong>{{ shown.title }}</strong>
+          <small class="text-muted fs-6 ms-1">· {{ 'DENTISTRY.DOCUMENTS.VERSION_DE' | translate: { version: shown.version, total: document.versions_count } }}</small></h2>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-light" (click)="download(shown)" [disabled]="!!downloading">
+            <i class="fas fa-download me-1" aria-hidden="true"></i>{{ 'DENTISTRY.DOCUMENTS.DESCARGAR' | translate }}</button>
+          <button type="button" class="btn btn-primary" (click)="replace()" [disabled]="!canWrite"
+            [attr.title]="canWrite ? null : ('DENTISTRY.DOCUMENTS.ARCHIVADO_NOTA' | translate)">{{ 'DENTISTRY.DOCUMENTS.REEMPLAZAR' | translate }}</button>
+        </div>
+      </div>
+      <div class="card-body">
+        @if (success) { <p class="alert alert-success" role="status">{{ success }}</p> }
+        @if (downloadError) { <p class="alert alert-danger" role="alert">{{ downloadError }}</p> }
+        @if (!canWrite) { <p class="alert alert-secondary" role="note">{{ 'DENTISTRY.DOCUMENTS.ARCHIVADO_NOTA' | translate }}</p> }
+        @if (!isCurrentShown) {
+        <p class="alert alert-info d-flex flex-wrap align-items-center gap-2" role="note">{{ 'DENTISTRY.DOCUMENTS.VIENDO_ANTERIOR' | translate }}
+          <button type="button" class="btn btn-sm btn-light" (click)="show(document.current)">{{ 'DENTISTRY.DOCUMENTS.VER_VIGENTE' | translate }}</button></p>
+        }
+        <div class="row g-4">
+          <div class="col-lg-8">
+            <div class="border rounded bg-body-tertiary d-flex align-items-center justify-content-center p-2">
+              @if (previewLoading) {
+              <p class="my-5" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'DENTISTRY.DOCUMENTS.CARGANDO_VISTA' | translate }}</p>
+              } @else if (previewFailed) {
+              <div class="alert alert-info m-3 d-flex flex-wrap align-items-center gap-2" role="note">
+                {{ 'DENTISTRY.DOCUMENTS.SIN_VISTA_PREVIA' | translate }}
+                <button type="button" class="btn btn-sm btn-light" (click)="download(shown)">{{ 'DENTISTRY.DOCUMENTS.DESCARGAR' | translate }}</button>
+              </div>
+              } @else if (imageUrl) {
+              <img class="img-fluid" [src]="imageUrl" [alt]="shown.title" (error)="previewError()">
+              } @else if (pdfUrl) {
+              <iframe class="w-100 border-0 pdf-preview" [src]="pdfUrl" [title]="shown.title"></iframe>
+              }
+            </div>
+          </div>
+          <div class="col-lg-4">
+            <dl class="mb-0">
+              <dt>{{ 'DENTISTRY.DOCUMENTS.TIPO' | translate }}</dt>
+              <dd><span class="badge bg-info-subtle text-info-emphasis border">{{ typeLabel(document.doc_type) }}</span></dd>
+              <dt>{{ 'DENTISTRY.DOCUMENTS.FECHA_ESTUDIO' | translate }}</dt><dd>{{ date(shown.study_date) }}</dd>
+              <dt>{{ 'COMMON.DESCRIPCION' | translate }}</dt>
+              <dd class="text-break">{{ shown.description || ('DENTISTRY.DOCUMENTS.SIN_DESCRIPCION' | translate) }}</dd>
+              <dt>{{ 'DENTISTRY.DOCUMENTS.VINCULO' | translate }}</dt>
+              <dd>
+                @if (document.link; as link) {
+                <a [routerLink]="linkRoute(link)" [queryParams]="linkQuery(link)">{{ linkText(link) }}</a>
+                } @else { {{ linkText(null) }} }
+              </dd>
+              <dt>{{ 'DENTISTRY.DOCUMENTS.FORMATO_TAMANO' | translate }}</dt><dd>{{ format(shown.content_type) }} · {{ size(shown.size_bytes) }}</dd>
+              <dt>{{ 'DENTISTRY.DOCUMENTS.ARCHIVO' | translate }}</dt><dd class="text-break">{{ shown.original_filename }}</dd>
+              <dt>{{ 'DENTISTRY.DOCUMENTS.CARGADO_POR' | translate }}</dt><dd>{{ shown.uploaded_by_name }}</dd>
+              <dt>{{ 'DENTISTRY.DOCUMENTS.FECHA_CARGA' | translate }}</dt><dd>{{ date(shown.uploaded_at) }}</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-header"><h3 class="h5 mb-0">{{ 'DENTISTRY.DOCUMENTS.HISTORIAL' | translate }}</h3></div>
+      <div class="card-body table-responsive">
+        <table class="table align-middle mb-0 inventory-table">
+          <thead><tr>
+            <th>{{ 'DENTISTRY.DOCUMENTS.VERSION' | translate }}</th><th>{{ 'DENTISTRY.DOCUMENTS.TITULO_COL' | translate }}</th>
+            <th>{{ 'DENTISTRY.DOCUMENTS.FORMATO_TAMANO' | translate }}</th><th>{{ 'DENTISTRY.DOCUMENTS.CARGADO_POR' | translate }}</th>
+            <th>{{ 'DENTISTRY.DOCUMENTS.FECHA_CARGA' | translate }}</th><th>{{ 'COMMON.ACCIONES' | translate }}</th>
+          </tr></thead>
+          <tbody>
+            @for (version of versions; track version.id) {
+            <tr [class.table-active]="version.id === shown.id">
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.VERSION' | translate">v{{ version.version }}
+                @if (version.id === document.current.id) { <span class="badge bg-success-subtle text-success-emphasis border ms-1">{{ 'DENTISTRY.DOCUMENTS.VIGENTE' | translate }}</span> }</td>
+              <td class="text-break" [attr.data-label]="'DENTISTRY.DOCUMENTS.TITULO_COL' | translate">{{ version.title }}<br><small class="text-muted">{{ version.original_filename }}</small></td>
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.FORMATO_TAMANO' | translate">{{ format(version.content_type) }} · {{ size(version.size_bytes) }}</td>
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.CARGADO_POR' | translate">{{ version.uploaded_by_name }}</td>
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.FECHA_CARGA' | translate">{{ date(version.uploaded_at) }}</td>
+              <td class="text-nowrap pt-2">
+                <button type="button" class="btn btn-sm btn-light me-1" (click)="show(version)" [disabled]="version.id === shown.id"
+                  [attr.aria-label]="'DENTISTRY.DOCUMENTS.VER_VERSION' | translate: { version: version.version }">{{ 'DENTISTRY.DOCUMENTS.VER' | translate }}</button>
+                <button type="button" class="btn btn-sm btn-light" (click)="download(version)" [disabled]="!!downloading"
+                  [attr.aria-label]="'DENTISTRY.DOCUMENTS.DESCARGAR_VERSION' | translate: { version: version.version }"><i class="fas fa-download" aria-hidden="true"></i></button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    }
+  </div>
+</section>

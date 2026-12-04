@@ -19,6 +19,10 @@ from .treatment_plan_views import (
     EncounterItemsView, EncounterSessionView, PatientPlanListCreateView, PatientSuggestionsView, PlanActionView,
     PlanDetailView, PlanItemActionView, PlanListView, PlanSyncView,
 )
+from .clinical_document_views import (
+    DocumentDetailView, DocumentFileView, DocumentPolicyView, DocumentVersionCreateView, PatientDocumentLinksView,
+    PatientDocumentListCreateView,
+)
 from .views import CapabilitiesView, PatientListView, PatientDetailView, PatientStateView, PatientHistoryView
 
 urlpatterns = [
@@ -65,6 +69,12 @@ urlpatterns = [
     path('treatment-plans/<uuid:plan_id>/items/<uuid:item_id>/cancel/', PlanItemActionView.as_view(action='cancel')),
     path('encounters/<uuid:encounter_id>/treatment-items/', EncounterItemsView.as_view()),
     path('encounters/<uuid:encounter_id>/sessions/', EncounterSessionView.as_view()),
+    path('documents/policy/', DocumentPolicyView.as_view()),
+    path('patients/<uuid:customer_id>/documents/', PatientDocumentListCreateView.as_view()),
+    path('patients/<uuid:customer_id>/documents/links/', PatientDocumentLinksView.as_view()),
+    path('documents/<uuid:document_id>/', DocumentDetailView.as_view()),
+    path('documents/<uuid:document_id>/versions/', DocumentVersionCreateView.as_view()),
+    path('documents/<uuid:document_id>/versions/<uuid:version_id>/file/', DocumentFileView.as_view()),
     path('reports/proformas/receivable/', ReceivableProformasReportView.as_view()),
     path('reports/proformas/receivable/export/<str:file_format>/', ReceivableProformasReportExportView.as_view()),
     path('reports/proformas/paid/', PaidProformasReportView.as_view()),

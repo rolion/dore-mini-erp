@@ -12,3 +12,6 @@ from .infrastructure.treatment_plan_models import (  # noqa: F401
     TreatmentSessionModel,
 )
 from .infrastructure.diagnosis_models import DiagnosisModel  # noqa: F401
+from .infrastructure.clinical_document_models import (  # noqa: F401
+    ClinicalDocumentModel, ClinicalDocumentVersionModel,
+)

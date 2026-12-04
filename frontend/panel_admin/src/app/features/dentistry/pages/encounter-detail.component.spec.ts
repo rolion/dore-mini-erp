@@ -1,3 +1,5 @@
+import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.service';
+import { documentsStub } from '../testing/clinical-documents';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -14,7 +16,7 @@ describe('EncounterDetailComponent', () => {
 
   function create(detail: EncounterDetail = encounterDetail()) {
     TestBed.configureTestingModule({
-      providers: [
+      providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, 
         ...provideTestTranslations(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
         { provide: TreatmentPlansApiService, useValue: { encounterItems: () => of({ items: [] }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['appointmentId', 'a1']]) } } },
@@ -77,6 +79,15 @@ describe('EncounterDetailComponent', () => {
     expect(finish?.classList).toContain('btn-finish');
     expect(cancel?.classList).toContain('btn-outline-danger');
     expect(finish?.classList).toContain('btn-touch');
+  });
+
+  it('hides «Adjuntar» on the encounter of an archived patient (REV-06, AC-12)', () => {
+    const upload = (fixture: { nativeElement: unknown }) => (fixture.nativeElement as HTMLElement).querySelector('app-context-documents-link a[href*="upload=1"]');
+    expect(upload(create(inProgress()))).not.toBeNull();
+    http.verify(); TestBed.resetTestingModule();
+    const archived = inProgress();
+    archived.patient = { ...archived.patient, active: false };
+    expect(upload(create(archived))).toBeNull();
   });
 
   it('shows read-only notes as text, with an explicit empty message', () => {

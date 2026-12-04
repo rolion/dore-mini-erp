@@ -1,0 +1,12 @@
+// Historial de versiones: tabla apilada en móvil, como el resto de historiales (design-system §5).
+@use '../../inventory/components/inventory-table';
+@use '../../../../assets/scss/dark-tokens' as dark;
+
+.pdf-preview {
+  min-block-size: 70vh;
+}
+
+// Marco de la vista previa: el tema oscuro es `body.dark`, `bg-body-tertiary` no se adapta sola.
+:host-context(.dark) .bg-body-tertiary {
+  background-color: dark.$color-dark-primary !important;
+}

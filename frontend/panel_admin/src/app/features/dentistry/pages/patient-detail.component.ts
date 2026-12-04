@@ -15,6 +15,7 @@ import { PatientHistoryComponent } from '../components/patient-history.component
 import { PatientEncountersComponent } from '../components/patient-encounters.component';
 import { PatientTreatmentPlansComponent } from '../components/patient-treatment-plans.component';
 import { PatientProformasComponent } from '../components/patient-proformas.component';
+import { PatientDocumentsSummaryComponent } from '../components/patient-documents-summary.component';
 
 export type SectionState = 'idle' | 'saving' | 'saved' | 'error';
 export type Section = 'clinical' | 'admin';
@@ -22,7 +23,7 @@ const CLINICAL_LIMIT = 4000;
 const COUNTER_FROM = 3200;
 
 @Component({
-  selector: 'app-patient-detail', imports: [TranslatePipe, DatePipe, NgTemplateOutlet, RouterLink, ReactiveFormsModule, PatientHistoryComponent, PatientProformasComponent, PatientEncountersComponent, PatientTreatmentPlansComponent],
+  selector: 'app-patient-detail', imports: [TranslatePipe, DatePipe, NgTemplateOutlet, RouterLink, ReactiveFormsModule, PatientHistoryComponent, PatientProformasComponent, PatientEncountersComponent, PatientTreatmentPlansComponent, PatientDocumentsSummaryComponent],
   templateUrl: './patient-detail.component.html',
   styles: [`
     :host-context(.dark) h3 {

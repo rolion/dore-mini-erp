@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { ContextDocumentsLinkComponent } from '../components/context-documents-link.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable, catchError, finalize, forkJoin, map, merge, of, switchMap, tap } from 'rxjs';
 import { tr } from '../../../core/i18n/translate';
@@ -32,7 +33,7 @@ interface TableRow { piece: number; dentition: string; surfaces: string; conditi
 
 @Component({
   selector: 'app-odontogram',
-  imports: [TranslatePipe, DatePipe, RouterLink, ReactiveFormsModule, OdontogramChartComponent],
+  imports: [TranslatePipe, DatePipe, RouterLink, ReactiveFormsModule, OdontogramChartComponent, ContextDocumentsLinkComponent],
   templateUrl: './odontogram.component.html',
 })
 export class OdontogramComponent implements OnInit, HasUnsavedChanges {

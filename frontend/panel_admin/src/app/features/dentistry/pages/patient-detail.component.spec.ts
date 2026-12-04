@@ -1,3 +1,5 @@
+import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.service';
+import { documentsStub } from '../testing/clinical-documents';
 import { provideTestTranslations } from '../../../core/i18n/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, ComponentFixture, fakeAsync, tick } from '@angular/core/testing';
@@ -21,7 +23,7 @@ describe('PatientDetailComponent', () => {
   async function setup(patient = makePatient(), query: Record<string, string> = { search: 'Ana', page: '2' }) {
     api = jasmine.createSpyObj<DentistryApiService>('api', ['get', 'update', 'demographics', 'setActive', 'history']);
     api.get.and.returnValue(of(patient)); api.history.and.returnValue(of(EMPTY_HISTORY));
-    await TestBed.configureTestingModule({ imports: [PatientDetailComponent], providers: [...provideTestTranslations(), provideRouter([]),
+    await TestBed.configureTestingModule({ imports: [PatientDetailComponent], providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, ...provideTestTranslations(), provideRouter([]),
       { provide: DentistryApiService, useValue: api },
       { provide: TreatmentPlansApiService, useValue: { forPatient: () => of({ count: 0, next: null, previous: null, results: [] }) } },
       { provide: EncountersApiService, useValue: { forPatient: () => of({ count: 0, next: null, previous: null, results: [] }) } },

@@ -1,0 +1,101 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="modal-header">
+    <h4 class="modal-title">{{ dialogTitle }}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="'COMMON.CERRAR' | translate" (click)="cancel()"></button>
+  </div>
+  <div class="modal-body">
+    @if (error) {
+    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+      <span>{{ error }}</span>
+      @if (file && !fileError) {
+      <button type="submit" class="btn btn-sm btn-light">{{ 'COMMON.REINTENTAR' | translate }}</button>
+      }
+    </div>
+    }
+    @if (replacing) {
+    <p class="small text-muted">{{ 'DENTISTRY.DOCUMENTS.REEMPLAZO_NOTA' | translate: { version: replacing.current.version } }}</p>
+    }
+
+    <div class="form-group mb-3">
+      <label for="doc-file">{{ 'DENTISTRY.DOCUMENTS.ARCHIVO' | translate }} <span class="text-danger">*</span></label>
+      <small id="doc-file-policy" class="form-text text-muted d-block mb-1">{{ 'DENTISTRY.DOCUMENTS.POLITICA' | translate: { formats: extensions, max: maxSize } }}</small>
+      <input id="doc-file" type="file" class="form-control" [accept]="accept" (change)="fileChosen($event)"
+        [disabled]="uploading" aria-describedby="doc-file-policy" [attr.aria-invalid]="!!fileError || !!fieldErrors['file']">
+      @if (fileError || fieldErrors['file']) {
+      <small class="form-text text-danger d-block" role="alert">{{ fileError || fieldErrors['file'] }}</small>
+      }
+    </div>
+
+    <div class="row">
+      <div class="form-group col-md-8 mb-3">
+        <label for="doc-title">{{ 'DENTISTRY.DOCUMENTS.TITULO_COL' | translate }} <span class="text-danger">*</span></label>
+        <input id="doc-title" type="text" class="form-control" formControlName="title" [maxlength]="titleMax"
+          [attr.aria-invalid]="invalid('title')">
+        @if (invalid('title')) {
+        <small class="form-text text-danger d-block" role="alert">{{ fieldErrors['title'] || ('DENTISTRY.DOCUMENTS.E_TITLE' | translate) }}</small>
+        }
+      </div>
+      <div class="form-group col-md-4 mb-3">
+        <label for="doc-type">{{ 'DENTISTRY.DOCUMENTS.TIPO' | translate }} <span class="text-danger">*</span></label>
+        <select id="doc-type" class="form-select form-control" formControlName="doc_type">
+          @for (type of docTypes; track type) {
+          <option [value]="type">{{ typeLabel(type) }}</option>
+          }
+        </select>
+      </div>
+      <div class="form-group col-md-4 mb-3">
+        <label for="doc-date">{{ 'DENTISTRY.DOCUMENTS.FECHA_ESTUDIO' | translate }} <span class="text-danger">*</span></label>
+        <input id="doc-date" type="date" class="form-control" formControlName="study_date" [max]="today"
+          [attr.aria-invalid]="invalid('study_date')">
+        @if (invalid('study_date')) {
+        <small class="form-text text-danger d-block" role="alert">{{ fieldErrors['study_date'] || ('DENTISTRY.DOCUMENTS.E_STUDY_DATE' | translate) }}</small>
+        }
+      </div>
+      <div class="form-group col-md-8 mb-3">
+        <label for="doc-link">{{ 'DENTISTRY.DOCUMENTS.VINCULO' | translate }}</label>
+        <select id="doc-link" class="form-select form-control" formControlName="link">
+          <option value="">{{ 'DENTISTRY.DOCUMENTS.SIN_VINCULO' | translate }}</option>
+          @if (replacing?.link; as link) {
+          <option [value]="linkValue(link)">{{ linkText(link) }}</option>
+          }
+          @for (group of linkGroups; track group) {
+            @if (linksOf(group).length) {
+            <optgroup [label]="groupLabel(group)">
+              @for (link of linksOf(group); track link.id) {
+              <option [value]="linkValue(link)">{{ linkText(link) }}</option>
+              }
+            </optgroup>
+            }
+          }
+        </select>
+        @if (fieldErrors['link']) {
+        <small class="form-text text-danger d-block" role="alert">{{ fieldErrors['link'] }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="doc-description">{{ 'COMMON.DESCRIPCION' | translate }}</label>
+      <textarea id="doc-description" class="form-control" rows="3" formControlName="description" [maxlength]="descriptionMax"></textarea>
+      @if (descriptionCount) {
+      <small class="form-text text-muted d-block text-end">{{ descriptionCount }}</small>
+      }
+    </div>
+
+    @if (uploading) {
+    <div class="mt-3" role="status" aria-live="polite">
+      <small class="d-block mb-1">{{ 'DENTISTRY.DOCUMENTS.SUBIENDO' | translate: { percent: percent } }}</small>
+      <div class="progress" role="progressbar" [attr.aria-valuenow]="percent" aria-valuemin="0" aria-valuemax="100"
+        [attr.aria-label]="'DENTISTRY.DOCUMENTS.PROGRESO' | translate">
+        <div class="progress-bar" [style.width.%]="percent"></div>
+      </div>
+    </div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light" (click)="cancel()">{{ 'COMMON.CANCELAR' | translate }}</button>
+    <button type="submit" class="btn btn-primary" [disabled]="uploading">
+      {{ (replacing ? 'DENTISTRY.DOCUMENTS.REEMPLAZAR' : 'DENTISTRY.DOCUMENTS.ADJUNTAR') | translate }}
+    </button>
+  </div>
+</form>

@@ -70,6 +70,9 @@
                 <dd class="col-7">{{ item.patient.medical_history || item.patient.dental_history || ('DENTISTRY.ENCOUNTER.SIN_DATO' | translate) }}</dd>
               </dl>
               <a class="btn btn-sm btn-outline-primary" [routerLink]="['/pocketbiz/dentistry/patients', item.patient.id]">{{ 'DENTISTRY.ENCOUNTER.VER_EXPEDIENTE' | translate }}</a>
+              @if (item.encounter; as enc) {
+                <div class="mt-2"><app-context-documents-link [patientId]="item.patient.id" linkType="encounter" [linkId]="enc.id" [canAttach]="item.patient.active && enc.status !== 'cancelled'" /></div>
+              }
             </div>
 
             <div class="col-lg-8">

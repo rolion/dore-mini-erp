@@ -1,2 +1,5 @@
 .claude/worktrees/
 __pycache__/
+
+# Archivos clínicos locales (CLINICAL_FILES_ROOT por defecto)
+backend/var/

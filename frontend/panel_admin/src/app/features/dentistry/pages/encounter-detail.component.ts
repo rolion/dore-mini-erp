@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ContextDocumentsLinkComponent } from '../components/context-documents-link.component';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -17,7 +18,7 @@ import { EncounterTreatmentSessionsComponent } from '../components/encounter-tre
 /** Atención odontológica de una cita: resumen del paciente, estado clínico, odontograma opcional y observaciones. */
 @Component({
   selector: 'app-encounter-detail',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, EncounterTreatmentSessionsComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, EncounterTreatmentSessionsComponent, ContextDocumentsLinkComponent],
   templateUrl: './encounter-detail.component.html',
   styleUrl: './encounter-detail.component.scss',
 })

@@ -14,6 +14,8 @@ import { TreatmentPlanListComponent } from './pages/treatment-plan-list.componen
 import { TreatmentPlanFormComponent } from './pages/treatment-plan-form.component';
 import { TreatmentPlanDetailComponent } from './pages/treatment-plan-detail.component';
 import { DiagnosisListComponent } from './pages/diagnosis-list.component';
+import { PatientDocumentsComponent } from './pages/patient-documents.component';
+import { ClinicalDocumentDetailComponent } from './pages/clinical-document-detail.component';
 
 @Component({
   selector: 'app-clinical-denied',
@@ -33,6 +35,8 @@ export const DENTISTRY_ROUTES: Route[] = [
   { path: 'patients', component: PatientListComponent, canActivate: [clinicalGuard] },
   { path: 'patients/new', pathMatch: 'full', redirectTo: () => inject(Router).createUrlTree(['/pocketbiz/dentistry/patients'], { queryParams: { new: 'true' } }) },
   { path: 'patients/:id', component: PatientDetailComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
+  { path: 'patients/:id/documents', component: PatientDocumentsComponent, canActivate: [clinicalGuard] },
+  { path: 'documents/:documentId', component: ClinicalDocumentDetailComponent, canActivate: [clinicalGuard] },
   { path: 'patients/:id/odontogram', component: OdontogramComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'patients/:patientId/proformas/nueva', component: DentalProformaFormComponent, canActivate: [clinicalGuard], canDeactivate: [unsavedChangesGuard] },
   { path: 'proformas/:proformaId', component: DentalProformaDetailComponent, canActivate: [clinicalGuard] },

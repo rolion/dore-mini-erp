@@ -1,3 +1,5 @@
+import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.service';
+import { documentsStub } from '../testing/clinical-documents';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -35,7 +37,7 @@ describe('TreatmentPlanDetailComponent', () => {
 
   function create(value: TreatmentPlan = plan()) {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
+      providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ planId: 'p1' }) } } }],
     });
     http = TestBed.inject(HttpTestingController);
@@ -70,6 +72,17 @@ describe('TreatmentPlanDetailComponent', () => {
     expect(second.textContent).toContain('Pendiente de aceptación');
     expect(second.querySelector('a[href="/pocketbiz/dentistry/proformas/f1"]')?.textContent).toContain('Resolver aceptación');
     expect(element.querySelectorAll('tbody tr:not(.table-light)')[0].textContent).not.toContain('Resolver aceptación');
+  });
+
+  it('offers «Adjuntar» only on draft or confirmed plans, the ones the server accepts as a link (REV-06)', () => {
+    const upload = (fixture: { nativeElement: unknown }) => (fixture.nativeElement as HTMLElement).querySelector('app-context-documents-link a[href*="upload=1"]');
+    expect(upload(create(plan({ status: 'confirmed' })))).not.toBeNull();
+    for (const status of ['superseded', 'cancelled'] as const) {
+      http.verify(); TestBed.resetTestingModule();
+      const fixture = create(plan({ status, allowed_actions: [] }));
+      expect(upload(fixture)).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-context-documents-link')?.textContent).toContain('Documentos');
+    }
   });
 
   it('offers only the actions the server allows', () => {
@@ -151,7 +164,7 @@ describe('TreatmentPlanDetailComponent', () => {
 
   it('shows an error with retry when loading fails and a notice for cancelled plans', () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
+      providers: [{ provide: ClinicalDocumentsApiService, useValue: documentsStub() }, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), ...provideTestTranslations(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ planId: 'p1' }) } } }],
     });
     http = TestBed.inject(HttpTestingController);
