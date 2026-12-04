@@ -1,6 +1,6 @@
 # REV-2026-12-03-compras-subtotal-editable-calcula-unitario-06: Subtotal escrito cerca del máximo puede dar un precio cuyo subtotal recalculado lo supera
 
-**Status:** Fixed (pendiente de reverificación por el Quality Gate)
+**Status:** Closed (corregido y verificado en el Quality Gate ciclo 6, 2026-12-03)
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-11-28-compras-subtotal-editable-calcula-unitario.md (v2)
