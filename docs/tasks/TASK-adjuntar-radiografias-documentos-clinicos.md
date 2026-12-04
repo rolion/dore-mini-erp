@@ -1,6 +1,6 @@
 # TASK-adjuntar-radiografias-documentos-clinicos: Adjuntar radiografías y documentos clínicos al expediente
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PLANNING
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-adjuntar-radiografias-documentos-clinicos
@@ -16,6 +16,7 @@
 | 2026-12-04 | ARCHITECTURE → PLANNING | ADR y DDR escritos | delivery-start |
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v1 COMPLETO, READY; PR abierto | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | Implementación completa (backend, despliegue, frontend, pruebas) | delivery-build |
+| 2026-12-04 | REVIEW → PLANNING | Quality Gate 1 FAIL: REV-01 (SPECIFICATION, UI-07) y REV-02…05 (IMPLEMENTATION); revisión visual pendiente | delivery-publish |
 
 ## Investigación
 
@@ -130,7 +131,17 @@ Galería: plantilla «Lista de solo lectura con filtros» (`movement-list`/`trea
 - No se verificó en la app levantada (queda para delivery-publish).
 
 ## Review
-_Pendiente_
+**Quality Gate 1 (2026-12-04, subagente qa-gate): FAIL**
+
+- Ejecutado: backend `manage.py test` 2766 OK; `makemigrations --check` sin cambios; frontend `ng test` 2075/2075 (cobertura global 87.7 % statements); ruff/flake8 de lo cambiado, `npm run lint`, `npm run i18n:check`, build, bandit y `npm audit` sin hallazgos. mypy no configurado en el repo. E2E no aplica (plan).
+- No realizado: **revisión visual en la app** (requiere iniciar sesión en la app local; el gate no ingresa credenciales sin pedido del usuario).
+- Hallazgos:
+  - REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-01 — Medium, SPECIFICATION: vista previa de PDF sin `sandbox` (UI-07) sin aprobación.
+  - REV-…-02 — Low, IMPLEMENTATION: API-07 lista planes/evaluaciones no vigentes.
+  - REV-…-03 — Low, IMPLEMENTATION: design-system §5 y DDR desalineados con lo implementado.
+  - REV-…-04 — Low, IMPLEMENTATION: falta prueba del acceso contextual en el odontograma.
+  - REV-…-05 — Low, IMPLEMENTATION: `settings/test.py` deja un directorio temporal por ejecución.
+- Triage: REV-01 vuelve a `delivery-start` (cambio de Specification, requiere aprobación del usuario); REV-02…05 a `delivery-build`.
 
 ## Publicación
 _Pendiente_
