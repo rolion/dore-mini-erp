@@ -4226,7 +4226,13 @@
         "DONE": "Custo recalculado com o custo médio atual dos insumos.",
         "IN_PROGRESS": "Recalculando…",
         "PARTIAL": "Foi calculado o possível, mas ainda faltam custos: verifique se os produtos (sacola, etiqueta) têm custo médio.",
-        "UNAVAILABLE": "Não há custo para valorizar a ordem: verifique se o Custeio está habilitado, com a valorização inicial adotada, e se cada insumo tem custo médio."
+        "UNAVAILABLE": "Não há custo para valorizar a ordem: verifique se o Custeio está habilitado, com a valorização inicial adotada, e se cada insumo tem custo médio.",
+        "BLOCKED": {
+          "COSTING_DISABLED": "Para recalcular o custo, habilite o módulo Custeio em Configurações.",
+          "COSTING_NOT_VALUED": "Para recalcular o custo, adote a valorização inicial em Custeio.",
+          "MISSING_AVERAGE": "Para recalcular o custo, registre o custo de todos os produtos necessários (insumos, sacola e etiqueta), com uma compra recebida ou na valorização inicial.",
+          "UNKNOWN": "Ainda não é possível recalcular o custo: verifique se o Custeio está habilitado e se os produtos têm custo."
+        }
       },
       "UNIT_PRICE": "Preço unitário",
       "PARTIAL_PRICE": "Preço parcial",

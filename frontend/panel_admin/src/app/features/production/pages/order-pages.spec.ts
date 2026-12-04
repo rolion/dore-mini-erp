@@ -20,7 +20,7 @@ const order: ProductionOrder = {
   warehouse: { id: 'w-1', name: 'Principal' }, preparations: 5, yieldPerPreparation: '24.0000', expectedOutput: '120.0000',
   ingredients: [{ productId: 'p-1', productName: 'Queso', unitId: 'u-2', unitAbbreviation: 'kg', quantityPerPreparation: '1.5000', expectedQuantity: '7.5000', actualQuantity: null, unitCost: null, totalCost: null }],
   createdAt: '2026-11-26T12:00:00Z', startedAt: null, actualOutput: null, enteredAt: null, lot: null, costTotal: null,
-  canRecost: false, release: null, releasedAt: null, releasedBy: null, packing: null,
+  canRecost: false, recostBlocker: null, release: null, releasedAt: null, releasedBy: null, packing: null,
 };
 const lotRefrigerating: OrderLot = {
   id: 'lot-1', code: 'L-20261126-0001', status: 'refrigerating', physicalQuantity: '118.0000', availableQuantity: '0.0000',
@@ -364,6 +364,69 @@ describe('OrderDetailComponent', () => {
       lot: { ...lotRefrigerating, code: 'L-20261126-0001' }, costTotal: null, canRecost: true,
       ingredients: [{ ...started.ingredients[0], actualQuantity: '7.0000' }],
     };
+
+    describe('when it cannot be recalculated yet', () => {
+      const blocked = (recostBlocker: string | null): ProductionOrder => ({ ...noCost, canRecost: false, recostBlocker });
+      const wrapper = (root: HTMLElement) => root.querySelector('[data-testid="recost-blocked"]') as HTMLElement;
+
+      it('shows the disabled button inside a focusable wrapper that explains what to enable', () => {  // AC-06, AC-07
+        TestBed.resetTestingModule();
+        const fixture = setup(blocked('costing_disabled'));
+        const root = fixture.nativeElement as HTMLElement;
+        const button = root.querySelector('[data-testid="recost"]') as HTMLButtonElement;
+        expect(button.disabled).toBeTrue();
+        expect(wrapper(root).getAttribute('tabindex')).toBe('0');
+        // el contenedor es el control accesible (un span genérico no admite nombre): rol, estado y nombre con el motivo
+        expect(wrapper(root).getAttribute('role')).toBe('button');
+        expect(wrapper(root).getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-hidden')).toBe('true');
+        expect(wrapper(root).getAttribute('aria-label')).toContain('habilita el módulo Costeo en Ajustes');
+        button.click();  // un botón deshabilitado no hace nada
+        expect(api.recost).not.toHaveBeenCalled();
+      });
+
+      it('opens the tooltip on hover with the text of the reason', () => {  // AC-06
+        TestBed.resetTestingModule();
+        const fixture = setup(blocked('costing_not_valued'));
+        wrapper(fixture.nativeElement).dispatchEvent(new Event('mouseenter'));
+        fixture.detectChanges();
+        expect(document.querySelector('ngb-tooltip-window')?.textContent).toContain('adopta la valoración inicial en Costeo');
+        wrapper(fixture.nativeElement).dispatchEvent(new Event('mouseleave'));
+        fixture.detectChanges();
+      });
+
+      it('keeps the tooltip open when a tap focuses the wrapper and then clicks it (touch)', () => {  // AC-07
+        TestBed.resetTestingModule();
+        const fixture = setup(blocked('costing_disabled'));
+        const target = wrapper(fixture.nativeElement);
+        target.dispatchEvent(new FocusEvent('focusin'));
+        target.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+        expect(document.querySelector('ngb-tooltip-window')?.textContent).toContain('habilita el módulo Costeo');
+        target.dispatchEvent(new FocusEvent('focusout'));
+        fixture.detectChanges();
+      });
+
+      it('has a text for each reason and a generic one for an unknown reason', () => {  // AC-06, EDGE-03
+        const expected: [string, string][] = [
+          ['costing_disabled', 'habilita el módulo Costeo'], ['costing_not_valued', 'adopta la valoración inicial'],
+          ['missing_average', 'registra el costo de todos los productos'], ['algo_nuevo', 'Aún no se puede recalcular el costo']];
+        for (const [reason, text] of expected) {
+          TestBed.resetTestingModule();
+          const fixture = setup(blocked(reason));
+          expect(wrapper(fixture.nativeElement).getAttribute('aria-label')).toContain(text);
+        }
+      });
+
+      it('keeps the button hidden with no reason (nothing to recalculate) and enabled without tooltip when it can', () => {  // AC-06
+        TestBed.resetTestingModule();
+        expect((setup(blocked(null)).nativeElement as HTMLElement).querySelector('[data-testid="recost"]')).toBeNull();
+        TestBed.resetTestingModule();
+        const root = setup(noCost).nativeElement as HTMLElement;
+        expect((root.querySelector('[data-testid="recost"]') as HTMLButtonElement).disabled).toBeFalse();
+        expect(wrapper(root)).toBeNull();
+      });
+    });
 
     it('offers the button only when the server says there is a cost to recalculate', () => {
       TestBed.resetTestingModule();

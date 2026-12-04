@@ -36,6 +36,7 @@ function fromDto(dto: ProductionOrderDto): ProductionOrder {
       : null,
     costTotal: dto.cost_total,
     canRecost: dto.can_recost === true,
+    recostBlocker: dto.recost_blocker ?? null,
     release: dto.release
       ? { minHours: dto.release.min_hours, releasableFrom: dto.release.releasable_from, canRelease: dto.release.can_release }
       : null,

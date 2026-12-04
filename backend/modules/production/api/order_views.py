@@ -140,7 +140,7 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
     use_cases = _orders(request)
     costs = CostingGateway(company_id)
     packings = {order.id: use_cases.packings.list(order.id) for order in orders} if detail else {}
-    can_recost = {order.id: use_cases.can_recost(order, packings[order.id]) for order in orders} if detail else {}
+    recost = {order.id: use_cases.recost_availability(order, packings[order.id]) for order in orders} if detail else {}
     line_costs = {order.id: costs.ingredient_costs(order) for order in orders} if detail else {}
     return [{
         'id': order.id,
@@ -169,7 +169,8 @@ def _serialize(request, orders: list, *, detail: bool = False) -> list[dict]:
         'refrigerated_at': order.refrigerated_at,
         'lot': _lot(order, lots.get(order.lot_id)) if order.lot_id else None,
         'cost_total': f'{order.cost_total:.2f}' if order.cost_total is not None else None,
-        'can_recost': can_recost.get(order.id, False),
+        'can_recost': recost[order.id].can if order.id in recost else False,
+        'recost_blocker': recost[order.id].blocker if order.id in recost else None,
         'release': _release(order, min_hours, now),
         'released_at': order.released_at,
         'released_by': order.released_by_name or None,

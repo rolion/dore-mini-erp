@@ -66,7 +66,8 @@ class CostGateway(Protocol):
     def cost_entry(self, order: ProductionOrder, quantity: Decimal, total_cost: Decimal, when: datetime,
                    already_out: Decimal = Decimal('0')) -> None: ...
 
-    def is_active(self) -> bool: ...
+    def availability(self) -> str:
+        """`disabled` (módulo Costeo no habilitado), `not_valued` (sin valoración inicial) o `active`."""
 
     def has_average(self, product_ids: set[UUID]) -> bool: ...
 
@@ -101,6 +102,18 @@ class OrderRepository(Protocol):
     def save(self, order: ProductionOrder) -> ProductionOrder: ...
     def list(self, *, status: str = 'all', recipe_id: UUID | None = None, date_from: date | None = None,
              date_to: date | None = None): ...
+
+
+BLOCKER_COSTING_DISABLED = 'costing_disabled'
+BLOCKER_COSTING_NOT_VALUED = 'costing_not_valued'
+BLOCKER_MISSING_AVERAGE = 'missing_average'
+
+
+@dataclass(frozen=True)
+class RecostAvailability:
+    """`can`: hay costos vacíos que Costeo puede calcular ahora. `blocker`: por qué no, solo si hay costos vacíos."""
+    can: bool
+    blocker: str | None = None
 
 
 def _utc_now() -> datetime:
@@ -228,17 +241,29 @@ class ProductionOrders:
         self.stock.release_lot(order, actor)
         return self.repository.save(order)
 
-    def can_recost(self, order: ProductionOrder, packings: list[Packing]) -> bool:
-        """¿Hay costos vacíos que Costeo puede calcular ahora? (única fuente de la regla; la usa el detalle)."""
-        if self.costs is None or not order.has_lot or not self.costs.is_active():
-            return False
-        if order.cost_total is None:
-            consumed = {line.product_id for line in order.ingredients if line.actual_quantity}
-            return bool(consumed) and self.costs.has_average(consumed)
+    def recost_availability(self, order: ProductionOrder, packings: list[Packing]) -> RecostAvailability:
+        """¿Se puede recalcular el costo y, si no, por qué? (única fuente de la regla; la usa el detalle).
+
+        Sin lote o sin costos vacíos no hay nada que recalcular: `can=False` y sin motivo. Con costos vacíos el
+        motivo, por prioridad, es: Costeo no habilitado, sin valoración inicial o falta el costo promedio de algún
+        producto necesario (insumos para el lote; producto granel, bolsa y etiqueta para los empaques pendientes).
+        """
         pending = [p for p in packings if p.cost_total is None]
-        needed = {order.result_product_id}
-        needed |= {pid for p in pending for pid in (p.bag_product_id, p.label_product_id) if pid}
-        return bool(pending) and self.costs.has_average(needed)
+        if not order.has_lot or (order.cost_total is not None and not pending):
+            return RecostAvailability(False)
+        state = self.costs.availability() if self.costs is not None else 'disabled'
+        if state == 'disabled':
+            return RecostAvailability(False, BLOCKER_COSTING_DISABLED)
+        if state == 'not_valued':
+            return RecostAvailability(False, BLOCKER_COSTING_NOT_VALUED)
+        if order.cost_total is None:
+            needed = {line.product_id for line in order.ingredients if line.actual_quantity}
+        else:
+            needed = {order.result_product_id}
+            needed |= {pid for p in pending for pid in (p.bag_product_id, p.label_product_id) if pid}
+        if needed and self.costs.has_average(needed):
+            return RecostAvailability(True)
+        return RecostAvailability(False, BLOCKER_MISSING_AVERAGE)
 
     def recost(self, order_id: UUID) -> ProductionOrder:
         """Recalcula el costo del lote y de los empaques que quedaron sin costo, al costo promedio vigente.

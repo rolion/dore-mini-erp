@@ -363,7 +363,8 @@ class OrderRecostApiTests(APITestCase):
         order = self.ready()
         self.assertEqual(self.pack(order).status_code, 201)
         self.adopt(skip=(self.flour,))
-        self.assertFalse(self.detail(order)['can_recost'])  # sin promedio de un insumo el botón no se ofrece
+        blocked = self.detail(order)  # sin promedio de un insumo no se puede recalcular y se explica por qué
+        self.assertEqual((blocked['can_recost'], blocked['recost_blocker']), (False, 'missing_average'))
         response = self.recost(order)
         self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(response.json()['code'], 'cost_unavailable')
@@ -404,4 +405,40 @@ class OrderRecostApiTests(APITestCase):
         body = response.json()
         self.assertIsNotNone(body['cost_total'])
         self.assertIsNone(body['packing']['packings'][0]['cost_total'])
-        self.assertFalse(body['can_recost'])
+        self.assertEqual((body['can_recost'], body['recost_blocker']), (False, 'missing_average'))  # EDGE-02
+
+    def blocker(self, order):
+        body = self.detail(order)
+        return body['can_recost'], body['recost_blocker']
+
+    def test_blocker_is_costing_disabled_when_the_module_is_off(self):  # AC-02
+        order = self.ready()
+        self.assertEqual(self.pack(order).status_code, 201)
+        self.assertEqual(self.blocker(order), (False, 'costing_disabled'))
+
+    def test_blocker_is_not_valued_when_there_is_no_initial_valuation(self):  # AC-03
+        order = self.ready()
+        CompanyModuleModel.objects.get_or_create(company_id=self.company.id, module_key='costing')
+        self.assertEqual(self.blocker(order), (False, 'costing_not_valued'))
+
+    def test_blocker_is_missing_average_for_an_ingredient(self):  # AC-04
+        order = self.ready()
+        self.adopt(skip=(self.cheese,))
+        self.assertEqual(self.blocker(order), (False, 'missing_average'))
+
+    def test_no_blocker_when_everything_is_available_or_nothing_to_recost(self):  # AC-05
+        order = self.ready()
+        self.assertEqual(self.pack(order).status_code, 201)
+        self.adopt()
+        self.assertEqual(self.blocker(order), (True, None))
+        self.assertEqual(self.recost(order).status_code, 200)
+        self.assertEqual(self.blocker(order), (False, None))  # todo costeado: nada que recalcular
+        self.prepare_stock()
+        in_preparation = self.started_order()  # sin lote todavía
+        self.assertEqual(self.blocker(in_preparation), (False, None))
+
+    def test_blocker_is_only_in_the_detail(self):  # API-01
+        order = self.ready()
+        listed = self.client.get(URL).json()['results']
+        self.assertEqual([(o['can_recost'], o['recost_blocker']) for o in listed if o['id'] == order['id']],
+                         [(False, None)])

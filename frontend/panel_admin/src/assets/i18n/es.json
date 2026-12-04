@@ -4226,7 +4226,13 @@
         "DONE": "Costo recalculado con el costo promedio actual de los insumos.",
         "IN_PROGRESS": "Recalculando…",
         "PARTIAL": "Se calculó lo posible, pero quedan costos sin calcular: revisa que los productos (bolsa, etiqueta) tengan costo promedio.",
-        "UNAVAILABLE": "No hay costo para valorizar la orden: revisa que Costeo esté habilitado, que tenga la valoración inicial adoptada y que cada insumo tenga costo promedio."
+        "UNAVAILABLE": "No hay costo para valorizar la orden: revisa que Costeo esté habilitado, que tenga la valoración inicial adoptada y que cada insumo tenga costo promedio.",
+        "BLOCKED": {
+          "COSTING_DISABLED": "Para recalcular el costo, habilita el módulo Costeo en Ajustes.",
+          "COSTING_NOT_VALUED": "Para recalcular el costo, adopta la valoración inicial en Costeo.",
+          "MISSING_AVERAGE": "Para recalcular el costo, registra el costo de todos los productos necesarios (insumos, bolsa y etiqueta), con una compra recibida o en la valoración inicial.",
+          "UNKNOWN": "Aún no se puede recalcular el costo: revisa que Costeo esté habilitado y que los productos tengan costo."
+        }
       },
       "UNIT_PRICE": "Precio unitario",
       "PARTIAL_PRICE": "Precio parcial",

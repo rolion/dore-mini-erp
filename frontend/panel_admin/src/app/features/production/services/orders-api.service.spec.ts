@@ -122,6 +122,13 @@ describe('OrdersApiService', () => {
       ...orderDto, ingredients: [{ ...orderDto.ingredients[0], unit_cost: '1.250000', total_cost: '8.75' }] });
   });
 
+  it('maps the reason why the cost cannot be recalculated', () => {  // AC-01
+    api.get('order-1').subscribe(order => expect([order.canRecost, order.recostBlocker]).toEqual([false, 'costing_disabled']));
+    http.expectOne('/api/production-orders/order-1/').flush({ ...orderDto, can_recost: false, recost_blocker: 'costing_disabled' });
+    api.get('order-1').subscribe(order => expect(order.recostBlocker).toBeNull());  // sin el campo (backend anterior)
+    http.expectOne('/api/production-orders/order-1/').flush(orderDto);
+  });
+
   it('recalculates the cost with POST recost and maps canRecost', () => {
     api.recost('order-1').subscribe(order => {
       expect(order.costTotal).toBe('18.65');
