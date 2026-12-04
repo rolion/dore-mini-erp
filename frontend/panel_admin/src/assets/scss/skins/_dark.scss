@@ -1,4 +1,5 @@
 @use '../dark-tokens' as *;
+@use '../variable';
 
 %extend_stylegroup {
   background-color: $color-dark-primary;
@@ -757,6 +758,33 @@
     color: $color-font;
     background-color: $color-dark-primary;
     border-color: #979da6;
+  }
+
+  // Bootstrap pinta el borde de validación con `.form-control.is-invalid` (0,2,0), pero `.dark .form-control`,
+  // `.dark .form-select` y `.dark input.form-control:focus` (arriba) lo tapaban: el campo inválido quedaba gris.
+  // Se devuelve con las mismas variables de Bootstrap que en el tema claro, con y sin foco.
+  @each $state in (invalid, valid) {
+    .form-control.is-#{$state},
+    .form-select.is-#{$state},
+    .was-validated .form-control:#{$state},
+    .was-validated .form-select:#{$state} {
+      border-color: var(--bs-form-#{$state}-border-color);
+
+      &:focus {
+        border-color: var(--bs-form-#{$state}-border-color);
+      }
+    }
+  }
+
+  // El modo oscuro aplica el skin `theme-black`, cuyo primario casi negro dejaba `.btn-link` casi invisible sobre la
+  // tarjeta oscura (~1,1:1). El primario aclarado supera 4,5:1 sobre $color-dark-primary.
+  .btn-link {
+    color: variable.color_lighten(primary, 10%);
+
+    &:hover,
+    &:focus {
+      color: variable.color_lighten(primary, 20%);
+    }
   }
 
   .fc-view > table td {

@@ -1,6 +1,12 @@
 @use "../mixin";
 @use "../variable";
 
+// Bloque contenedor de los hijos `position: absolute` de la tabla (p. ej. `.visually-hidden` en un `th`): sin esto
+// se posicionan respecto a la `.card`, escapan del recorte de `overflow-x: auto` y en móvil ensanchan toda la página.
+.table-responsive {
+  position: relative;
+}
+
 // @import '@swimlane/ngx-datatable/index.css';
 // @import '@swimlane/ngx-datatable/themes/material.css';
 // @import '@swimlane/ngx-datatable/assets/icons.css';

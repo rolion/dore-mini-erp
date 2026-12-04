@@ -1,10 +1,10 @@
 # TASK-ajustes-visuales-tema-oscuro-movil: borde de error y btn-link en tema oscuro, desborde horizontal en móvil
 
-**Etapa actual:** ENGINEERING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_PLAN
 **Diseño requerido:** NO
 **Rama:** `task/TASK-ajustes-visuales-tema-oscuro-movil`
-**Pull Request:** _se completa al abrirlo_
+**Pull Request:** https://github.com/rolion/dore-mini-erp/pull/154
 
 ## Historial de transiciones
 | Fecha (UTC) | Transición | Motivo | Origen |
@@ -12,6 +12,7 @@
 | 2026-12-04 | (nuevo) → INVESTIGATION | Task creado | delivery-start |
 | 2026-12-04 | INVESTIGATION → PLANNING | Causas reproducidas en el navegador | delivery-start |
 | 2026-12-04 | PLANNING → ENGINEERING | Specification READY, PR abierto | delivery-start |
+| 2026-12-04 | ENGINEERING → REVIEW | Pasos 1-3 del plan implementados | delivery-build |
 
 ## Investigación
 
@@ -65,7 +66,12 @@ _No aplica según veredicto_
 [PLAN-2026-12-04-ajustes-visuales-tema-oscuro-movil.md](../plans/PLAN-2026-12-04-ajustes-visuales-tema-oscuro-movil.md) (v1, COMPACTO).
 
 ## Implementación
-_Pendiente_
+- `skins/_dark.scss` (AC-01): bajo `.dark`, bucle `@each` para `invalid`/`valid` que devuelve `border-color: var(--bs-form-<estado>-border-color)` a `.form-control`/`.form-select` con `.is-<estado>` o `:<estado>` bajo `.was-validated`, también en `:focus` (especificidad 0,4,0, supera a `.dark input.form-control:focus`).
+- `skins/_dark.scss` (AC-02): `.dark .btn-link` con `variable.color_lighten(primary, 10%)` y hover/foco con `color_lighten(primary, 20%)`; se añade `@use '../variable'`. Las reglas propias de `.accordion .card-header` y `.ngb-tp-input-container` siguen ganando por especificidad.
+- `override/_table.scss` (AC-03): `.table-responsive { position: relative; }`, con comentario del motivo.
+- Sin HEX nuevos; sin desviaciones respecto al plan.
+- Comprobación propia en el navegador del worktree (no es el Quality Gate): «Nueva compra» a 390 px oscuro: bordes inválidos `rgb(220,53,69)` con y sin foco, «+ Agregar línea» `rgb(73,149,255)` (5,82:1 sobre `rgb(22,25,42)`), `scrollWidth` 390 = viewport. En claro el enlace sigue `rgb(22,119,255)`. Lista, formulario y detalle de productos sin scroll horizontal a 390 y 1440 px, claro y oscuro. `npm run build` y `npm run lint` sin errores.
+- Deuda técnica observada (fuera de alcance): `.invalid-feedback` en oscuro ≈3,9:1; `btn-link` en claro con el primario de la plantilla da ≈4,1:1 sobre blanco (preexistente, no cambia).
 
 ## Review
 _Pendiente_
