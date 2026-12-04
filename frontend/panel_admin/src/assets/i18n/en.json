@@ -1250,7 +1250,7 @@
       "COMO_ACTUALIZAR": "How should the table be updated?",
       "AGREGAR_OPCION": "Add as another option",
       "REEMPLAZAR_A": "Replace “{{text}}”",
-      "OPCIONES_AYUDA": "{{n}} diagnoses on file: pick one from the list or type another.",
+      "OPCIONES_AYUDA": "{{n}} diagnoses on file: pick one or type another.",
       "PREGUNTA_NUEVO_TITULO": "Diagnosis not on file",
       "PREGUNTA_NUEVO_TEXTO": "The finding was added, but this diagnosis is not in the diagnosis table for this tooth and surfaces. Do you want to add it?",
       "PREGUNTA_ACTUALIZAR_TITULO": "Update the diagnosis table?",

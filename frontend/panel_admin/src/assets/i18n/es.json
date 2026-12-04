@@ -1250,7 +1250,7 @@
       "COMO_ACTUALIZAR": "¿Cómo actualizar la tabla?",
       "AGREGAR_OPCION": "Agregar como otra opción",
       "REEMPLAZAR_A": "Reemplazar a «{{text}}»",
-      "OPCIONES_AYUDA": "{{n}} diagnósticos registrados: elige uno de la lista o escribe otro.",
+      "OPCIONES_AYUDA": "{{n}} diagnósticos registrados: elige uno o escribe otro.",
       "PREGUNTA_NUEVO_TITULO": "Diagnóstico no registrado",
       "PREGUNTA_NUEVO_TEXTO": "El hallazgo se agregó, pero este diagnóstico no existe en la tabla de diagnósticos para esta pieza y superficies. ¿Deseas agregarlo?",
       "PREGUNTA_ACTUALIZAR_TITULO": "¿Actualizar la tabla de diagnósticos?",

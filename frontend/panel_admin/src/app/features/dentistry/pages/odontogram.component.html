@@ -282,6 +282,13 @@
                       </datalist>
                       @if (diagnosisOptions.length > 1) {
                         <small class="text-muted">{{ 'DENTISTRY.DIAGNOSES.OPCIONES_AYUDA' | translate: { n: diagnosisOptions.length } }}</small>
+                        <div class="d-flex flex-wrap gap-2 mt-2" role="group" [attr.aria-label]="'DENTISTRY.ODONTOGRAM.DIAGNOSTICO' | translate">
+                          @for (option of diagnosisOptions; track option.id) {
+                            <button type="button" class="btn btn-sm text-start" [class.btn-primary]="isChosenDiagnosis(option)"
+                              [class.btn-outline-primary]="!isChosenDiagnosis(option)" [attr.aria-pressed]="isChosenDiagnosis(option)"
+                              (click)="chooseDiagnosis(option)">{{ option.diagnosis }}</button>
+                          }
+                        </div>
                       }
                     </div>
                     <div class="mb-2">

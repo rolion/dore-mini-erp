@@ -333,6 +333,16 @@ export class OdontogramComponent implements OnInit, HasUnsavedChanges {
     this.lastPreload = preload;
   }
 
+  /** Elegir una opción registrada cuenta como precarga: si cambian las superficies se recalcula (UI-08). */
+  chooseDiagnosis(option: Diagnosis): void {
+    this.findingForm.controls.diagnosis.setValue(option.diagnosis);
+    this.lastPreload = option.diagnosis;
+  }
+
+  isChosenDiagnosis(option: Diagnosis): boolean {
+    return this.findingForm.controls.diagnosis.value === option.diagnosis;
+  }
+
   private resetFindingForm(): void {
     this.findingForm.reset({ condition: '', surfaces: [], diagnosis: '', notes: '' }, { emitEvent: false });
     this.diagnosisOptions = [];

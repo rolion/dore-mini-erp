@@ -353,6 +353,10 @@ describe('OdontogramComponent', () => {
       tooth(16).click(); fixture.detectChanges(); type('odo-condition', 'caries'); root().querySelector<HTMLInputElement>('#odo-surface-O')?.click(); fixture.detectChanges();
       expect(options()).toEqual(['Caries oclusal', 'Caries de fosas']);
       expect(field('odo-diagnosis').value).toBe('');
+      const choice = Array.from(root().querySelectorAll<HTMLButtonElement>('[aria-pressed]')).find(b => b.textContent?.trim() === 'Caries de fosas')!;
+      choice.click(); fixture.detectChanges();
+      expect(field('odo-diagnosis').value).toBe('Caries de fosas');  // las opciones están a la vista y un clic la elige
+      expect(choice.getAttribute('aria-pressed')).toBe('true');
       type('odo-diagnosis', 'Mi texto');
       root().querySelector<HTMLInputElement>('#odo-surface-O')?.click(); fixture.detectChanges();
       expect(field('odo-diagnosis').value).toBe('Mi texto');  // lo escrito no se pisa

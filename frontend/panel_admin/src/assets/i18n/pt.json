@@ -1250,7 +1250,7 @@
       "COMO_ACTUALIZAR": "Como atualizar a tabela?",
       "AGREGAR_OPCION": "Adicionar como outra opção",
       "REEMPLAZAR_A": "Substituir «{{text}}»",
-      "OPCIONES_AYUDA": "{{n}} diagnósticos registrados: escolha um da lista ou digite outro.",
+      "OPCIONES_AYUDA": "{{n}} diagnósticos registrados: escolha um ou digite outro.",
       "PREGUNTA_NUEVO_TITULO": "Diagnóstico não registrado",
       "PREGUNTA_NUEVO_TEXTO": "O achado foi adicionado, mas este diagnóstico não existe na tabela de diagnósticos para este dente e superfícies. Deseja adicioná-lo?",
       "PREGUNTA_ACTUALIZAR_TITULO": "Atualizar a tabela de diagnósticos?",
