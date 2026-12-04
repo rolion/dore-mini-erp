@@ -63,6 +63,29 @@ docker compose run --rm --no-deps import-worker python manage.py run_import_work
 
 Una importación `RUNNING` sin latido durante 15 minutos (p. ej. el contenedor se reinició a mitad) pasa a «Con fallos» («se interrumpió»); se reintenta desde la pantalla y lo ya cargado no se duplica. Para desplegar sin cortar una carga, el contenedor espera hasta 2 minutos a terminar la venta en curso al detenerse.
 
+### Documentos clínicos (archivos privados)
+
+Las radiografías y documentos de Odontología (JPG, PNG, PDF; máx. 10 MB) se guardan en el volumen `clinical-files`, montado solo en `backend` en `/app/var/clinical-files` (`CLINICAL_FILES_ROOT`). nginx no lo sirve: la descarga pasa siempre por la API con permiso clínico. La app solo agrega archivos (nunca los sobrescribe ni los borra), así que revertir la imagen no los afecta.
+
+**Antes del primer uso en producción:**
+
+1. Subir el límite de cuerpo del `nginx-proxy` externo para cada host de `VIRTUAL_HOST` (por defecto 1 MB; sin esto, una subida mayor responde 413). En el directorio `vhost.d` montado en `nginx-proxy`:
+
+   ```sh
+   echo 'client_max_body_size 12m;' > <vhost.d>/app.pocketbiz.website
+   docker exec <nginx-proxy> nginx -s reload
+   ```
+
+   El nginx del frontend ya fija `client_max_body_size 12m` para `/api`.
+
+2. **Respaldo del volumen:** el backup del deploy (`pg_dump`) cubre los metadatos, no los archivos. Incluir el volumen en el respaldo del servidor, por ejemplo:
+
+   ```sh
+   docker run --rm -v pocketbiz_clinical-files:/data:ro -v "$PWD/backups:/b" alpine tar czf "/b/clinical-files-$(date +%Y%m%d).tgz" -C /data .
+   ```
+
+   Restaurar: extraer el `.tgz` en el volumen con `backend` detenido (dueño uid 10001).
+
 If an admin account is needed:
 
 ```sh

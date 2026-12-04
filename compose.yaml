@@ -13,6 +13,7 @@ services:
       ALLOWED_HOSTS: www.pocketbiz.website,app.pocketbiz.website,pocketbiz.website
       TIME_ZONE: ${TIME_ZONE:-America/La_Paz}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-True}
+      CLINICAL_FILES_ROOT: /app/var/clinical-files
     expose:
       - "8000"
     networks:
@@ -20,6 +21,8 @@ services:
       - database
     volumes:
       - django-static:/app/staticfiles
+      # Archivos clínicos privados (PB-ODO-005): solo el backend los monta; nginx no los sirve.
+      - clinical-files:/app/var/clinical-files
     healthcheck:
       test:
         - CMD
@@ -85,3 +88,4 @@ networks:
 
 volumes:
   django-static:
+  clinical-files:
