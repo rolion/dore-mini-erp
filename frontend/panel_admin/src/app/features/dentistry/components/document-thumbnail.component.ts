@@ -9,12 +9,7 @@ import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.
 @Component({
   selector: 'app-document-thumbnail',
   imports: [TranslatePipe],
-  styles: [`
-    :host { display: block; }
-    .thumb { aspect-ratio: 4 / 3; overflow: hidden; }
-    .thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .thumb i { font-size: 2.5rem; }
-  `],
+  styleUrl: './document-thumbnail.component.scss',
   template: `
     <div class="thumb bg-body-tertiary d-flex align-items-center justify-content-center rounded-top" [class.placeholder-glow]="loading">
       @if (url) {

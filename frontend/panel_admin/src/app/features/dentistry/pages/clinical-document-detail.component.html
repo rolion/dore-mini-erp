@@ -79,7 +79,7 @@
     <div class="card mt-4">
       <div class="card-header"><h3 class="h5 mb-0">{{ 'DENTISTRY.DOCUMENTS.HISTORIAL' | translate }}</h3></div>
       <div class="card-body table-responsive">
-        <table class="table align-middle mb-0">
+        <table class="table align-middle mb-0 inventory-table">
           <thead><tr>
             <th>{{ 'DENTISTRY.DOCUMENTS.VERSION' | translate }}</th><th>{{ 'DENTISTRY.DOCUMENTS.TITULO_COL' | translate }}</th>
             <th>{{ 'DENTISTRY.DOCUMENTS.FORMATO_TAMANO' | translate }}</th><th>{{ 'DENTISTRY.DOCUMENTS.CARGADO_POR' | translate }}</th>
@@ -88,13 +88,13 @@
           <tbody>
             @for (version of versions; track version.id) {
             <tr [class.table-active]="version.id === shown.id">
-              <td>v{{ version.version }}
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.VERSION' | translate">v{{ version.version }}
                 @if (version.id === document.current.id) { <span class="badge bg-success-subtle text-success-emphasis border ms-1">{{ 'DENTISTRY.DOCUMENTS.VIGENTE' | translate }}</span> }</td>
-              <td class="text-break">{{ version.title }}<br><small class="text-muted">{{ version.original_filename }}</small></td>
-              <td>{{ format(version.content_type) }} · {{ size(version.size_bytes) }}</td>
-              <td>{{ version.uploaded_by_name }}</td>
-              <td>{{ date(version.uploaded_at) }}</td>
-              <td class="text-nowrap">
+              <td class="text-break" [attr.data-label]="'DENTISTRY.DOCUMENTS.TITULO_COL' | translate">{{ version.title }}<br><small class="text-muted">{{ version.original_filename }}</small></td>
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.FORMATO_TAMANO' | translate">{{ format(version.content_type) }} · {{ size(version.size_bytes) }}</td>
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.CARGADO_POR' | translate">{{ version.uploaded_by_name }}</td>
+              <td [attr.data-label]="'DENTISTRY.DOCUMENTS.FECHA_CARGA' | translate">{{ date(version.uploaded_at) }}</td>
+              <td class="text-nowrap pt-2">
                 <button type="button" class="btn btn-sm btn-light me-1" (click)="show(version)" [disabled]="version.id === shown.id"
                   [attr.aria-label]="'DENTISTRY.DOCUMENTS.VER_VERSION' | translate: { version: version.version }">{{ 'DENTISTRY.DOCUMENTS.VER' | translate }}</button>
                 <button type="button" class="btn btn-sm btn-light" (click)="download(version)" [disabled]="!!downloading"

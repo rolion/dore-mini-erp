@@ -132,6 +132,12 @@ Galería: plantilla «Lista de solo lectura con filtros» (`movement-list`/`trea
 - `client_max_body_size` del `nginx-proxy` externo debe ajustarse en el servidor antes del primer uso.
 - No se verificó en la app levantada (queda para delivery-publish).
 
+### Revisión visual (2026-12-04, autorizada por el usuario)
+Empresa odontológica de prueba en la base local del worktree (`localhost:4210` / `127.0.0.1:8010`), un paciente con 2 PNG y un PDF reemplazado (v2). Revisado en móvil (375 px) y escritorio (1440 px), tema claro y oscuro: galería, diálogo de carga, detalle con vista previa PDF (iframe sin sandbox) y de imagen, historial de versiones. Corregido en esta revisión:
+- Historial de versiones: tabla apilada en móvil (`inventory-table`, design-system §5) en lugar de scroll horizontal.
+- Tema oscuro: `bg-body-tertiary` no se adapta a `body.dark`; la miniatura y el marco de la vista previa usan `dark-tokens` con `:host-context(.dark)`.
+- Nota de entorno: el `migrate` del setup del worktree corrió antes de existir `0012`; se aplicó con `migrate dentistry`.
+
 ## Review
 **Quality Gate 1 (2026-12-04, subagente qa-gate): FAIL**
 

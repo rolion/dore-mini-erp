@@ -18,7 +18,7 @@ import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.
   selector: 'app-clinical-document-detail',
   imports: [RouterLink, TranslatePipe],
   templateUrl: './clinical-document-detail.component.html',
-  styles: ['.pdf-preview { min-block-size: 70vh; }'],
+  styleUrl: './clinical-document-detail.component.scss',
 })
 export class ClinicalDocumentDetailComponent implements OnInit, OnDestroy {
   private api = inject(ClinicalDocumentsApiService);
