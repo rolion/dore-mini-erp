@@ -8,7 +8,7 @@ BUSINESS_APPS = ('catalog', 'customers', 'sales', 'expenses', 'purchases', 'cost
 CHILD_MODELS = {'sales.OrderItemModel', 'sales.PaymentModel', 'purchases.PurchaseItemModel',
                 'purchases.ReceiptItemModel', 'dentistry.DentalProformaLineModel',
                 'dentistry.EvaluationFindingModel', 'dentistry.EvaluationGeneralFindingModel',
-                'dentistry.ServiceDefaultAlternativeModel', 'dentistry.TreatmentPlanItemModel'}
+                'dentistry.TreatmentPlanItemModel'}
 PUBLIC_PREFIXES = ('api/auth/', 'api/health/')
 
 
@@ -44,7 +44,6 @@ class CompanyColumnTests(SimpleTestCase):
                    'dentistry.DentalProformaLineModel': ('proforma', 'dentistry.DentalProformaModel'),
                    'dentistry.EvaluationFindingModel': ('evaluation', 'dentistry.EvaluationModel'),
                    'dentistry.EvaluationGeneralFindingModel': ('evaluation', 'dentistry.EvaluationModel'),
-                   'dentistry.ServiceDefaultAlternativeModel': ('rule', 'dentistry.ServiceDefaultModel'),
                    'dentistry.TreatmentPlanItemModel': ('plan', 'dentistry.TreatmentPlanModel')}
         for label in CHILD_MODELS:
             model = apps.get_model(label)

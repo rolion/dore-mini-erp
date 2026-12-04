@@ -25,7 +25,7 @@ import { TreatmentPlansApiService } from '../services/treatment-plans-api.servic
 interface ItemValues {
   id?: string; inherited?: boolean; description?: string; service_id?: string; quantity?: string; piece?: number | null;
   surfaces?: string[]; phase?: number; planned_sessions?: number; observations?: string;
-  finding_id?: string; finding_key?: string; source?: 'manual' | 'suggested'; default_service_id?: string; adjusted?: boolean;
+  finding_id?: string; finding_key?: string; source?: 'manual' | 'suggested'; suggested_service_id?: string; adjusted?: boolean;
 }
 
 /** Alta y edición de un plan en borrador (o de su revisión): cabecera y tabla de ítems por pieza y fase. */
@@ -165,7 +165,7 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
   preload(): void {
     const pending = this.pendingSuggestions;
     for (const item of pending) {
-      this.items.push(this.newItem({ service_id: item.service.id, default_service_id: item.service.id, piece: item.piece,
+      this.items.push(this.newItem({ service_id: item.service.id, suggested_service_id: item.service.id, piece: item.piece,
         surfaces: item.surfaces, finding_id: item.finding_id, finding_key: item.finding_key, source: 'suggested' }));
     }
     if (pending.length) this.form.markAsDirty();
@@ -183,7 +183,7 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
   isAdjusted(index: number): boolean {
     const row = this.items.at(index).getRawValue() as ItemValues;
     if (row.source !== 'suggested') return false;
-    return row.default_service_id ? row.service_id !== row.default_service_id : !!row.adjusted;
+    return row.suggested_service_id ? row.service_id !== row.suggested_service_id : !!row.adjusted;
   }
 
   isSuggested(index: number): boolean {
@@ -210,7 +210,7 @@ export class TreatmentPlanFormComponent implements OnInit, HasUnsavedChanges {
       finding_id: values.finding_id ?? '',
       finding_key: values.finding_key ?? '',
       source: values.source ?? 'manual',
-      default_service_id: values.default_service_id ?? '',
+      suggested_service_id: values.suggested_service_id ?? '',
       adjusted: values.adjusted ?? false,
     });
     if (values.inherited) group.disable({ emitEvent: false });

@@ -159,7 +159,7 @@ describe('TreatmentPlanDetailComponent', () => {
   const PREVIEW = {
     changed: true, evaluation: { id: 'e2', sequence: 2 }, reference: { id: 'e1', sequence: 1 },
     add: [{ finding_id: 'f1', finding_key: '46|caries|D', piece: 46, surfaces: ['D'], condition: 'caries', service: { id: 's1', name: 'Resina' },
-      unit_price: '120.00', alternatives: [] }],
+      unit_price: '120.00' }],
     remove: [{ item_id: 'i8', description: 'Resina', piece_label: '16-DO' }],
     review: [{ item_id: 'i3', description: 'Endodoncia', piece_label: '26-O', reason: 'finding_removed' }], without_service: [],
   };

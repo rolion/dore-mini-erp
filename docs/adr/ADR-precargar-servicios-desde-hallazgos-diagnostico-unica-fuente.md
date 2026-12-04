@@ -12,15 +12,14 @@ Con el catálogo de diagnósticos (pieza + condición + superficies + texto, con
 1. **Servicio resuelto = el del diagnóstico** del catálogo si existe y está activo; si no, no hay servicio resuelto. `resolve`/`suggest`/`compute_sync` dejan de recibir reglas. Un hallazgo sin servicio resuelto va a «sin servicio» con motivo `no_diagnosis_service` (o `state_only` para `healthy`/`missing`). Desaparecen `no_default` y `service_inactive`.
 2. **Sin alternativas sugeridas**: la respuesta de sugerencias ya no trae `alternatives`; en el plan el odontólogo puede elegir cualquier servicio activo del catálogo (como ya podía). `adjusted` compara con el servicio resuelto; si no hay, cualquier servicio elegido es ajuste.
 3. **Se retiran** la API `GET|PUT /api/dentistry/service-defaults/`, el caso de uso `ServiceDefaultsService`, su repositorio y la pantalla `treatment-plans/servicios` (con su botón y claves i18n).
-4. **Sin migración**: los modelos `ServiceDefaultModel` y `ServiceDefaultAlternativeModel` y sus tablas se conservan sin uso. Los datos configurados no se pierden y el cambio se revierte con solo restaurar el código. Eliminar las tablas queda como limpieza posterior con su propia migración.
+4. **Migración `0011_remove_service_defaults`**: elimina `ServiceDefaultModel` y `ServiceDefaultAlternativeModel` con sus tablas. Las creó `0009` dentro de este mismo PR y nunca llegaron a producción, así que no hay datos reales que conservar y no tiene sentido desplegar esquema sin uso (Quality Gate v4, REV-2026-12-03-14). `0009` y `0010` no se editan.
 
 ## Alternativas consideradas
 - **Mantener la pantalla y explicarla como respaldo** (opción A): menor cambio, pero mantiene dos fuentes y la confusión que motivó la decisión. Descartada por el usuario.
-- **Eliminar las tablas ahora**: borra configuración existente sin necesidad y hace irreversible el cambio dentro del PR. Pospuesta.
+- **Conservar las tablas sin uso** (primera versión de esta decisión): protegía datos que solo existen en bases de desarrollo y desplegaba dos tablas muertas. Descartada tras el Quality Gate v4.
 
 ## Estrategia de rollback / mitigación
-Revertir el commit restaura pantalla, API y respaldo; las tablas y sus datos siguen intactos. Las clínicas que dependían solo de la configuración por condición deben registrar el servicio en sus diagnósticos (importación CSV o sección «Diagnóstico»); mientras tanto esos hallazgos aparecen en «Hallazgos sin servicio» y se agregan a mano.
+Revertir: `migrate dentistry 0010` recrea las tablas vacías y revertir el commit restaura pantalla, API y respaldo. En producción no hay configuración previa que perder. Las clínicas que dependían solo de la configuración por condición deben registrar el servicio en sus diagnósticos (importación CSV o sección «Diagnóstico»); mientras tanto esos hallazgos aparecen en «Hallazgos sin servicio» y se agregan a mano.
 
 ## Consecuencias
 - Hallazgos sin diagnóstico escrito nunca generan sugerencia: el doctor debe usar el catálogo para aprovechar la precarga.
-- Quedan dos tablas sin uso hasta la limpieza.
