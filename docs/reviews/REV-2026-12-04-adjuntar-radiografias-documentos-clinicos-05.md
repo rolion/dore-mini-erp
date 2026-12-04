@@ -1,6 +1,6 @@
 # REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-05: settings de test crean un directorio temporal en cada import
 
-**Status:** Open
+**Status:** Resolved — `config/settings/test.py` usa una ruta fija bajo el temporal del sistema.
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md (v1)

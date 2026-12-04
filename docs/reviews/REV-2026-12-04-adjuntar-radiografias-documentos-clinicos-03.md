@@ -1,6 +1,6 @@
 # REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-03: design-system §5 y DDR no describen lo implementado
 
-**Status:** Open
+**Status:** Resolved — design-system §5 y DDR actualizados (badge con texto, select nativo con optgroup, alert-success, iframe sin sandbox).
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md (v1)

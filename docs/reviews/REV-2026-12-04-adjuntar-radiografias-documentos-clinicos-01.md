@@ -1,6 +1,6 @@
 # REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-01: Vista previa de PDF sin sandbox (UI-07)
 
-**Status:** Open
+**Status:** Resolved — aprobado por el usuario el 2026-12-04 (UI-07 cambiado en plan v2; DDR y ADR §7 actualizados).
 **Severity:** Medium
 **Category:** SPECIFICATION
 **Related plan:** docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md (v1)

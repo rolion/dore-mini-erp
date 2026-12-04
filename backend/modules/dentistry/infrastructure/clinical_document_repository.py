@@ -1,6 +1,9 @@
 from django.utils import timezone
 
 from modules.dentistry.domain.clinical_documents import ClinicalDocumentNotFound
+from modules.dentistry.domain.encounter import CANCELLED as ENCOUNTER_CANCELLED
+from modules.dentistry.domain.odontogram import CONFIRMED as EVALUATION_CONFIRMED, DRAFT as EVALUATION_DRAFT
+from modules.dentistry.domain.treatment_plan import CONFIRMED as PLAN_CONFIRMED, DRAFT as PLAN_DRAFT
 
 from .clinical_document_models import ClinicalDocumentModel, ClinicalDocumentVersionModel
 from .encounter_models import EncounterModel
@@ -85,11 +88,15 @@ class DjangoClinicalDocumentRepository:
     # --- Vínculos clínicos (INV-05): mismo paciente y empresa, dentro de Odontología -----------------------------
 
     def _link_rows(self, link_type, customer_id):
+        """Vinculables (API-07): atenciones no canceladas, planes vigentes, evaluaciones borrador/confirmadas."""
         if link_type == 'encounter':
-            return EncounterModel.objects.filter(company_id=self.company_id, customer_id=customer_id)
+            return EncounterModel.objects.filter(company_id=self.company_id, customer_id=customer_id).exclude(
+                status=ENCOUNTER_CANCELLED)
         if link_type == 'treatment_plan':
-            return TreatmentPlanModel.objects.filter(company_id=self.company_id, customer_id=customer_id)
-        return EvaluationModel.objects.filter(company_id=self.company_id, customer_id=customer_id)
+            return TreatmentPlanModel.objects.filter(company_id=self.company_id, customer_id=customer_id,
+                                                     status__in=(PLAN_DRAFT, PLAN_CONFIRMED))
+        return EvaluationModel.objects.filter(company_id=self.company_id, customer_id=customer_id,
+                                              status__in=(EVALUATION_DRAFT, EVALUATION_CONFIRMED))
 
     def link_exists(self, link_type, link_id, customer_id) -> bool:
         return self._link_rows(link_type, customer_id).filter(id=link_id).exists()
@@ -105,10 +112,7 @@ class DjangoClinicalDocumentRepository:
     def link_options(self, customer_id) -> list[dict]:
         options = []
         for link_type in ('encounter', 'treatment_plan', 'evaluation'):
-            rows = self._link_rows(link_type, customer_id)
-            if link_type == 'encounter':
-                rows = rows.exclude(status='cancelled')
-            options += [self._option(link_type, row) for row in rows]
+            options += [self._option(link_type, row) for row in self._link_rows(link_type, customer_id)]
         return options
 
     def link_labels(self, refs) -> dict:

@@ -1,4 +1,4 @@
-# PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos (v1)
+# PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos (v2)
 
 **Task:** TASK-adjuntar-radiografias-documentos-clinicos · **Modo:** COMPLETO · **Specification readiness:** READY
 **DDRs / ADRs:** DDR-adjuntar-radiografias-documentos-clinicos-pantallas-documentos · ADR-adjuntar-radiografias-documentos-clinicos-almacenamiento-privado-y-descarga
@@ -87,7 +87,7 @@ Derivado del DDR y de `design-system.md` §4-5.
 - **UI-04** Sección resumen en `patient-detail` (últimos 4 + «Ver todos» + «Adjuntar documento»).
 - **UI-05** Enlaces contextuales «Documentos (n)» y «Adjuntar» en `encounter-detail`, `treatment-plan-detail` y `odontogram` (evaluación).
 - **UI-06** Estados cargando/vacío/vacío con filtros/error/éxito; paciente archivado con acciones deshabilitadas y `title`.
-- **UI-07** Miniaturas y vista previa por Blob autenticado (Object URL revocado en `ngOnDestroy`); PDF en `<iframe sandbox>`.
+- **UI-07** Miniaturas y vista previa por Blob autenticado (Object URL revocado en `ngOnDestroy`); PDF en `<iframe>` **sin** `sandbox` sobre un Blob del propio origen con tipo `application/pdf` (Chrome no muestra su visor de PDF en un iframe con `sandbox`); el aislamiento lo dan la validación de firma `%PDF-` en el servidor, el visor de PDF del navegador y, en la URL directa de la API, CSP `sandbox` + `nosniff`.
 - **UI-08** Textos en `assets/i18n/{es,en,pt}.json` (claves `DENTISTRY.DOCUMENTS.*`); tipos documentales traducidos.
 
 ## Non-functional requirements
@@ -191,3 +191,7 @@ Nueva `backend/modules/dentistry/migrations/0012_clinical_documents.py` (solo `C
 
 ## New dependencies
 Ninguna.
+
+## Changelog
+- **v2** (2026-12-04): [Specification] UI-07 cambia de `<iframe sandbox>` a `<iframe>` sin `sandbox` para la vista previa de PDF, tras aprobación explícita del usuario (REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-01). DDR (pantalla 4) y ADR (§7) actualizados. Solicitado por delivery-publish.
+- **v2** (2026-12-04): [Implementation Plan] API-07: planes solo vigentes (no `superseded`/`cancelled`) y evaluaciones en borrador o confirmadas, también al validar el vínculo (REV-02). Se agrega la prueba del acceso contextual del odontograma (REV-04). Solicitado por delivery-publish.

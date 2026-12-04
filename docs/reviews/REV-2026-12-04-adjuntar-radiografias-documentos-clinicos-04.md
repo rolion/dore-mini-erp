@@ -1,6 +1,6 @@
 # REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-04: Falta prueba del acceso contextual en el odontograma
 
-**Status:** Open
+**Status:** Resolved — prueba en `odontogram.component.spec.ts` (vínculo `evaluation` con la evaluación vigente; sin «Adjuntar» con perfil archivado).
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md (v1)

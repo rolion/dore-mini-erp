@@ -236,6 +236,21 @@ class LinkTests(Base):
         self.assertFalse(ClinicalDocumentModel.objects.exists())
         self.assertEqual(self.files_on_disk(), [])
 
+    def test_only_current_records_are_linkable_api07(self):
+        links = self.links_for(self.customer)
+        links['treatment_plan'].status = 'superseded'
+        links['treatment_plan'].save()
+        links['encounter'].status = 'cancelled'
+        links['encounter'].save()
+        options = self.client.get(f'{self.url}links/').json()
+        self.assertEqual([o['type'] for o in options], ['evaluation'])
+        for link_type in ('treatment_plan', 'encounter'):
+            response = self.upload(link_type=link_type, link_id=str(links[link_type].id))
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('link', response.json())
+        self.assertEqual(self.created(link_type='evaluation', link_id=str(links['evaluation'].id))['link']['type'],
+                         'evaluation')
+
 
 class ReplaceTests(Base):
     def replace(self, document, expected=1, **kwargs):

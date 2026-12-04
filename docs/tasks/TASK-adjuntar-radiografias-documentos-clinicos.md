@@ -1,6 +1,6 @@
 # TASK-adjuntar-radiografias-documentos-clinicos: Adjuntar radiografías y documentos clínicos al expediente
 
-**Etapa actual:** PLANNING
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-adjuntar-radiografias-documentos-clinicos
@@ -17,6 +17,8 @@
 | 2026-12-04 | PLANNING → ENGINEERING | Plan v1 COMPLETO, READY; PR abierto | delivery-start |
 | 2026-12-04 | ENGINEERING → REVIEW | Implementación completa (backend, despliegue, frontend, pruebas) | delivery-build |
 | 2026-12-04 | REVIEW → PLANNING | Quality Gate 1 FAIL: REV-01 (SPECIFICATION, UI-07) y REV-02…05 (IMPLEMENTATION); revisión visual pendiente | delivery-publish |
+| 2026-12-04 | PLANNING → ENGINEERING | Plan v2: UI-07 aprobado por el usuario (REV-01); DDR, ADR y design-system alineados (REV-03) | delivery-start |
+| 2026-12-04 | ENGINEERING → REVIEW | REV-02, REV-04 y REV-05 corregidos con pruebas | delivery-build |
 
 ## Investigación
 

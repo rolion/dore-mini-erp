@@ -8,10 +8,12 @@ import { PersonnelApiService } from '../../personnel/services/personnel-api.serv
 import { ServicesApiService } from '../../services/services/services-api.service';
 import { Diagnosis } from '../models/diagnosis';
 import { Evaluation } from '../models/odontogram';
+import { ClinicalDocumentsApiService } from '../services/clinical-documents-api.service';
 import { DentistryApiService } from '../services/dentistry-api.service';
 import { DiagnosesApiService } from '../services/diagnoses-api.service';
 import { OdontogramApiService } from '../services/odontogram-api.service';
 import { makeCatalog, makeEvaluation } from '../testing/odontogram-fixtures';
+import { documentsStub } from '../testing/clinical-documents';
 import { makePatient } from '../testing/patient-fixtures';
 import { OdontogramComponent } from './odontogram.component';
 
@@ -30,6 +32,7 @@ function diagnosisProviders() {
 describe('OdontogramComponent', () => {
   let fixture: ComponentFixture<OdontogramComponent>;
   let api: jasmine.SpyObj<OdontogramApiService>;
+  let documents: ReturnType<typeof documentsStub>;
   const root = () => fixture.nativeElement as HTMLElement;
   const component = () => fixture.componentInstance;
   const text = () => root().textContent ?? '';
@@ -44,6 +47,7 @@ describe('OdontogramComponent', () => {
     api.catalog.and.returnValue(of(makeCatalog()));
     api.list.and.returnValue(of(page(list)));
     api.get.and.callFake(() => of(detail as Evaluation));
+    documents = documentsStub(); spyOn(documents, 'list').and.callThrough();
     const patients = jasmine.createSpyObj<DentistryApiService>('patients', ['get']);
     patients.get.and.returnValue(of(makePatient({ active: !archived })));
     const personnel = jasmine.createSpyObj<PersonnelApiService>('personnel', ['list']);
@@ -51,7 +55,7 @@ describe('OdontogramComponent', () => {
       { id: 'p-1', name: 'Dra. Rojas', active: true, created_by: 1, updated_by: 1, created_at: '', updated_at: '' }] }));
     await TestBed.configureTestingModule({ imports: [OdontogramComponent], providers: [...provideTestTranslations(), provideRouter([]), ...diagnosisProviders(),
       { provide: OdontogramApiService, useValue: api }, { provide: DentistryApiService, useValue: patients },
-      { provide: PersonnelApiService, useValue: personnel },
+      { provide: PersonnelApiService, useValue: personnel }, { provide: ClinicalDocumentsApiService, useValue: documents },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'c-1' }), queryParamMap: convertToParamMap({}) } } },
     ] }).compileComponents();
     fixture = TestBed.createComponent(OdontogramComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -227,6 +231,19 @@ describe('OdontogramComponent', () => {
     await setup([makeEvaluation()], makeEvaluation(), true);
     expect(text()).toContain('Perfil archivado');
     expect(button('Guardar borrador')).toBeUndefined(); expect(button('Nueva evaluación')).toBeUndefined();
+  });
+
+  it('links the current evaluation to its clinical documents and hides «Adjuntar» when archived (REV-04, AC-11)', async () => {
+    const evaluation = makeEvaluation();
+    await setup([evaluation], evaluation);
+    const link = root().querySelector('app-context-documents-link') as HTMLElement;
+    expect(link).not.toBeNull();
+    expect(documents.list).toHaveBeenCalledWith('c-1', jasmine.objectContaining({ linkType: 'evaluation', linkId: evaluation.id }));
+    expect(link.querySelector(`a[href*="link_type=evaluation&link_id=${evaluation.id}&upload=1"]`)).not.toBeNull();
+    TestBed.resetTestingModule();
+    await setup([evaluation], evaluation, true);
+    const archived = root().querySelector('app-context-documents-link') as HTMLElement;
+    expect(archived.querySelector('a[href*="upload=1"]')).toBeNull();
   });
 
   it('creates the first draft from the empty state and sends the chosen dentition', async () => {

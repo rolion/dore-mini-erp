@@ -1,6 +1,6 @@
 # REV-2026-12-04-adjuntar-radiografias-documentos-clinicos-02: API-07 lista planes y evaluaciones no vigentes
 
-**Status:** Open
+**Status:** Resolved — `_link_rows` filtra atenciones no canceladas, planes borrador/confirmados y evaluaciones borrador/confirmadas; prueba `test_only_current_records_are_linkable_api07`.
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-adjuntar-radiografias-documentos-clinicos.md (v1)
