@@ -30,9 +30,10 @@ def clinical_date(encounter_row) -> date:
 
 
 class EncounterCommands:
-    def __init__(self, repository, evaluations, evaluation_commands, patients, gate, appointments):
+    def __init__(self, repository, evaluations, evaluation_commands, patients, gate, appointments, sessions=None):
         self.repository, self.evaluations, self.evaluation_commands = repository, evaluations, evaluation_commands
         self.patients, self.gate, self.appointments = patients, gate, appointments
+        self.sessions = sessions  # sesiones clínicas (PB-ODO-004): un borrador bloquea finalizar
 
     def _locked_appointment(self, appointment_id):
         snapshot = self.appointments.lock(appointment_id)
@@ -95,6 +96,9 @@ class EncounterCommands:
         if self.evaluations.rows().filter(encounter=row, status=DRAFT).exists():
             raise EncounterStateError('Confirma o descarta el odontograma en borrador antes de finalizar.',
                                       'draft_pending')
+        if self.sessions is not None and self.sessions.draft_exists(row.id):
+            raise EncounterStateError('Confirma o descarta la sesión clínica en borrador antes de finalizar.',
+                                      'session_draft_pending')
         self.appointments.attend(author_id, author_name, appointment_id)
         encounter.finish(timezone.now())
         self.repository.save(row, encounter, author_id, author_name)

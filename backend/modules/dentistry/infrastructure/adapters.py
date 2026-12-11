@@ -5,7 +5,9 @@ from modules.customers.services import get_customers_administrative, search_cust
 from modules.dentistry.domain.encounter import EncounterStateError
 from modules.dentistry.domain.patient import PatientArchived, PatientNotFound
 from modules.dentistry.domain.proforma import DentalProformaValidationError
-from modules.personnel.services import ensure_specialties, professional_exists, professional_names
+from modules.personnel.services import (
+    ensure_specialties, practitioner_for_user, professional_exists, professional_names,
+)
 from modules.receivables.services import paid_totals
 from modules.service_catalog.services import (
     ServiceSnapshot, active_services_by_names, create_service, get_service, get_service_for_new_use,
@@ -38,6 +40,16 @@ class ProfessionalLookup:
 
     def names(self, ids) -> dict:
         return professional_names(self.company_id, set(ids))
+
+
+class PractitionerLookup:
+    """Profesional vinculado al usuario (fachada de Personal): define quién puede registrar sesiones clínicas."""
+
+    def __init__(self, company_id):
+        self.company_id = company_id
+
+    def for_user(self, user_id) -> dict | None:
+        return practitioner_for_user(self.company_id, user_id)
 
 
 class CollectionsReader:

@@ -13,6 +13,7 @@ from modules.dentistry.domain.encounter import (
 from modules.dentistry.domain.odontogram import EvaluationValidationError
 from modules.dentistry.domain.patient import PatientNotFound
 from modules.dentistry.infrastructure.adapters import AgendaAdapter, CustomersAdapter, PatientGate, ProfessionalLookup
+from modules.dentistry.infrastructure.clinical_session_repository import DjangoClinicalSessionRepository
 from modules.dentistry.infrastructure.encounter_repository import DjangoEncounterRepository
 from modules.dentistry.infrastructure.evaluation_repository import DjangoEvaluationRepository
 from modules.dentistry.infrastructure.repository import DjangoPatientRepository
@@ -82,7 +83,7 @@ class EncounterView(ClinicalView):
         gate = PatientGate(patients, customers)
         commands = EncounterCommands(
             encounters, evaluations, EvaluationCommands(evaluations, patients, gate, professionals),
-            patients, gate, agenda)
+            patients, gate, agenda, DjangoClinicalSessionRepository(company_id))
         queries = EncounterQueries(encounters, evaluations, patients, customers, agenda, professionals)
         return commands, queries, EvaluationQueries(evaluations, patients, professionals)
 

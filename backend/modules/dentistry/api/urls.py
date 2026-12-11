@@ -16,8 +16,11 @@ from .encounter_views import (
 )
 from .diagnosis_views import DiagnosisDetailView, DiagnosisImportView, DiagnosisListView
 from .treatment_plan_views import (
-    EncounterItemsView, EncounterSessionView, PatientPlanListCreateView, PatientSuggestionsView, PlanActionView,
+    EncounterItemsView, PatientPlanListCreateView, PatientSuggestionsView, PlanActionView,
     PlanDetailView, PlanItemActionView, PlanListView, PlanSyncView,
+)
+from .clinical_session_views import (
+    EncounterClinicalSessionConfirmView, EncounterClinicalSessionView, InterventionAmendView, PatientEvolutionView,
 )
 from .views import CapabilitiesView, PatientListView, PatientDetailView, PatientStateView, PatientHistoryView
 
@@ -64,7 +67,11 @@ urlpatterns = [
          PlanItemActionView.as_view(action='complete')),
     path('treatment-plans/<uuid:plan_id>/items/<uuid:item_id>/cancel/', PlanItemActionView.as_view(action='cancel')),
     path('encounters/<uuid:encounter_id>/treatment-items/', EncounterItemsView.as_view()),
-    path('encounters/<uuid:encounter_id>/sessions/', EncounterSessionView.as_view()),
+    path('encounters/<uuid:encounter_id>/clinical-session/', EncounterClinicalSessionView.as_view()),
+    path('encounters/<uuid:encounter_id>/clinical-session/confirm/', EncounterClinicalSessionConfirmView.as_view()),
+    path('clinical-sessions/<uuid:session_id>/interventions/<uuid:intervention_id>/amend/',
+         InterventionAmendView.as_view()),
+    path('patients/<uuid:customer_id>/evolution/', PatientEvolutionView.as_view()),
     path('reports/proformas/receivable/', ReceivableProformasReportView.as_view()),
     path('reports/proformas/receivable/export/<str:file_format>/', ReceivableProformasReportExportView.as_view()),
     path('reports/proformas/paid/', PaidProformasReportView.as_view()),

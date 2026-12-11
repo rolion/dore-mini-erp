@@ -1,0 +1,29 @@
+/* Tema oscuro: los `<p>` heredan el gris de texto del skin y quedan ilegibles sobre el verde/rojo sólido de las alertas.
+   Mismo tratamiento que `encounter-detail`: fondo transparente, borde del color del estado y texto blanco. */
+@mixin dark-alerts {
+  :host-context(.dark) {
+    .alert-success,
+    .alert-danger,
+    .alert-warning {
+      background-color: transparent;
+      color: white;
+
+      p,
+      li {
+        color: white;
+      }
+    }
+
+    .alert-success {
+      border: 1px solid var(--bs-success, currentcolor);
+    }
+
+    .alert-danger {
+      border: 1px solid var(--bs-danger, currentcolor);
+    }
+
+    .alert-warning {
+      border: 1px solid var(--bs-warning, currentcolor);
+    }
+  }
+}

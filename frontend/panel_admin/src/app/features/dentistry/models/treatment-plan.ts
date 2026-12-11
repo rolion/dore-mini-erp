@@ -190,6 +190,11 @@ export interface EncounterPlanItem {
   sessions_done: number;
   acceptance: Acceptance;
   registered_here: boolean;
+  in_draft: boolean;
+  lineage_id: string;
+  piece: number | null;
+  surfaces: string[];
+  valid_surfaces: string[];
 }
 
 export interface PlanFailure {

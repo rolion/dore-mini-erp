@@ -132,9 +132,4 @@ export class TreatmentPlansApiService {
   encounterItems(encounterId: string): Observable<{ items: EncounterPlanItem[] }> {
     return this.http.get<{ items: EncounterPlanItem[] }>(`${this.root}encounters/${encounterId}/treatment-items/`).pipe(this.failures());
   }
-
-  registerSession(encounterId: string, itemId: string, notes: string): Observable<{ id: string; created: boolean }> {
-    return this.http.post<{ id: string; created: boolean }>(`${this.root}encounters/${encounterId}/sessions/`,
-      { item_id: itemId, notes }).pipe(this.failures());
-  }
 }

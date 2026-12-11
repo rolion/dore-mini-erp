@@ -65,11 +65,6 @@ class ReasonSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, default='', max_length=MAX_REASON)
 
 
-class SessionSerializer(serializers.Serializer):
-    item_id = serializers.UUIDField()
-    notes = serializers.CharField(required=False, allow_blank=True, default='', max_length=500)
-
-
 def _service(request) -> TreatmentPlanService:
     company_id = company_id_from(request)
     patients = PatientGate(DjangoPatientRepository(company_id), CustomersAdapter(company_id))
@@ -189,18 +184,6 @@ class EncounterItemsView(PlanView):
     def get(self, request, encounter_id):
         service = _service(request)
         return Response({'items': _run(lambda: service.encounter_items(encounter_id))})
-
-
-class EncounterSessionView(PlanView):
-    def post(self, request, encounter_id):
-        serializer = SessionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        service = _service(request)
-        row, created = _run(lambda: service.register_session(
-            encounter_id, serializer.validated_data['item_id'], serializer.validated_data['notes']))
-        return Response({'id': str(row.id), 'encounter_id': str(row.encounter_id),
-                         'item_lineage_id': str(row.lineage_id), 'performed_on': row.performed_on.isoformat(),
-                         'notes': row.notes, 'created': created}, status=201 if created else 200)
 
 
 class PatientSuggestionsView(PlanView):

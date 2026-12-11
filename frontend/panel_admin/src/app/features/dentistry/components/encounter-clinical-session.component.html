@@ -1,0 +1,209 @@
+@if (!unavailable) {
+<div class="border rounded p-3 mb-4">
+  <h5 class="mb-2 d-flex flex-wrap gap-2 align-items-center">{{ 'DENTISTRY.SESSION.TITULO' | translate }}
+    @if (isDraft) { <span class="badge bg-warning-subtle text-warning-emphasis fs-6 fw-normal">{{ 'DENTISTRY.SESSION.BADGE_BORRADOR' | translate }}</span> }
+  </h5>
+  <ul class="nav nav-tabs mb-3" role="tablist" (keydown)="onTabKey($event)">
+    <li class="nav-item" role="presentation">
+      <button type="button" class="nav-link" role="tab" id="tab-today" [class.active]="tab === 'today'" [attr.aria-selected]="tab === 'today'"
+        [attr.tabindex]="tab === 'today' ? 0 : -1" aria-controls="panel-today" (click)="tab = 'today'">{{ 'DENTISTRY.SESSION.TAB_HOY' | translate }}</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button type="button" class="nav-link" role="tab" id="tab-evolution" [class.active]="tab === 'evolution'" [attr.aria-selected]="tab === 'evolution'"
+        [attr.tabindex]="tab === 'evolution' ? 0 : -1" aria-controls="panel-evolution" (click)="tab = 'evolution'">{{ 'DENTISTRY.SESSION.TAB_EVOLUCION' | translate }}</button>
+    </li>
+  </ul>
+
+  <div id="panel-today" role="tabpanel" aria-labelledby="tab-today" [hidden]="tab !== 'today'">
+    @if (loading) { <p role="status" class="mb-0">{{ 'DENTISTRY.SESSION.CARGANDO' | translate }}</p> }
+    @if (error) {
+      <div class="alert alert-danger" role="alert">
+        <p class="mb-0">{{ error }}</p>
+        @if (ineligible.length) {
+          <ul class="mb-0 mt-1">@for (entry of ineligible; track entry.item_id) { <li>{{ ineligibleText(entry) }}</li> }</ul>
+        }
+        @if (!view) { <button type="button" class="btn btn-sm btn-light mt-2" (click)="load()">{{ 'DENTISTRY.SESSION.REINTENTAR' | translate }}</button> }
+      </div>
+    }
+    @if (success) { <div class="alert alert-success" role="status">{{ success }}</div> }
+
+    @if (view && !loading) {
+      @if (blockReason) {
+        <p class="alert alert-info bg-info-subtle text-info-emphasis border-info-subtle" role="note">{{ blockReason }}</p>
+      }
+
+      @if (confirmed && session) {
+        <p class="d-flex flex-wrap gap-2 align-items-center mb-2">
+          <span class="badge bg-success-subtle text-success-emphasis">{{ 'DENTISTRY.SESSION.CONFIRMADA' | translate }}</span>
+          <span>{{ formatDateTime(session.attended_at) }} · {{ session.professional?.name }}</span>
+        </p>
+        @for (row of session.interventions; track row.id) {
+          <div class="border-top py-2">
+            <strong>{{ row.description || row.procedure }}</strong> · {{ pieceText(row.piece, row.surfaces) }}
+            <span class="badge ms-1" [class]="progressTone(row.progress)">{{ progressLabel(row.progress) }}</span>
+            <p class="mb-0 small">{{ row.procedure }}@if (row.notes) { — {{ row.notes }} }</p>
+          </div>
+        }
+        <p class="small text-muted mt-2 mb-0">{{ 'DENTISTRY.SESSION.AYUDA_ENMIENDA' | translate }}</p>
+      } @else {
+        @if (session && view.encounter_status !== 'in_progress') {
+          <p class="alert alert-warning" role="note">{{ 'DENTISTRY.SESSION.BORRADOR_NO_CONFIRMADO' | translate }}</p>
+        }
+
+        @if (view.encounter_status === 'in_progress') {
+          <h6 class="mb-2">{{ 'DENTISTRY.SESSION.TRATAMIENTOS' | translate }}</h6>
+          @if (!items.length) { <p class="text-muted">{{ 'DENTISTRY.SESSION.SIN_TRATAMIENTOS' | translate }}</p> }
+          @for (item of items; track item.item_id) {
+            <div class="py-2 border-top">
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                <strong>{{ item.description }}</strong>
+                <span>{{ item.piece_label || ('DENTISTRY.PLANS.SERVICIO_GENERAL' | translate) }}</span>
+                <small class="text-muted">{{ item.plan_number }} · {{ 'DENTISTRY.PLANS.SESIONES_DE' | translate: { done: item.sessions_done, planned: item.planned_sessions } }}</small>
+                <span class="badge" [class]="acceptanceTone(item)">{{ acceptanceLabel(item) }}</span>
+                @if (selectedItemIds.has(item.item_id)) {
+                  <span class="badge bg-warning-subtle text-warning-emphasis">{{ 'DENTISTRY.SESSION.EN_LA_SESION' | translate }}</span>
+                }
+                @if (canAdd(item)) {
+                  <button type="button" class="btn btn-sm btn-outline-primary ms-auto" [disabled]="busy" (click)="add(item)">
+                    {{ (item.sessions_done ? 'DENTISTRY.SESSION.AGREGAR' : 'DENTISTRY.SESSION.INICIAR') | translate }}</button>
+                }
+              </div>
+              @if (item.acceptance.state !== 'accepted') {
+                <small class="d-block text-muted">{{ reasonLabel(item) }}
+                  @if (item.acceptance.proforma_id) { <a [routerLink]="['/pocketbiz/dentistry/proformas', item.acceptance.proforma_id]">{{ 'DENTISTRY.PLANS.RESOLVER_ACEPTACION' | translate }}</a> }
+                  @else { <a [routerLink]="['/pocketbiz/dentistry/treatment-plans', item.plan_id]">{{ 'DENTISTRY.PLANS.VER_PLAN' | translate }}</a> }
+                </small>
+              }
+            </div>
+          }
+        }
+
+        @if (interventions.length || editable) {
+          <form class="mt-3" [formGroup]="form" (submit)="$event.preventDefault(); save()" novalidate>
+            <fieldset [disabled]="!editable">
+              <div class="row"><div class="col-sm-7 col-xl-5 mb-3">
+                <label class="form-label" for="attended-at">{{ 'DENTISTRY.SESSION.FECHA_HORA' | translate }}</label>
+                <input id="attended-at" type="datetime-local" class="form-control" formControlName="attended_at" [max]="maxAttended"
+                  [attr.aria-invalid]="attendedError ? 'true' : null" [attr.aria-describedby]="attendedError ? 'attended-at-error' : null">
+                @if (attendedError) { <small id="attended-at-error" class="d-block text-danger" role="alert">{{ attendedError }}</small> }
+              </div></div>
+              @if (!interventions.length) { <p class="text-muted">{{ 'DENTISTRY.SESSION.SIN_INTERVENCIONES' | translate }}</p> }
+              <div formArrayName="interventions">
+                @for (group of interventions.controls; track $index; let i = $index) {
+                  <div class="border rounded p-2 mb-2" [formGroupName]="i">
+                    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                      <strong>{{ meta[i].description }}</strong>
+                      <span>{{ pieceText(meta[i].piece, surfacesOf(i)) }}</span>
+                      <small class="text-muted">{{ meta[i].plan_number }}</small>
+                      @if (editable) {
+                        <button type="button" class="btn btn-sm btn-light ms-auto" (click)="remove(i)"
+                          [attr.aria-label]="('DENTISTRY.SESSION.QUITAR' | translate) + ' ' + meta[i].description">{{ 'DENTISTRY.SESSION.QUITAR' | translate }}</button>
+                      }
+                    </div>
+                    @if (meta[i].valid.length) {
+                      <fieldset class="mb-2">
+                        <legend class="form-label fs-6">{{ 'DENTISTRY.SESSION.CAMPO_SURFACES' | translate }}</legend>
+                        @for (code of meta[i].valid; track code) {
+                          <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" [id]="'s-' + i + '-' + code" [checked]="hasSurface(i, code)" (change)="toggleSurface(i, code)">
+                            <label class="form-check-label" [for]="'s-' + i + '-' + code">{{ code }}</label>
+                          </div>
+                        }
+                      </fieldset>
+                    }
+                    <div class="mb-2">
+                      <label class="form-label" [for]="'proc-' + i">{{ 'DENTISTRY.SESSION.CAMPO_PROCEDURE' | translate }} <span class="text-danger">*</span></label>
+                      <input class="form-control" [id]="'proc-' + i" formControlName="procedure" [maxlength]="maxes.procedure"
+                        [attr.aria-invalid]="fieldError(i, 'procedure') ? 'true' : null">
+                      @if (fieldError(i, 'procedure')) { <small class="text-danger" role="alert">{{ fieldError(i, 'procedure') }}</small> }
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label" [for]="'notes-' + i">{{ 'DENTISTRY.SESSION.CAMPO_NOTES' | translate }}</label>
+                      <textarea class="form-control" rows="3" [id]="'notes-' + i" formControlName="notes" [maxlength]="maxes.notes"></textarea>
+                      @if ((group.value['notes'] ?? '').length >= maxes.notes * 0.8) { <small class="text-muted">{{ group.value['notes'].length }}/{{ maxes.notes }}</small> }
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label" [for]="'result-' + i">{{ 'DENTISTRY.SESSION.CAMPO_RESULT' | translate }}</label>
+                      <input class="form-control" [id]="'result-' + i" formControlName="result" [maxlength]="maxes.result">
+                    </div>
+                    <fieldset>
+                      <legend class="form-label fs-6">{{ 'DENTISTRY.SESSION.CAMPO_PROGRESS' | translate }}</legend>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" [id]="'pc-' + i" value="continues" formControlName="progress">
+                        <label class="form-check-label" [for]="'pc-' + i">{{ 'DENTISTRY.SESSION.AVANCE_CONTINUES' | translate }}</label>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" [id]="'pf-' + i" value="completes" formControlName="progress">
+                        <label class="form-check-label" [for]="'pf-' + i">{{ 'DENTISTRY.SESSION.AVANCE_COMPLETES' | translate }}</label>
+                      </div>
+                    </fieldset>
+                  </div>
+                }
+              </div>
+            </fieldset>
+
+            @if (editable) {
+              <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+                <button type="submit" class="btn btn-light btn-touch" [disabled]="busy || form.invalid || !form.dirty">{{ 'DENTISTRY.SESSION.GUARDAR_BORRADOR' | translate }}</button>
+                <button type="button" class="btn btn-primary btn-touch" [disabled]="busy || form.invalid || !interventions.length" (click)="openConfirm()">{{ 'DENTISTRY.SESSION.CONFIRMAR_SESION' | translate }}</button>
+                <small role="status" aria-live="polite" [class.text-danger]="state === 'error'" [class.text-muted]="state !== 'error'">{{ ('DENTISTRY.SESSION.ESTADO_' + state.toUpperCase()) | translate }}</small>
+                @if (session || interventions.length) {
+                  <button type="button" class="btn btn-outline-danger btn-touch ms-auto" [disabled]="busy" (click)="openDiscard()">{{ 'DENTISTRY.SESSION.DESCARTAR' | translate }}</button>
+                }
+              </div>
+            }
+          </form>
+        }
+      }
+    }
+  </div>
+
+  <div id="panel-evolution" role="tabpanel" aria-labelledby="tab-evolution" [hidden]="tab !== 'evolution'">
+    @if (tab === 'evolution' || revision) {
+      <app-patient-evolution [patientId]="patientId" [revision]="revision" />
+    }
+  </div>
+</div>
+
+<dialog #confirmDialog class="appointment-dialog" aria-labelledby="confirm-session-title" (cancel)="$event.preventDefault(); closeConfirm()">
+  <div class="p-3">
+    <h4 id="confirm-session-title">{{ 'DENTISTRY.SESSION.TIT_CONFIRMAR' | translate }}</h4>
+    <dl class="row mb-2">
+      @if (patientName) { <dt class="col-5">{{ 'DENTISTRY.SESSION.PACIENTE' | translate }}</dt><dd class="col-7">{{ patientName }}</dd> }
+      @if (appointmentCode) { <dt class="col-5">{{ 'DENTISTRY.SESSION.CITA' | translate }}</dt><dd class="col-7">{{ appointmentCode }}</dd> }
+      <dt class="col-5">{{ 'DENTISTRY.SESSION.EJECUTOR' | translate }}</dt><dd class="col-7">{{ view?.practitioner?.name }}</dd>
+      <dt class="col-5">{{ 'DENTISTRY.SESSION.FECHA_HORA' | translate }}</dt><dd class="col-7">{{ formatDateTime(form.controls.attended_at.value) }}</dd>
+    </dl>
+    <ul class="list-unstyled mb-2">
+      @for (group of interventions.controls; track $index; let i = $index) {
+        <li class="border-top py-1">
+          <strong>{{ meta[i].description }}</strong> · {{ pieceText(meta[i].piece, surfacesOf(i)) }}
+          <span class="badge ms-1" [class]="progressTone(progressOf(i))">{{ progressLabel(progressOf(i)) }}</span>
+        </li>
+      }
+    </ul>
+    <p class="alert alert-warning" role="note">{{ 'DENTISTRY.SESSION.AVISO_INMUTABLE' | translate }}</p>
+    @if (confirmError) {
+      <div class="alert alert-danger" role="alert">
+        <p class="mb-0">{{ confirmError }}</p>
+        @if (ineligible.length) { <ul class="mb-0 mt-1">@for (entry of ineligible; track entry.item_id) { <li>{{ ineligibleText(entry) }}</li> }</ul> }
+      </div>
+    }
+    <div class="d-flex gap-2 justify-content-end">
+      <button type="button" class="btn btn-light" [disabled]="busy" (click)="closeConfirm()">{{ 'DENTISTRY.SESSION.VOLVER' | translate }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="busy" (click)="confirm()">{{ (busy ? 'DENTISTRY.SESSION.CONFIRMANDO' : 'DENTISTRY.SESSION.CONFIRMAR') | translate }}</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #discardDialog class="appointment-dialog" aria-labelledby="discard-session-title" (cancel)="$event.preventDefault(); closeDiscard()">
+  <div class="p-3">
+    <h4 id="discard-session-title">{{ 'DENTISTRY.SESSION.TIT_DESCARTAR' | translate }}</h4>
+    <p>{{ 'DENTISTRY.SESSION.AVISO_DESCARTAR' | translate }}</p>
+    <div class="d-flex gap-2 justify-content-end">
+      <button type="button" class="btn btn-light" [disabled]="busy" (click)="closeDiscard()">{{ 'DENTISTRY.SESSION.VOLVER' | translate }}</button>
+      <button type="button" class="btn btn-danger" [disabled]="busy" (click)="discard()">{{ 'DENTISTRY.SESSION.DESCARTAR' | translate }}</button>
+    </div>
+  </div>
+</dialog>
+}

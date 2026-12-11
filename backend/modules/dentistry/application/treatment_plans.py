@@ -1,7 +1,7 @@
 """Casos de uso del plan de tratamiento (PB-ODO-003).
 
-Orden de bloqueos: plan (todas las versiones del número) → proforma → atención. Registrar una sesión bloquea la
-atención y luego el plan, y no escribe en la proforma, así que no hay ciclo.
+Orden de bloqueos: plan (todas las versiones del número) → proforma → atención. La sesión clínica (PB-ODO-004,
+`clinical_sessions.py`) bloquea la atención, luego los planes y luego la sesión, y no escribe en la proforma.
 """
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from modules.dentistry.application.proformas import DentalProformaInput, LineInput
 from modules.dentistry.domain.diagnoses import diagnosis_key
+from modules.dentistry.domain.odontogram_catalog import valid_surfaces
 from modules.dentistry.domain.proforma import PRESENTED as PROFORMA_PRESENTED
 from modules.dentistry.domain.service_defaults import (
     KEEP, REMOVE, SOURCE_MANUAL, SOURCE_SUGGESTED, ServiceRef, Suggestion, Unplanned, compute_sync, resolve, suggest,
@@ -23,7 +24,6 @@ from modules.dentistry.domain.treatment_plan import (
 from modules.dentistry.services import get_commitments
 
 ZONE = ZoneInfo('America/La_Paz')
-NOTES_MAX = 500
 
 
 @dataclass(frozen=True)
@@ -122,9 +122,9 @@ class TreatmentPlanService:
         sessions: dict[UUID, list] = {}
         for row in self.repository.sessions(lineages):
             sessions.setdefault(row.lineage_id, []).append({
-                'id': str(row.id), 'encounter_id': str(row.encounter_id),
+                'id': str(row.id), 'session_id': str(row.session_id), 'encounter_id': str(row.encounter_id),
                 'appointment_id': str(row.encounter.appointment_id), 'performed_on': row.performed_on.isoformat(),
-                'notes': row.notes, 'created_by_name': row.created_by_name})
+                'notes': row.notes, 'progress': row.progress, 'created_by_name': row.session.confirmed_by_name})
         closures = self.repository.closures(lineages)
         items = []
         for item in plan.items:
@@ -285,38 +285,7 @@ class TreatmentPlanService:
             raise TreatmentPlanNotFound()
         return plan, item
 
-    # --- sesiones (desde la atención) --------------------------------------------------------------------
-    def register_session(self, encounter_id: UUID, item_id: UUID, notes: str = ''):
-        """Devuelve (sesión, creada). Idempotente por (atención, ítem)."""
-        notes = (notes or '').strip()
-        if len(notes) > NOTES_MAX:
-            raise TreatmentPlanValidationError({'notes': [f'Máximo {NOTES_MAX} caracteres.']})
-        encounter = self.encounters.get(encounter_id, locked=True)
-        if encounter.status != 'in_progress':
-            raise TreatmentPlanStateError('La atención no está en progreso.', f'encounter_{encounter.status}')
-        found = self.repository.item_plan(item_id)
-        if found is None or found[0].customer_id != encounter.customer_id:
-            raise TreatmentPlanNotFound()
-        plan, item = found
-        self.repository.lock_number(plan.number)
-        plan = self.repository.get(plan.id)
-        if plan.status != CONFIRMED:
-            raise TreatmentPlanStateError('El plan no está confirmado vigente.', 'plan_not_confirmed')
-        self.patients.require_active(plan.customer_id)
-        existing = self.repository.session_of(encounter.id, item.lineage_id)
-        if existing is not None:
-            return existing, False
-        if self.repository.closures([item.lineage_id]):
-            raise TreatmentPlanStateError('El ítem ya está cerrado.', 'item_closed')
-        verdict = acceptance(item, self._snapshots([plan]).get(plan.proforma_number))
-        if verdict['state'] != 'accepted':
-            raise TreatmentPlanStateError('El ítem aún no está aceptado comercialmente.', 'item_not_accepted',
-                                          {'reason': verdict['reason'], 'proforma_id': verdict['proforma_id']})
-        row = self.repository.add_session(
-            lineage_id=item.lineage_id, customer_id=encounter.customer_id, encounter=encounter,
-            performed_on=self.clock().date(), notes=notes, created_by=self.user_id, created_by_name=self.user_name)
-        return row, True
-
+    # --- ítems del paciente en la atención (PB-ODO-004 registra las sesiones en clinical_sessions) ----------
     def encounter_items(self, encounter_id: UUID) -> list[dict]:
         """Ítems abiertos de los planes confirmados del paciente de la atención, con su aceptación."""
         encounter = self.encounters.get(encounter_id)
@@ -330,6 +299,7 @@ class TreatmentPlanService:
             counts[row.lineage_id] = counts.get(row.lineage_id, 0) + 1
             if row.encounter_id == encounter.id:
                 here.add(row.lineage_id)
+        in_draft = self.repository.draft_lineages(encounter.id)
         result = []
         for plan in plans:
             for item in plan.items:
@@ -340,7 +310,9 @@ class TreatmentPlanService:
                     'description': item.description, 'piece_label': item.piece_label, 'phase': item.phase,
                     'planned_sessions': item.planned_sessions, 'sessions_done': counts.get(item.lineage_id, 0),
                     'acceptance': acceptance(item, snapshots.get(plan.proforma_number)),
-                    'registered_here': item.lineage_id in here})
+                    'registered_here': item.lineage_id in here, 'in_draft': item.lineage_id in in_draft,
+                    'lineage_id': str(item.lineage_id), 'piece': item.piece, 'surfaces': list(item.surfaces),
+                    'valid_surfaces': list(valid_surfaces(item.piece)) if item.piece else []})
         return sorted(result, key=lambda r: (r['plan_number'], r['phase'], r['description']))
 
     # --- apoyo ---------------------------------------------------------------------------------------------
