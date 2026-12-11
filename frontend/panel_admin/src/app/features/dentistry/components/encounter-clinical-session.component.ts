@@ -294,9 +294,9 @@ export class EncounterClinicalSessionComponent implements OnInit {
     this.busy = true;
     this.confirmError = '';
     this.api.confirm(this.encounterId).pipe(
-      takeUntilDestroyed(this.destroyRef),
       switchMap(() => forkJoin({ view: this.api.get(this.encounterId), items: this.plans.encounterItems(this.encounterId) })),
       finalize(() => this.busy = false),
+      takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: ({ view, items }) => {
         this.confirmDialog?.nativeElement.close();

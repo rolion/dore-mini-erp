@@ -1,6 +1,6 @@
 # REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-08: `confirm()` deja la recarga en vuelo si el componente se destruye
 
-**Status:** Open
+**Status:** Resolved
 **Severity:** Low
 **Category:** IMPLEMENTATION
 **Related plan:** docs/plans/PLAN-2026-12-04-registrar-ejecucion-evolucion-tratamientos.md (v1)
@@ -25,3 +25,6 @@ this.api.confirm(this.encounterId).pipe(
   finalize(() => this.busy = false),
 )
 ```
+
+## Resolution
+`takeUntilDestroyed` pasa al final del `pipe` de `confirm()`, después de `switchMap` y `finalize`: la recarga posterior a confirmar se cancela si el componente se destruye. Lint, build y specs de dentistry (201) OK.

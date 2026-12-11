@@ -1,6 +1,6 @@
 # TASK-registrar-ejecucion-evolucion-tratamientos: Registrar ejecución y evolución de tratamientos (PB-ODO-004)
 
-**Etapa actual:** PUBLISH
+**Etapa actual:** REVIEW
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
@@ -18,6 +18,7 @@
 | 2026-12-04 | REVIEW → PUBLISH | Quality Gate PASS (6 hallazgos Low, no bloqueantes) | delivery-publish |
 | 2026-12-04 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-01..06 a pedido del usuario; nuevo Quality Gate | delivery-build |
 | 2026-12-04 | REVIEW → PUBLISH | Segundo Quality Gate PASS (2 hallazgos Low) | delivery-publish |
+| 2026-12-11 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-08 a pedido del usuario; nuevo Quality Gate | delivery-build |
 
 ## Investigación
 
@@ -152,7 +153,7 @@ Hallazgos (no bloqueantes, abiertos):
 
 Hallazgos nuevos (no bloqueantes, abiertos):
 - REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-07 (Low, PLAN): pruebas consolidadas en `test_clinical_session_api.py` sin actualizar el plan.
-- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-08 (Low): orden de `takeUntilDestroyed` en `confirm()`.
+- REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-08 (Low): orden de `takeUntilDestroyed` en `confirm()`. **Resuelto** (2026-12-11) a pedido del usuario.
 
 ## Publicación
 PR #156 listo para aprobación humana (no se mergea). Cambio sensible: base de datos (migraciones 0012-0014 con backfill) y autorización (permiso de escritura por profesional con especialidad), respaldado por ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-enmiendas. Hallazgos Low abiertos en `docs/reviews/`.
