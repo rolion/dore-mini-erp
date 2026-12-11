@@ -1,6 +1,6 @@
 # TASK-registrar-ejecucion-evolucion-tratamientos: Registrar ejecución y evolución de tratamientos (PB-ODO-004)
 
-**Etapa actual:** REVIEW
+**Etapa actual:** PUBLISH
 **Veredicto de complejidad:** NEEDS_ARCHITECTURE
 **Diseño requerido:** SI
 **Rama:** task/TASK-registrar-ejecucion-evolucion-tratamientos
@@ -19,6 +19,7 @@
 | 2026-12-04 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-01..06 a pedido del usuario; nuevo Quality Gate | delivery-build |
 | 2026-12-04 | REVIEW → PUBLISH | Segundo Quality Gate PASS (2 hallazgos Low) | delivery-publish |
 | 2026-12-11 | PUBLISH → ENGINEERING → REVIEW | Corrección de REV-08 a pedido del usuario; nuevo Quality Gate | delivery-build |
+| 2026-12-11 | REVIEW → PUBLISH | Tercer Quality Gate PASS (REV-07 Low abierto) | delivery-publish |
 
 ## Investigación
 
@@ -154,6 +155,8 @@ Hallazgos (no bloqueantes, abiertos):
 Hallazgos nuevos (no bloqueantes, abiertos):
 - REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-07 (Low, PLAN): pruebas consolidadas en `test_clinical_session_api.py` sin actualizar el plan.
 - REV-2026-12-04-registrar-ejecucion-evolucion-tratamientos-08 (Low): orden de `takeUntilDestroyed` en `confirm()`. **Resuelto** (2026-12-11) a pedido del usuario.
+
+**Tercer Quality Gate (2026-12-11, tras corregir REV-08): PASS.** Backend 2756 pruebas OK; `makemigrations --check` sin cambios; ruff/flake8/bandit OK. Frontend Karma 2061 OK (líneas 89.49 %); lint, build e `i18n:check` (0 faltantes) OK. `npm audit`: 15 vulnerabilidades previas en dependencias (el PR no toca `package.json`/`package-lock.json`). Revisión visual en navegador OK (parcial: formulario de borrador y diálogos cubiertos por specs). Abierto solo REV-07 (Low, PLAN).
 
 ## Publicación
 PR #156 listo para aprobación humana (no se mergea). Cambio sensible: base de datos (migraciones 0012-0014 con backfill) y autorización (permiso de escritura por profesional con especialidad), respaldado por ADR-registrar-ejecucion-evolucion-tratamientos-sesion-clinica-y-enmiendas. Hallazgos Low abiertos en `docs/reviews/`.
