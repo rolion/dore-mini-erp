@@ -233,6 +233,30 @@ export const APP_ROUTE: Route[] = [
                     import('./features/services/services.routes').then((m) => m.SERVICES_ROUTE),
             },
             {
+                path: 'production/recipes',
+                canActivate: [moduleGuard],
+                data: { module: 'production' },
+                loadChildren: () =>
+                    import('./features/production/production.routes').then((m) => m.RECIPES_ROUTE),
+            },
+            {
+                path: 'production/orders',
+                canActivate: [moduleGuard],
+                data: { module: 'production' },
+                loadChildren: () =>
+                    import('./features/production/production.routes').then((m) => m.ORDERS_ROUTE),
+            },
+            {
+                path: 'production/settings',
+                canActivate: [moduleGuard],
+                canDeactivate: [unsavedChangesGuard],
+                data: { module: 'production', settingsModule: 'production' },
+                loadComponent: () =>
+                    import('./features/settings/pages/module-settings/module-settings.component').then(
+                        (m) => m.ModuleSettingsComponent
+                    ),
+            },
+            {
                 path: 'customers',
                 canActivate: [moduleGuard],
                 data: { module: 'customers' },
@@ -354,6 +378,15 @@ export const APP_ROUTE: Route[] = [
                 loadComponent: () =>
                     import('./features/inventory/pages/stock-list/stock-list.component').then(
                         (m) => m.StockListComponent
+                    ),
+            },
+            {
+                path: 'inventory/lots',
+                canActivate: [moduleGuard],
+                data: { module: 'inventory' },
+                loadComponent: () =>
+                    import('./features/inventory/pages/lot-list/lot-list.component').then(
+                        (m) => m.LotListComponent
                     ),
             },
             {

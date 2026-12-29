@@ -15,13 +15,13 @@ from modules.costing.application.cost_use_cases import (
     ReverseOutputCost,
     ReverseReceiptCost,
 )
-from modules.costing.domain.cost import CostUnavailable
+from modules.costing.domain.cost import CostKind, CostUnavailable
 from modules.costing.infrastructure.adapters import InventoryStockTotals
 from modules.costing.infrastructure.django.cost_repository import DjangoCostEventRepository
 from modules.costing.infrastructure.django.repositories import DjangoAdoptionRepository
 
-__all__ = ['CostUnavailable', 'CostedOutput', 'cost_outputs', 'cost_receipt', 'get_average_costs', 'is_valued',
-           'reverse_output_cost', 'reverse_receipt_cost']
+__all__ = ['CostUnavailable', 'CostedOutput', 'cost_outputs', 'cost_receipt', 'get_average_costs', 'get_output_costs',
+           'is_valued', 'reverse_output_cost', 'reverse_receipt_cost']
 
 
 def _parts(company_id: UUID):
@@ -45,13 +45,21 @@ def get_average_costs(company_id: UUID, product_ids: list[UUID]) -> dict[UUID, D
     return averages
 
 
+def get_output_costs(company_id: UUID, *, source_type: str, source_id: str) -> dict[UUID, tuple[Decimal, Decimal]]:
+    """Costo unitario y parcial con que se valorizó cada salida de un documento; solo lectura (vacío sin costeo)."""
+    events = DjangoCostEventRepository(company_id).list_for_source(CostKind.OUT, source_type, source_id)
+    return {event.product_id: (event.unit_cost, event.total_cost) for event in events}
+
+
 def cost_receipt(company_id: UUID, *, source_type: str, source_id: str, lines: list[tuple[UUID, Decimal, Decimal]],
-                 occurred_at: datetime | None = None) -> bool:
+                 occurred_at: datetime | None = None, already_out: dict[UUID, Decimal] | None = None) -> bool:
     """Actualiza el promedio con las líneas `(producto, cantidad, costo unitario)` ya registradas en stock.
 
     Sin valoración adoptada no hace nada (`False`). No genera asiento. Idempotente por `(origen, producto)`.
+    `already_out` (opcional): lo que ya salió de cada producto desde la entrada, si el costo se registra tarde.
     """
-    return CostReceipt(*_parts(company_id)).execute(source_type, source_id, lines, occurred_at or timezone.now())
+    return CostReceipt(*_parts(company_id)).execute(
+        source_type, source_id, lines, occurred_at or timezone.now(), already_out)
 
 
 def reverse_receipt_cost(company_id: UUID, *, source_type: str, source_id: str,
