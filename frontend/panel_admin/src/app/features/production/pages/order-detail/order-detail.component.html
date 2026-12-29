@@ -1,0 +1,268 @@
+<section class="main-content">
+  <ul class="breadcrumb breadcrumb-style">
+    <li class="breadcrumb-item"><h5 class="page-title">{{ 'PRODUCTION.ORDERS.TITLE' | translate }}</h5></li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/dashboard/main" [attr.aria-label]="'COMMON.INICIO' | translate"><i class="fas fa-home" aria-hidden="true"></i></a></li>
+    <li class="breadcrumb-item">{{ 'PRODUCTION.MODULE' | translate }}</li>
+    <li class="breadcrumb-item"><a routerLink="/pocketbiz/production/orders">{{ 'PRODUCTION.ORDERS.TITLE' | translate }}</a></li>
+  </ul>
+  <div class="section-body"><div class="card">
+    @if (loading) { <p class="m-4" role="status">{{ 'COMMON.CARGANDO' | translate }}</p> }
+    @if (error) { <div role="alert" class="alert alert-danger m-4">{{ error }} <button class="btn btn-light" type="button" (click)="load()">{{ 'COMMON.REINTENTAR' | translate }}</button></div> }
+    @if (order) {
+    <div class="card-header order-header">
+      <div class="order-title">
+        <h4 class="mb-0" data-testid="order-number">{{ number(order.number) }}</h4>
+        <app-status-badge [tone]="statusTone" [label]="statusKey | translate" data-testid="order-status" />
+      </div>
+      <p class="text-muted mb-0 order-subtitle" data-testid="order-subtitle">{{ order.recipe.name }} · {{ order.resultProduct.name }} · {{ order.warehouse.name }}</p>
+    </div>
+    <div class="mx-4 mt-3 order-actions" data-testid="order-actions">
+      @if (order.status === 'draft') {
+      <button type="button" class="btn btn-primary" [disabled]="starting" (click)="start()" data-testid="start">{{ 'PRODUCTION.ORDERS.START' | translate }}</button>
+      <a class="btn btn-warning" [routerLink]="['/pocketbiz/production/orders', order.id, 'edit']" data-testid="edit">{{ 'COMMON.EDITAR' | translate }}</a>
+      }
+      @if (order.status === 'in_preparation') {
+      <a class="btn btn-primary" [routerLink]="['/pocketbiz/production/orders', order.id, 'refrigerate']" data-testid="refrigerate">{{ 'PRODUCTION.ORDERS.REFRIGERATE.ACTION' | translate }}</a>
+      }
+      @if (order.status === 'refrigerating') {
+      <button type="button" class="btn btn-primary" [disabled]="releasing || !canRelease" [attr.aria-describedby]="!canRelease && releasableFrom ? 'release-hint' : null" (click)="release()" data-testid="release">{{ 'PRODUCTION.ORDERS.RELEASE.ACTION' | translate }}</button>
+      }
+      @if (order.status === 'ready_to_pack') {
+      <button type="button" class="btn btn-primary" [disabled]="!canPack" (click)="openPack()" data-testid="pack">{{ 'PRODUCTION.ORDERS.PACK.ACTION' | translate }}</button>
+      @if (!canPack && order.packing) { <small class="text-muted align-self-center" data-testid="pack-hint">{{ 'PRODUCTION.ORDERS.PACK.NOT_ENOUGH' | translate: { needed: order.packing.unitsPerPack, unit: order.packing.bulkUnitAbbreviation ?? '' } }}</small> }
+      }
+      @if (!order.canRecost && order.recostBlocker) {
+      <span class="d-inline-block" tabindex="0" role="button" aria-disabled="true" [ngbTooltip]="recostTooltip" triggers="hover focus" container="body" [attr.aria-label]="('PRODUCTION.ORDERS.RECOST.ACTION' | translate) + '. ' + recostTooltip" data-testid="recost-blocked">
+        <button type="button" class="btn btn-light" disabled tabindex="-1" aria-hidden="true" data-testid="recost">{{ 'PRODUCTION.ORDERS.RECOST.ACTION' | translate }}</button>
+      </span>
+      }
+      @if (order.canRecost) {
+      <button type="button" class="btn btn-light" [disabled]="recosting" (click)="recost()" data-testid="recost">{{ (recosting ? 'PRODUCTION.ORDERS.RECOST.IN_PROGRESS' : 'PRODUCTION.ORDERS.RECOST.ACTION') | translate }}</button>
+      }
+      <a class="btn btn-light" routerLink="/pocketbiz/production/orders">{{ 'COMMON.VOLVER' | translate }}</a>
+    </div>
+    @if (order.status === 'refrigerating' && !canRelease && releasableFrom) {
+    <p id="release-hint" class="mx-4 mt-2 mb-0 release-hint" data-testid="release-hint"><i class="fas fa-clock me-1" aria-hidden="true"></i>{{ 'PRODUCTION.ORDERS.RELEASE.AVAILABLE_FROM' | translate: { date: formatDateTime(releasableFrom) } }}</p>
+    }
+    @if (success) { <div role="status" class="alert alert-success mx-4 mt-3 mb-0" data-testid="success">{{ success }}</div> }
+    @if (actionError) { <div role="alert" class="alert alert-danger mx-4 mt-3 mb-0" data-testid="action-error">{{ actionError }}</div> }
+
+    <ol class="order-steps" data-testid="order-steps" [attr.aria-label]="'PRODUCTION.ORDERS.STEPS.LABEL' | translate">
+      @for (step of steps; track step.key) {
+      <li class="order-step" [class.is-done]="step.state === 'done'" [class.is-current]="step.state === 'current'" [attr.aria-current]="step.state === 'current' ? 'step' : null" data-testid="order-step">
+        <span class="order-step-marker" aria-hidden="true">@if (step.state === 'done') { <i class="fas fa-check"></i> } @else { {{ $index + 1 }} }</span>
+        <span class="order-step-label">{{ step.label | translate }}</span>
+        <span class="order-step-date text-muted">{{ step.date ? formatDateTime(step.date) : '—' }}</span>
+      </li>
+      }
+    </ol>
+
+    <div class="order-kpis">
+      <div class="card order-kpi">
+        <span class="order-kpi-label">{{ 'PRODUCTION.ORDERS.EXPECTED_OUTPUT' | translate }}</span>
+        <strong class="order-kpi-value" data-testid="detail-output">{{ quantity(order.expectedOutput) }} {{ order.resultProduct.unit?.abbreviation }}</strong>
+      </div>
+      @if (order.lot) {
+      <div class="order-kpis-lot" data-testid="registered">
+      <div class="card order-kpi">
+        <span class="order-kpi-label">{{ 'PRODUCTION.ORDERS.ACTUAL_OUTPUT' | translate }}</span>
+        <strong class="order-kpi-value" data-testid="actual-output">{{ quantity(order.actualOutput ?? '0') }} {{ order.resultProduct.unit?.abbreviation }}</strong>
+        <span class="order-kpi-hint text-muted">{{ 'PRODUCTION.ORDERS.OF_EXPECTED' | translate: { quantity: quantity(order.expectedOutput) } }}</span>
+      </div>
+      @if (order.packing && order.packing.packings.length) {
+      <div class="card order-kpi">
+        <span class="order-kpi-label">{{ 'PRODUCTION.ORDERS.LOT_STOCK.PACKED' | translate }}</span>
+        <strong class="order-kpi-value" data-testid="packed">{{ packedBulk }} {{ order.resultProduct.unit?.abbreviation }}</strong>
+        <span class="order-kpi-hint text-muted" data-testid="packed-packs">{{ 'PRODUCTION.ORDERS.LOT_STOCK.PACKED_HINT' | translate: { packs: packedPacks } }}</span>
+      </div>
+      }
+      <div class="card order-kpi order-kpi-main">
+        <span class="order-kpi-label">{{ 'PRODUCTION.ORDERS.LOT_STOCK.BULK' | translate }}</span>
+        <strong class="order-kpi-value" data-testid="lot-bulk">{{ bulkBalance === null ? '—' : quantity(bulkBalance) + ' ' + (order.resultProduct.unit?.abbreviation ?? '') }}</strong>
+        @if (order.status === 'refrigerating') { <span class="order-kpi-hint text-muted">{{ 'PRODUCTION.ORDERS.LOT_STOCK.BLOCKED' | translate }}</span> }
+      </div>
+      <div class="card order-kpi">
+        <span class="order-kpi-label">{{ 'PRODUCTION.ORDERS.LOT_COST' | translate }}</span>
+        <strong class="order-kpi-value" data-testid="cost">{{ order.costTotal ? (order.costTotal | money) : ('PRODUCTION.ORDERS.REFRIGERATE.NO_COST' | translate) }}</strong>
+      </div>
+      </div>
+      }
+    </div>
+
+    <div class="order-panels">
+      <section class="card order-panel" aria-labelledby="order-data-title" data-testid="order-data">
+        <h5 id="order-data-title">{{ 'PRODUCTION.ORDERS.DATA_TITLE' | translate }}</h5>
+        <dl class="order-dl">
+          <div class="order-row"><dt>{{ 'PRODUCTION.RECIPES.RECIPE' | translate }}</dt><dd>{{ order.recipe.name }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.RECIPES.RESULT_PRODUCT' | translate }}</dt><dd>{{ order.resultProduct.name }}</dd></div>
+          <div class="order-row"><dt>{{ 'COMMON.ALMACEN' | translate }}</dt><dd>{{ order.warehouse.name }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PREPARATIONS' | translate }}</dt><dd>{{ order.preparations }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.CREATED_AT' | translate }}</dt><dd>{{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.STARTED_AT' | translate }}</dt><dd data-testid="started-at">{{ order.startedAt ? (order.startedAt | date: 'dd/MM/yyyy HH:mm') : '—' }}</dd></div>
+        </dl>
+      </section>
+      @if (order.lot) {
+      <section class="card order-panel" aria-labelledby="order-lot-title" data-testid="lot-stock">
+        <h5 id="order-lot-title">{{ 'PRODUCTION.ORDERS.LOT_TITLE' | translate }}</h5>
+        <dl class="order-dl">
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.REFRIGERATE.LOT' | translate }}</dt><dd data-testid="lot-code">{{ order.lot.code }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.LOT_STOCK.STATUS' | translate }}</dt><dd data-testid="lot-status">{{ order.lot.status === 'released' ? ('PRODUCTION.ORDERS.LOT_STOCK.RELEASED' | translate) : order.lot.status === 'refrigerating' ? ('PRODUCTION.ORDERS.LOT_STOCK.REFRIGERATING' | translate) : '—' }}</dd></div>
+        </dl>
+        @if (hasRelease) {
+        <div data-testid="release-section">
+          @if (order.status === 'refrigerating') {
+          <div class="d-flex justify-content-between align-items-baseline">
+            <span class="fw-semibold">{{ 'PRODUCTION.ORDERS.RELEASE.ELAPSED' | translate }}</span>
+            <span data-testid="elapsed-summary"><span data-testid="elapsed">{{ elapsed }}</span> {{ 'PRODUCTION.ORDERS.RELEASE.OF' | translate }} <span data-testid="min-hours">{{ order.release?.minHours }} {{ 'SETTINGS.MODULE_SETTINGS.UNIDAD_HORAS' | translate }}</span></span>
+          </div>
+          <div class="progress order-progress" role="progressbar" [attr.aria-label]="'PRODUCTION.ORDERS.RELEASE.ELAPSED' | translate"
+            [attr.aria-valuenow]="progressPercent"
+            [attr.aria-valuetext]="elapsed + ' ' + ('PRODUCTION.ORDERS.RELEASE.OF' | translate) + ' ' + order.release?.minHours + ' ' + ('SETTINGS.MODULE_SETTINGS.UNIDAD_HORAS' | translate)" aria-valuemin="0" aria-valuemax="100" data-testid="release-progress">
+            <div class="progress-bar" [style.width.%]="progressPercent"></div>
+          </div>
+          }
+          <dl class="order-dl mt-2">
+            @if (order.status === 'refrigerating') {
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.RELEASE.FIRST' | translate }}</dt><dd data-testid="releasable-from">{{ releasableFrom ? formatDateTime(releasableFrom) : '—' }}</dd></div>
+            }
+            @if (order.status === 'ready_to_pack' && order.releasedAt) {
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.RELEASE.RELEASED_BY' | translate }}</dt><dd data-testid="released-by">{{ order.releasedBy }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.RELEASE.RELEASED_AT' | translate }}</dt><dd data-testid="released-at">{{ formatDateTime(order.releasedAt) }}</dd></div>
+            }
+          </dl>
+        </div>
+        }
+      </section>
+      }
+    </div>
+
+    @if (order.packing; as packing) {
+    <section class="mx-4 mb-3" data-testid="packing-section" aria-labelledby="packing-title">
+      <h5 id="packing-title">{{ 'PRODUCTION.ORDERS.PACK.TITLE' | translate }}</h5>
+      @if (!packing.packings.length) { <p class="text-muted" data-testid="packing-empty">{{ 'PRODUCTION.ORDERS.PACK.EMPTY' | translate }}</p> }
+      @else if (compact) {
+      <ul class="list-unstyled packing-cards" data-testid="packing-cards">
+        @for (entry of packing.packings; track entry.id) {
+        <li class="card packing-card" data-testid="packing-card">
+          <dl class="mb-0">
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.NUMBER' | translate }}</dt><dd>{{ entry.number }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.DATE' | translate }}</dt><dd>{{ formatDateTime(entry.createdAt) }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.PACK_COLUMN' | translate }}</dt><dd>{{ entry.packProduct.name }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.PACKS' | translate }}</dt><dd>{{ entry.packs }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.LOT' | translate }}</dt><dd>{{ entry.lot.code }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.BULK_USED' | translate }}</dt><dd>{{ quantity(entry.bulkQuantity) }} {{ packing.bulkUnitAbbreviation }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.BAGS_USED' | translate }}</dt><dd>{{ quantity(entry.bagsQuantity) }} {{ entry.bagProduct.unit }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.LABELS_USED' | translate }}</dt><dd>{{ entry.labelProduct ? quantity(entry.labelsQuantity) + ' ' + (entry.labelProduct.unit ?? '') : '—' }}</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.COST' | translate }}</dt><dd>{{ entry.costTotal ? (entry.costTotal | money) : ('PRODUCTION.ORDERS.PACK.NO_COST' | translate) }} @if (entry.unitCost) { <small class="d-block text-muted" data-testid="pack-unit-cost">{{ unitPrice(entry.unitCost) | money }} {{ 'PRODUCTION.ORDERS.PACK.PER_PACK' | translate }}</small> }</dd></div>
+            <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PACK.BY' | translate }}</dt><dd>{{ entry.createdBy }}</dd></div>
+          </dl>
+        </li>
+        }
+      </ul>
+      }
+      @else {
+      <div class="table-responsive">
+        <table class="table align-middle" data-testid="packing-table">
+          <caption class="visually-hidden">{{ 'PRODUCTION.ORDERS.PACK.TITLE' | translate }}</caption>
+          <thead><tr>
+            <th scope="col">{{ 'PRODUCTION.ORDERS.PACK.NUMBER' | translate }}</th>
+            <th scope="col">{{ 'PRODUCTION.ORDERS.PACK.DATE' | translate }}</th>
+            <th scope="col">{{ 'PRODUCTION.ORDERS.PACK.PACK_COLUMN' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PACK.PACKS' | translate }}</th>
+            <th scope="col">{{ 'PRODUCTION.ORDERS.PACK.LOT' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PACK.BULK_USED' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PACK.BAGS_USED' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PACK.LABELS_USED' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PACK.COST' | translate }}</th>
+            <th scope="col">{{ 'PRODUCTION.ORDERS.PACK.BY' | translate }}</th>
+          </tr></thead>
+          <tbody>
+            @for (entry of packing.packings; track entry.id) {
+            <tr data-testid="packing-row">
+              <td>{{ entry.number }}</td>
+              <td>{{ formatDateTime(entry.createdAt) }}</td>
+              <td>{{ entry.packProduct.name }}</td>
+              <td class="text-end">{{ entry.packs }}</td>
+              <td>{{ entry.lot.code }}</td>
+              <td class="text-end">{{ quantity(entry.bulkQuantity) }} {{ packing.bulkUnitAbbreviation }}</td>
+              <td class="text-end text-nowrap">{{ quantity(entry.bagsQuantity) }} {{ entry.bagProduct.unit }}</td>
+              <td class="text-end text-nowrap">{{ entry.labelProduct ? quantity(entry.labelsQuantity) + ' ' + (entry.labelProduct.unit ?? '') : '—' }}</td>
+              <td class="text-end text-nowrap">{{ entry.costTotal ? (entry.costTotal | money) : ('PRODUCTION.ORDERS.PACK.NO_COST' | translate) }} @if (entry.unitCost) { <small class="d-block text-muted" data-testid="pack-unit-cost">{{ unitPrice(entry.unitCost) | money }} {{ 'PRODUCTION.ORDERS.PACK.PER_PACK' | translate }}</small> }</td>
+              <td>{{ entry.createdBy }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </section>
+    }
+
+    <h5 class="mx-4 mt-2">{{ 'PRODUCTION.RECIPES.INGREDIENTS' | translate }}</h5>
+    @if (compact) {
+    <ul class="list-unstyled ingredient-cards" data-testid="ingredient-cards">
+      @for (line of order.ingredients; track line.productId) {
+      <li class="card ingredient-card" data-testid="ingredient-card">
+        <dl class="mb-0">
+          <div class="order-row"><dt>{{ 'COMMON.PRODUCTO' | translate }}</dt><dd>{{ line.productName }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PER_PREPARATION' | translate }}</dt><dd>{{ quantity(line.quantityPerPreparation) }} {{ line.unitAbbreviation || '—' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.EXPECTED_TOTAL' | translate }}</dt><dd>{{ quantity(line.expectedQuantity) }} {{ line.unitAbbreviation || '—' }}</dd></div>
+          @if (line.actualQuantity !== null) {
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.REFRIGERATE.ACTUAL_CONSUMPTION' | translate }}</dt><dd data-testid="actual-quantity">{{ quantity(line.actualQuantity) }} {{ line.unitAbbreviation || '—' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.DIFFERENCE' | translate }}</dt><dd data-testid="difference">{{ difference(line) ?? '—' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.UNIT_PRICE' | translate }}</dt><dd data-testid="unit-price">{{ line.unitCost ? (unitPrice(line.unitCost) | money) : '—' }}</dd></div>
+          <div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.PARTIAL_PRICE' | translate }}</dt><dd data-testid="partial-price">{{ line.totalCost | money }}</dd></div>
+          }
+        </dl>
+      </li>
+      }
+      @if (order.lot) {
+      <li class="card ingredient-card" data-testid="ingredients-cost-card">
+        <dl class="mb-0"><div class="order-row"><dt>{{ 'PRODUCTION.ORDERS.INGREDIENTS_COST' | translate }}</dt><dd><strong data-testid="ingredients-cost">{{ order.costTotal | money }}</strong></dd></div></dl>
+      </li>
+      }
+    </ul>
+    } @else {
+      <div class="table-responsive mx-4 mb-4">
+        <table class="table align-middle" data-testid="ingredient-table">
+          <caption class="visually-hidden">{{ 'PRODUCTION.RECIPES.INGREDIENTS' | translate }}</caption>
+          <thead><tr>
+            <th scope="col">{{ 'COMMON.PRODUCTO' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PER_PREPARATION' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.EXPECTED_TOTAL' | translate }}</th>
+            @if (order.lot) {
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.REFRIGERATE.ACTUAL_CONSUMPTION' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.DIFFERENCE' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.UNIT_PRICE' | translate }}</th>
+            <th scope="col" class="text-end">{{ 'PRODUCTION.ORDERS.PARTIAL_PRICE' | translate }}</th>
+            }
+          </tr></thead>
+          <tbody>
+            @for (line of order.ingredients; track line.productId) {
+            <tr data-testid="ingredient-row">
+              <td>{{ line.productName }}</td>
+              <td class="text-end">{{ quantity(line.quantityPerPreparation) }} {{ line.unitAbbreviation || '—' }}</td>
+              <td class="text-end">{{ quantity(line.expectedQuantity) }} {{ line.unitAbbreviation || '—' }}</td>
+              @if (order.lot) {
+              <td class="text-end" data-testid="actual-quantity">{{ line.actualQuantity === null ? '—' : quantity(line.actualQuantity) + ' ' + (line.unitAbbreviation || '—') }}</td>
+              <td class="text-end" data-testid="difference">{{ difference(line) ?? '—' }}</td>
+              <td class="text-end text-nowrap" data-testid="unit-price">{{ line.unitCost ? (unitPrice(line.unitCost) | money) : '—' }}</td>
+              <td class="text-end text-nowrap" data-testid="partial-price">{{ line.totalCost | money }}</td>
+              }
+            </tr>
+            }
+          </tbody>
+          @if (order.lot) {
+          <tfoot>
+            <tr class="fw-bold">
+              <th scope="row" colspan="5" class="text-end">{{ 'PRODUCTION.ORDERS.INGREDIENTS_COST' | translate }}</th>
+              <td colspan="2" class="text-end text-nowrap" data-testid="ingredients-cost">{{ order.costTotal | money }}</td>
+            </tr>
+          </tfoot>
+          }
+        </table>
+      </div>
+    }
+    }
+  </div></div>
+</section>

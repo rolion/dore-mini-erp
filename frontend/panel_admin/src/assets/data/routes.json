@@ -381,6 +381,17 @@
           "submenu": []
         },
         {
+          "path": "/pocketbiz/inventory/lots",
+          "title": "MENUITEMS.INVENTORY.LIST.LOTS",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
           "path": "/pocketbiz/inventory/configuration",
           "title": "MENUITEMS.INVENTORY.LIST.CONFIGURATION",
           "iconType": "",
@@ -438,6 +449,53 @@
         }
       ],
       "module": "inventory"
+    },
+    {
+      "id": "production",
+      "path": "",
+      "title": "MENUITEMS.PRODUCTION.TEXT",
+      "iconType": "feather",
+      "icon": "layers",
+      "class": "menu-toggle",
+      "groupTitle": false,
+      "badge": "",
+      "badgeClass": "",
+      "submenu": [
+        {
+          "path": "/pocketbiz/production/recipes",
+          "title": "MENUITEMS.PRODUCTION.LIST.RECIPES",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/production/orders",
+          "title": "MENUITEMS.PRODUCTION.LIST.ORDERS",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        },
+        {
+          "path": "/pocketbiz/production/settings",
+          "title": "MENUITEMS.PRODUCTION.LIST.SETTINGS",
+          "iconType": "",
+          "icon": "",
+          "class": "ml-menu",
+          "groupTitle": false,
+          "badge": "",
+          "badgeClass": "",
+          "submenu": []
+        }
+      ],
+      "module": "production"
     },
     {
       "id": "accounting",
